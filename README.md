@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.2.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.2.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
@@ -11,12 +11,14 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - „Bildschirm drehen“: 180° drehen und beim nächsten Aufruf die vorherige Dreheinstellung wiederherstellen. Benötigt die Android-Freigabe „Systemeinstellungen ändern“, kein Root oder GMVoice.
 - Kompakte halbtransparente Spotify-Leiste, auf eine kleine Mikrofonleiste reduzierbar.
 - Natürliche Sprachvarianten und begrenzte Fehlertoleranz; Zahlen werden nicht geraten.
-- Eigene optionale Android-Bedienungshilfe für explizite Zielgewichte und Trainingspausen, sofern passende Speediance-Bedienelemente verfügbar sind. Der Test unter Last steht noch aus.
+- Eigene optionale Android-Bedienungshilfe für explizite Zielgewichte und Trainingspausen, sofern passende Speediance-Bedienelemente verfügbar sind. Im geprüften FREE-LIFT-Zustand fehlt bei aktivierter Last ein zugänglicher Gewichtsregler; Gewichtsänderungen unter Last funktionieren über diesen UI-Weg nicht.
 - Musikbefehle: „Spotify öffnen“, „Musik abspielen“, „Musik pausieren“, „Weiter“, „Zurück“, „Lauter“, „Leiser“.
 - USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset separat wählbar, mit Prüfung des tatsächlich verwendeten Eingangs. Für durchgehende Stereo-Musik wird ein separater Mikrofoneingang benötigt; das AirPods-Mikrofon führt auf dieser Verbindung zum Telefonie-/Mono-Modus.
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
+
+- **Gewichtsdiagnose 0.2.1:** FREE LIFT mit 18 kg bei Last aus und Last an gelesen; bei aktivierter Last fehlt die verstellbare Gewichtsleiste. Keine Gewichtsänderung durchgeführt. Englische Trainingsüberschrift wird jetzt korrekt erkannt.
 
 - **Overlay 0.2.0:** kompakte halbtransparente Leiste, Detailmenü, Miniansicht und Verschieben geprüft. Die eigene Bedienungshilfe liest die Speediance-Startseite; Trainingsaktionen und Gewichtsänderungen unter Last sind noch nicht am Gerät bestätigt.
 
@@ -38,7 +40,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.2.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.2.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
@@ -52,10 +54,11 @@ Der erste durchgängige Test mit BOYA-USB-Mikrofon, deutschen Start-/Pause-Befeh
 
 Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-Spracherkennung und speichert keine Audioaufnahmen. Sie verwendet keine GMVoice- oder Monster-Remote-Komponenten. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen.
 
-Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Die Gewichtssteuerung unter Last ist noch nicht praktisch bestätigt.
+Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
 ## Weitere Dokumentation
 
+- [Gewichtssteuerung: tatsächlicher Lastvergleich und Monster-Remote-Analyse](docs/weight-control-investigation.md)
 - [Overlay 0.2: Gestaltung, Sprachvarianten und Trainingsanbindung](docs/overlay-0.2.md)
 - [Bildschirmdrehung: Einrichtung und Gerätetest](docs/screen-rotation.md)
 - [Extrahierte Gerätesteuerbefehle und offene Integrationsfragen](docs/device-commands.md)

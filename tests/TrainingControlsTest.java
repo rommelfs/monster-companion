@@ -44,6 +44,13 @@ public class TrainingControlsTest {
         -1,
         button("Pause überspringen"),
         button("Pause überspringen"));
-    System.out.println("15 independent training UI policy cases passed (no hardware actions)");
+    check(weight, app, "FREE LIFT BILATERAL WEIGHT (kg)", 0, kg);
+    check(
+        weight,
+        app,
+        "FREE LIFT BILATERAL WEIGHT (kg)",
+        -1,
+        new TrainingControls.Element("18", true, true, false, false, Float.NaN, Float.NaN));
+    System.out.println("17 independent training UI policy cases passed (no hardware actions)");
   }
 }

@@ -52,7 +52,8 @@ public final class TrainingControls {
     String context = CommandParser.normalize(page);
     if (!context.matches(
             "(?s).*\\b(wiederholungen|wiederholung|reps|satz|satze|ubung|workout|freelift)\\b.*")
-        && !context.contains("freies training"))
+        && !context.contains("freies training")
+        && !context.contains("free lift"))
       return reject("Keine eindeutige Trainingsansicht erkannt · keine Änderung");
     boolean weight = command.action.equals("weight_set");
     if (!weight && !command.action.equals("skip_rest"))

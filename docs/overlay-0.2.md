@@ -1,3 +1,5 @@
+> Aktualisierung 0.2.1: [Tatsächlicher Lastvergleich](weight-control-investigation.md). Bei eingeschalteter Last stellt die geprüfte Speediance-Version keinen passenden UI-Gewichtsregler bereit; dieser Steuerweg kann dann keine Gewichtsänderung ausführen. Die englische Überschrift „FREE LIFT“ wird seit 0.2.1 korrekt als Trainingskontext erkannt.
+
 # Overlay 0.2.0
 
 ## Gestaltung und Bedienung
@@ -43,25 +45,25 @@ Zusätzlich muss der sichtbare Seiteninhalt eindeutig zu einer Trainingsansicht 
 
 Diese erste Anbindung akzeptiert positive absolute Ziele bis 110 kg in 0,5-kg-Schritten **und zusätzlich nur innerhalb des tatsächlich ausgelesenen Reglerbereichs**. Die Parsergrenze ist keine Zusicherung der geräte-, zubehör- oder seitenspezifisch zulässigen Last. Einheiten werden explizit verlangt. Relative Angaben und getrennte linke/rechte Gewichte sind noch nicht angebunden. Bei fehlender Rückmeldung erfolgt kein automatischer Wiederholversuch.
 
-**Gewichte während aktivierter Last:** Das funktioniert mit diesem Weg nur, wenn Speediance in diesem Zustand seinen zugänglichen Regler freigibt. Eine Bedienungshilfe hebt keine Beschränkung der Hersteller-App auf. Für die installierte Speediance-Version ist dieser Ablauf noch nicht am echten Trainingsbildschirm bestätigt. Ohne einen solchen Regler bleibt eine eigene, gesondert untersuchte Geräteschnittstelle notwendig; die App greift dafür nicht auf den zuvor gefundenen Drittanbieter-Helfer zurück.
+**Gewichte während aktivierter Last:** Das funktioniert mit diesem Weg nur, wenn Speediance in diesem Zustand seinen zugänglichen Regler freigibt. Eine Bedienungshilfe hebt keine Beschränkung der Hersteller-App auf. Beim anschließenden echten Trainingsvergleich wurde festgestellt: Die installierte Speediance-Version ersetzt bei eingeschalteter Last die Zahlenleiste durch eine reine Istwertanzeige und bietet keinen passenden zugänglichen Regler. Ohne einen solchen Regler bleibt eine eigene, gesondert untersuchte Geräteschnittstelle notwendig; die App greift dafür nicht auf den zuvor gefundenen Drittanbieter-Helfer zurück.
 
 Audio und die für die Aktion gelesene Oberfläche werden nicht gespeichert oder übertragen. Die Bedienungshilfe liest nur auf explizite Anfrage; ihre Ereignisbehandlung protokolliert oder verarbeitet keine laufenden Bildschirmereignisse.
 
 Android-Grundlagen: [Eigene Bedienungshilfe](https://developer.android.com/guide/topics/ui/accessibility/service), [ACTION_SET_PROGRESS](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_SET_PROGRESS).
 
-## Validierung und offene Gerätetests
+## Validierung und Gerätetests
 
-Der Build prüft 55 Sprachfälle, die Aliaszuordnungen und 15 Fälle für die Auswahl der UI-Aktion. Dazu gehören andere Apps, eine ungeeignete Seite, lbs statt kg, Körpergewicht, seitenspezifische Regler, deaktivierte Regler, Werte außerhalb des Bereichs, mehrere Treffer und ein falscher „Weiter“-Knopf. Die Tests verändern keine Hardware.
+Der Build prüft 55 Sprachfälle, die Aliaszuordnungen und seit 0.2.1 insgesamt 17 Fälle für die Auswahl der UI-Aktion. Dazu gehören andere Apps, eine ungeeignete Seite, lbs statt kg, Körpergewicht, seitenspezifische Regler, deaktivierte Regler, Werte außerhalb des Bereichs, mehrere Treffer und ein falscher „Weiter“-Knopf. Die Tests verändern keine Hardware.
 
 Der akustische Sprechtest und eine beaufsichtigte Prüfung mit aktivierter Trainingslast stehen aus. Die Anwendung startet für diese Prüfung nicht selbstständig ein Training.
 
 
-Am Gerät mit installierter 0.2.0 geprüft:
+Vor dem späteren Lastvergleich am Gerät mit installierter 0.2.0 geprüft:
 
 - Kompakte Leiste, Detailmenü und Minimieren/Zurückklappen visuell kontrolliert; Verschieben und Rückkehr zur Ausgangsposition durchgeführt.
 - Deutsche Modellvorbereitung und Mikrofonbereitschaft im Overlay angezeigt; USB bleibt ausgewählt. Kein neuer akustischer Sprechtest.
 - Eigene Bedienungshilfe nach ausdrücklicher Nutzerfreigabe eingerichtet. Ihr regulärer Lesecheck zeigte auf der Speediance-Startseite „Speediance lesbar · 0 Regler · 0 Pausentasten“.
 - Manifest ohne Internetberechtigung und APK ohne die verworfene Helfer-Brücke, Helfer-Paketkennung oder dessen Steuerbefehle geprüft.
-- Kein Training gestartet, kein Gewicht verändert und keine Trainingspause ausgelöst. Die unabhängige Gewichtssteuerung ist deshalb weiterhin eine bedingt verfügbare, praktisch ungeprüfte Funktion.
+- Kein Training gestartet, kein Gewicht verändert und keine Trainingspause ausgelöst. Beim späteren Lastvergleich zeigte sich die oben beschriebene Grenze des aktuellen UI-Steuerwegs.
 
 Die eigene Bedienungshilfe kann in Android unter „Bedienungshilfen → Monster Companion“ wieder ausgeschaltet werden. Bereits vorhandene Drittanbieter-Dienste wurden durch ihre Einrichtung nicht deaktiviert; Monster Companion kommuniziert nicht mit ihnen.

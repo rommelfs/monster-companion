@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     body.addView(title);
     TextView intro = new TextView(this);
     intro.setText(
-        "Dein Musik- und Sprachbegleiter · Vorschau 0.2.0\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Natürliche Varianten wie „Pausiere bitte die Musik“ funktionieren ebenfalls. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
+        "Dein Musik- und Sprachbegleiter · Vorschau 0.2.1\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Natürliche Varianten wie „Pausiere bitte die Musik“ funktionieren ebenfalls. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
     intro.setTextSize(17);
     intro.setTextColor(Color.LTGRAY);
     body.addView(intro);
