@@ -1,0 +1,14 @@
+.DS_Store
+.idea/
+.gradle/
+**/build/
+local.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.apk
+*.aab
+diagnostics/
+recordings/
