@@ -62,11 +62,12 @@ Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-
 
 Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
-Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Allgemeiner Planimport, produktive Profilbindung, vollständige Blacklist-/Frische-Daten und Familienmodus sind noch nicht implementiert.
+Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Verletzungsdaten und Muskelcode-Bedeutung sind noch offen. Allgemeiner Planimport, produktive Profilbindung, Einbindung dieser Daten in die Planung und Familienmodus sind noch nicht implementiert.
 
 ## Weitere Dokumentation
 
-- [Profile: vier rootfrei gelesene Hersteller-IDs, Wechseltest und offene Datenzugänge](docs/profile-context-investigation.md)
+- [Speediance-API: behobenes Invalid appid, vier Konten, Blacklist und Muskel-Rohzustände](docs/speediance-api-read.md)
+- [Profile: vier rootfrei gelesene Hersteller-IDs und Wechseltest](docs/profile-context-investigation.md)
 
 - [Overlay 0.3: Sprachfeedback, Mikrofonstatus und zustandsabhängige Befehle](docs/overlay-0.3.md)
 - [Eigener Vorlagenadapter: erfolgreicher rootfreier Speicher-/Lesetest](docs/chatgpt-training-plans.md)

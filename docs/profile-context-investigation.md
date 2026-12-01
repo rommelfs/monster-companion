@@ -6,17 +6,17 @@
 
 Die aktive Profilzuordnung wurde praktisch verglichen: Beim normalen Wechsel zwischen zwei gespeicherten Erwachsenenkonten wechselte auch `HealthUserInfo.appUserId` passend zum sichtbaren Benutzer. Anschließend wurde das Ausgangskonto wiederhergestellt und dessen ursprüngliche Kennung erneut gelesen. Für das erste Konto stimmt außerdem die vollständig sichtbare E-Mail-Adresse der Kontoverwaltung mit dem Gesundheitsprofilcache überein. Kinderkonten wurden für diesen Vergleich nicht aktiviert.
 
-**Noch kein vollständiger Leseweg für Blacklist, Einschränkungen oder individuelle Muskelfrische.** Die entsprechenden Herstellerfunktionen und Pfadkandidaten sind nachgewiesen; vollständige profilbezogene Nutzdaten wurden nicht erfolgreich ausgelesen. Fehlende Daten dürfen deshalb weder als leere Ausschlussliste noch als vollständig erholte Muskeln an die Planung weitergegeben werden.
+**Aktualisierung: `Invalid appid` ist behoben.** Der [eigene API-Reader](speediance-api-read.md) hat inzwischen alle vier Konten serverseitig anhand passender IDs bestätigt, den vollständigen zurückgegebenen Übungskatalog samt Blacklist-Flags und die Rohzustände von jeweils 16 Muskelgruppen gelesen. Verletzungsbezogene Einschränkungen und die genaue Bedeutung der Muskelcodes bleiben offen. Fehlende Daten dürfen weder als leere Ausschlussliste noch als vollständig erholte Muskeln an die Planung weitergegeben werden. Die folgenden älteren API-Proben sind als Untersuchungsgeschichte dokumentiert.
 
 | Bereich | Tatsächlich bestätigt | Grenze |
 |---|---|---|
 | Konten | Vier unterschiedliche `appUserId`-Werte, jeweils mit `serverType` | Nur lokal gespeicherte Konten; keine globale Kontensuche |
 | Aktiver Benutzer | ID folgt dem getesteten Erwachsenen-Profilwechsel und dem Rückwechsel | Cache ist kein atomarer Live-Kontext für spätere Schreibaktionen |
 | Kontoverwaltung | Vollständige E-Mail-Adresse des ersten aktiven Kontos lesbar | E-Mail kann sich ändern; nicht unser dauerhafter Primärschlüssel |
-| Blacklist | Native Blockierabfrage am Gerät und Herstellerkennungen vorhanden | Keine vollständige Liste oder verifizierte serverseitige IDs ausgelesen |
+| Blacklist | Alle Seiten des aktuellen Katalogs samt `isPreferenceBlacklist` für alle vier Konten gelesen | Verborgene/entfernte Übungen und positiver UI-Abgleich nicht geprüft |
 | Einschränkungen | Herstellerkennungen für verletzungsbezogene Bewegungssperren vorhanden | Kein vollständiger profilbezogener Datensatz gelesen |
-| Muskelfrische | Allgemeine Erholungsmeldung und Verweis auf mobile App erreichbar | Keine Einzelmuskelwerte samt belastbarem Zeitbezug gelesen |
-| Konten-API | EU-Hostkandidat antwortet auf die Leseprobe | Anwendungscode `1002`, `Invalid appid`, keine Nutzdaten |
+| Muskelfrische | Je Konto 16 Muskel-Rohzustände mit Katalog-Namen und angefragtem Datum gelesen | Codedeutung und Messaktualität ungeklärt; Zusammenfassung kann fehlen |
+| Konten-API | EU-Host mit korrektem Clientvertrag: `code=0`, ID-Abgleich für alle vier Konten | Noch Host-Prototyp mit bestehendem ADB-/JDWP-Sitzungsstart |
 
 ## Eigener rootfreier Leseweg
 
@@ -47,7 +47,7 @@ Wichtig für die spätere Architektur: Das ist ein **hostseitiger, an den vorhan
 
 Andere persönliche Angaben, Gesundheitswerte, verschachtelte Medaillen-/Mitgliedsdaten und Zugangsdaten werden verworfen. Direkte Preferences wie `flutter.token`, `flutter.lastToken` oder `flutter.healthToken` gehören nicht zur Leseauswahl. Der Reader druckt nur Feldschemata, Prüfergebnisse und technische Metadaten, keine Identitätswerte. Ein optionaler Identitätsexport erfolgt in eine lokale Datei mit Modus 0600; bestehende Dateirechte werden ebenfalls auf 0600 gesetzt. Keine Namen, E-Mail-Adressen, IDs, Tokens oder Roh-Snapshots gehören ins öffentliche Repository.
 
-Die gesonderte, begrenzte API-Probe verwendete die bestehende Sitzung des ersten Erwachsenenkontos nur im Speicher für eine lesende Anfrage. Es gab keine zusätzliche Passwortanmeldung und keine Weiterleitung von Autorisierungsheadern auf andere Hosts. Sitzungsdaten wurden nicht gespeichert oder veröffentlicht. Die Probe ist kein Bestandteil des veröffentlichten Cache-Readers.
+Die anfängliche gesonderte, begrenzte API-Probe verwendete die bestehende Sitzung des ersten Erwachsenenkontos nur im Speicher für eine lesende Anfrage. Es gab keine zusätzliche Passwortanmeldung und keine Weiterleitung von Autorisierungsheadern auf andere Hosts. Sitzungsdaten wurden nicht gespeichert oder veröffentlicht. Die Probe ist kein Bestandteil des veröffentlichten Cache-Readers.
 
 ## API- und UI-Befunde für die übrigen Daten
 
@@ -64,7 +64,7 @@ Aus längenpräfix-geprüften Pfadstrings der installierten `libapp.so` stammen 
 
 Herstellerbezeichner `isBlacklisted`, `isPreferenceBlacklist`, `isInjuryLimit`, `CourseActionRestrictionTags`, `muscleLoadStatus`, `muscleLoadStatusTime` und `MuscleStatusSummary` sind ebenfalls vorhanden. Statische Namen beweisen weder die Parameter noch Aktualität oder erfolgreiche Antwort einer externen API.
 
-Die eng begrenzte HTTP-Probe `GET https://euapi.speediance.com/api/app/userinfo/info` erhielt HTTP 200, aber ausschließlich `code=1002` und `message=Invalid appid`. Der Account wurde durch diese Antwort **nicht** serverseitig bestätigt. Getestet wurde ein bekannter Hostkandidat; weder die korrekte Clientkennung noch der vollständige Header-/Regionsvertrag sind damit rekonstruiert. Die identische Anfrage wurde einmal zur Erfassung der bereinigten Fehlermeldung wiederholt. Weitere authentifizierte Datenpfade wurden anschließend nicht ausprobiert. Es wurde keine Clientkennung geraten, keine fremde App-Komponente verwendet und keine Passwortanmeldung ausgelöst.
+Die **anfängliche, inzwischen überholte** eng begrenzte HTTP-Probe `GET https://euapi.speediance.com/api/app/userinfo/info` erhielt HTTP 200, aber ausschließlich `code=1002` und `message=Invalid appid`. Der Account wurde durch diese Antwort **nicht** serverseitig bestätigt. Getestet wurde ein bekannter Hostkandidat; weder die korrekte Clientkennung noch der vollständige Header-/Regionsvertrag sind damit rekonstruiert. Die identische Anfrage wurde einmal zur Erfassung der bereinigten Fehlermeldung wiederholt. Weitere authentifizierte Datenpfade wurden in dieser ersten Probe nicht ausprobiert; die anschließend erfolgreiche Untersuchung steht im [API-Bericht](speediance-api-read.md). Es wurde keine Clientkennung geraten, keine fremde App-Komponente verwendet und keine Passwortanmeldung ausgelöst.
 
 Zur Einordnung wurden öffentlich verfügbare Implementierungen nur als Referenz gelesen, nicht installiert oder eingebunden: [älterer unabhängiger API-Client](https://github.com/hbui3/UnofficialSpeedianceWorkoutManager/blob/main/api_client.py). Dessen Projekt weist selbst auf Änderungen an der API-Infrastruktur hin. Das ersetzt keine aktuelle Herstellerdokumentation oder eine erfolgreiche Antwort auf unserem Gerät.
 
@@ -75,7 +75,7 @@ Auf dem Gym wurden zusätzlich diese Ansichten rein lesend geprüft:
 - Erholung → „Mehr anzeigen“: QR-Verweis auf die mobile Speediance-App ab Version 4.18.00, keine Einzelmuskelwerte in der Accessibility-Ansicht.
 - Übungssammlung → Übungsdetail → Bizeps-/Verbotssymbol: nach Nutzerklärung die Bestätigungsabfrage gelesen. Der Text beschreibt, dass blockierte Übungen bei zukünftigen Planvorschlägen nicht empfohlen werden. Mit „Später“ geschlossen; **keine Blockierung bestätigt**. Eine vollständige Präferenzliste bietet dieser Dialog nicht.
 
-Damit ist ein pauschales Auslesen aller Daten nur aus den bisher geprüften Gym-Bedienelementen nicht nachgewiesen. Ein Zugriff über den regulären mobilen Herstellerclient oder einen korrekt rekonstruierten Konten-API-Vertrag ist weiter zu prüfen. Zusätzliche Kontopasswörter allein erklären oder beheben den Fehler `Invalid appid` nicht.
+Damit ist ein pauschales Auslesen aller Daten nur aus den bisher geprüften Gym-Bedienelementen nicht nachgewiesen. Der anschließend rekonstruierte API-Lesevertrag ergänzt diese UI-Befunde; der Verletzungsdatenzugang bleibt zu prüfen. Zusätzliche Kontopasswörter allein erklären oder beheben den Fehler `Invalid appid` nicht.
 
 ## Reproduzieren und nächste Schritte
 
@@ -92,7 +92,7 @@ Für die weitere Umsetzung:
 
 1. Companion-Profile dauerhaft an `(serverType, appUserId)` binden; Anzeigenamen nur für die Oberfläche verwenden. Eine Namensänderung darf keine neue Planbibliothek erzeugen. Das Verhalten bei Kontolöschung, Servermigration oder E-Mail-Änderung ist noch nicht praktisch geprüft.
 2. Vor künftigen schreibenden Planaktionen den aktiven Gerätekontext frisch prüfen. `HealthUserInfo` ist ein Cache und darf nicht still als aktueller Benutzer einer beliebigen Oberfläche angenommen werden. Der Reader meldet deshalb ausdrücklich `live_ui_verified_by_probe=false`.
-3. Den aktuellen regulären Client-/Anmeldevertrag ermitteln und zuerst nur Kontoinformationen erfolgreich samt passender Hersteller-ID lesen. Erst danach Blacklist, Einschränkungen und Muskelzustände mit ihrer Profilbindung und Zeitinformation abrufen.
+3. Den nun bestätigten API-Reader mit regulärem Sitzungsmanagement weiterentwickeln; Verletzungsdatenquelle, Muskelcode-Bedeutung und Aktualität verifizieren. Blacklist-Flags und Muskel-Rohzustände sind inzwischen lesbar, automatische Planungsfreigabe bleibt geschlossen.
 4. Jede Datenquelle getrennt mit `available`, `unknown` oder `error` behandeln. Fehlende Daten nicht durch leere Listen ersetzen und persönliche Beschränkungen nicht zwischen Familienprofilen übernehmen.
 
-Kein Training, keine Last und keine Blockierung wurde durch die Untersuchung betätigt. Das Ausgangskonto wurde nach dem Vergleich wiederhergestellt. Eine Befüllung der Familien-/MCP-Profile mit vollständigen Einschränkungs- oder Muskelwerten ist noch nicht erfolgt.
+Kein Training, keine Last und keine Blockierung wurde durch die Untersuchung betätigt. Das Ausgangskonto wurde nach dem Vergleich wiederhergestellt. Der neue API-Reader exportiert optional lokale Profilkontexte. Eine produktive Befüllung der Familien-/MCP-Profile mit verifizierten Einschränkungs- und interpretierten Muskelwerten ist noch nicht erfolgt.

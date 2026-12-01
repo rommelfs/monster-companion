@@ -1,0 +1,66 @@
+# Eigener profilbezogener API-Reader – Speediance 3.14.01
+
+## Ergebnis des Gerätetests am 01.12.2026
+
+`Invalid appid` ist behoben. Der eigene hostseitige Reader hat für alle vier lokal gespeicherten Familienkonten zunächst die Konten-API erfolgreich gelesen und deren `appUserId` mit der ausgewählten Sitzung verglichen. Anschließend wurden pro Konto alle 1.076 zurückgegebenen Katalogübungen mit ihren Blacklist-Flags und die Hersteller-Statuscodes von 16 Muskelgruppen gelesen. Alle Muskelkennungen ließen sich über den Katalog einem Namen zuordnen.
+
+Die Kombination `(serverType, appUserId)` trennt die Daten. Andere Sitzungen werden nicht als Ersatz verwendet. Die Untersuchung verwendete ausschließlich GET-Anfragen nach ausdrücklicher Freigabe der vorhandenen Sitzungen für alle vier Konten. Keine zusätzliche Anmeldung, Root-Aktivierung, Firmwareänderung, Präferenzänderung oder Trainingsaktion war erforderlich.
+
+**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Auch die Bedeutung der numerischen Muskelzustände ist noch nicht ausreichend verifiziert. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
+
+## Ursache und behobener Clientvertrag
+
+Der erste Kontentest hatte den Host erreicht, aber nicht den gültigen Client-/Signaturvertrag verwendet. Ein vorhandener Kontotoken allein genügt nicht. Der öffentlich ausgelieferte [Speediance-Mitgliederclient](https://eurvip.speediance.com/memberWeb) enthält den nötigen Requestaufbau in seinem [Konfigurationschunk](https://eurvip.speediance.com/memberWeb/static/js/0.a4d10f71337af6c5ee4e.js).
+
+Unser Reader lädt dieses öffentliche Asset vor dem Lesen von Sitzungen in den Arbeitsspeicher und akzeptiert ausschließlich den geprüften SHA-256:
+
+```text
+73802b51d956b64a39c0c4802e71544fb346c85ef3247241a1d57bfb76bf1c74
+```
+
+Die Anfrage verwendet Clientkennung, Clientversion, Zeitstempel, Nonce und die im Herstellerclient beschriebene Signatur. Signaturmaterial ist nicht im Repository enthalten und wird nicht auf Platte geschrieben. Ändert sich das Asset, bricht der Reader ab, bis der neue Vertrag geprüft wurde. Die Integritätsprüfung ersetzt keine offizielle API-Zusage des Herstellers.
+
+Für die beobachtete Region `serverType=10` ist `https://euapi.speediance.com/api` praktisch bestätigt. Andere Regionen werden abgelehnt. Der Mitglieder-Webhost beantwortet zwar Kontenabfragen, leitet aber nicht alle Gesundheitsrouten weiter. Gesundheitsabfragen benötigen den passenden Kontext mit `App_user_id` und `dateStr`; das ältere versuchte `date` ist nicht der bestätigte Parameter.
+
+## Bestätigte reine Leseverträge
+
+| GET-Pfad unter `/api` | Parameter | Verwendete Daten |
+|---|---|---|
+| `/app/userinfo/info` | keine | Nur `data.appUserId` zum Abgleich mit der gewählten Sitzung |
+| `/app/actionLibraryGroup/page` | `pageNo`, `pageSize` | Übungs-ID, Titel, `isPreferenceBlacklist`, Muskelkonfigurationen |
+| `/mobile/muscleLoad/detail` | `dateStr=YYYY-MM-DD` | `trainingPartId2`, `muscleGroupConfigId`, `muscleLoadStatus` |
+| `/mobile/userHealth/recovery/detailByDate` | `dateStr=YYYY-MM-DD` | Ausschließlich `muscleLoadResp`; HRV-, Schlaf- und andere Daten werden verworfen |
+
+Die Katalogpaginierung benötigt tatsächlich **`pageNo`**, nicht `page`, `pageNum`, `current` oder `pageIndex`. Falsche Schlüssel können still die erste Seite erneut liefern. Der Adapter fordert Seiten von maximal 200 Einträgen an und kontrolliert zurückgegebene Seitennummer, konstante Gesamtzahl, eindeutige IDs und vollständige Abdeckung. Der erfolgreiche Lauf benötigte neun Anfragen pro Konto: Identität, sechs Katalogseiten, zwei Muskelabfragen.
+
+Blacklist-Flags sind im beobachteten Vertrag numerische Werte `0`/`1`. Der Adapter akzeptiert außerdem echte boolesche Werte, verweigert aber fehlende oder unbekannte Werte. „Vollständig“ gilt ausschließlich für den vom Server zurückgegebenen Katalog. Verborgene oder entfernte Übungen werden damit nicht unabhängig erfasst. Eine absichtlich neu blockierte Übung wurde für den Vergleich nicht angelegt; ein positiver UI-/API-Abgleich steht deshalb aus.
+
+Muskel-Namen werden über `configId` der Katalog-Muskelgruppen mit `muscleGroupConfigId` der Gesundheitsantwort verbunden, nicht über die separate Muskelgruppen-`id`. Die Rohcodes bleiben erhalten. Aus einem Code wird bisher kein Zustand wie „erholt“ oder „überlastet“ abgeleitet. `fetched_at` und angefragtes Datum sind vorhanden, ein herstellerseitiger Aktualisierungszeitpunkt pro Muskel fehlt (`source_updated_at=null`). Die Antwort allein beweist daher keine aktuelle physiologische Messung oder vorhandene Trainingshistorie.
+
+Die Erholungszusammenfassung kann ein leeres Objekt sein. Das wird als `summary_status=unknown` und `summary=null` ausgegeben, nicht als voller Erholungswert. Vorhandene Zusammenfassungen werden mit der Anzahl der Einzelmuskel-Einträge verglichen; widersprüchliche Daten bleiben ein Fehler.
+
+## Einschränkungen und Grenzen
+
+Die installierte App enthält unter anderem `isInjuryLimit`, `CourseActionRestrictionTags` und Beschriftungen zur Verletzungsverwaltung. Diese Symbole belegen noch keinen externen Datenvertrag. Die untersuchten Konten-, Übungs-, Körperdaten- und Einstellungsantworten liefern keinen eindeutig identifizierten vollständigen Datensatz hierfür. `isViolation` wird ausdrücklich nicht als Verletzungssperre interpretiert; seine fachliche Bedeutung ist ungeklärt.
+
+`/app/userPreference` liefert allgemeine Gerätevoreinstellungen, keine vollständigen Bewegungsausschlüsse. GET auf `/app/actionPreference/preference` und `/app/userActionLibraryGroupConfig` wurde als nicht unterstützte Methode abgelehnt. Es wurden dort keine schreibenden Methoden ausprobiert. Diese Pfade gehören nicht zur Allowlist des veröffentlichten Readers.
+
+Der Adapter ist ein **Host-Prototyp**, kein bereits eingebauter Familienmodus der Android-App. Der Sitzungsstart nutzt den vorhandenen rootfreien ADB-/JDWP-Zugang dieser Firmware. Ohne diesen Zugang oder nach einer Herstelleränderung kann dieser Startweg entfallen. Eine reguläre, dauerhaft unterstützte Anmeldung und Aktualisierung von Sitzungen ist noch offen. Die normale Overlay-App wurde nicht geändert und hat weiterhin keine Internetberechtigung.
+
+## Datenschutz und Nutzung
+
+`scripts/probe-profile-cache.py` bleibt der bisherige, von Zugangsdaten bereinigte Identitätsreader. Das neue `scripts/speediance_api.py` liest Sitzungen separat und nur mit explizitem `--use-device-sessions`. Tokens werden ausschließlich im RAM verwendet und weder ausgegeben noch gespeichert. Pro Kontositzung wird vor Nutzdaten die ID überprüft. Es gibt keine Kontosuche, keine Schreibmethode und keine Weiterleitung von Autorisierungsheadern bei HTTP-Redirects.
+
+Ohne `--output-dir` werden nur Prüfergebnisse und Zähler ausgegeben. Ein optionaler lokaler Export enthält ausschließlich den projizierten Profilkontext, niemals Tokens oder rohe Kontenantworten. Die Dateien werden auf Modus 0600 gesetzt. Sie sind persönliche Gesundheits-/Präferenzdaten und gehören in den ignorierten Diagnoseordner, nicht ins öffentliche Repository. Gehashte Dateinamen anonymisieren den darin enthaltenen Kontext nicht.
+
+```sh
+python3 scripts/speediance_api.py --serial DEVICE:PORT \
+  --use-device-sessions --all-profiles --date YYYY-MM-DD \
+  --output-dir diagnostics/api-client/contexts
+
+python3 -m unittest discover -s tests -p test_speediance_api.py
+```
+
+Ohne `--all-profiles` wird nur die im Gesundheitsprofilcache identifizierte Sitzung gelesen. Dieser Cache ersetzt keine frische Prüfung des aktiven Gerätekontexts vor späteren Schreibaktionen. Eine interaktive Freigabe oder Planübertragung implementiert dieses Werkzeug nicht.
+
+Die Tests prüfen unter anderem Kontoabgleich vor Datenabruf, GET-/Pfadbegrenzung, fehlende Weiterleitung von Tokens, Signaturformat, vollständige Pagination, doppelte Seiten, strikte Blacklist-Flags, fehlende oder widersprüchliche Muskelzusammenfassungen und die gesperrte Planungsfreigabe bei unbekannten Einschränkungen. Alle Testdaten sind künstlich.

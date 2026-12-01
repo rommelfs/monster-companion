@@ -1,0 +1,179 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock, patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import speediance_api as api
+
+
+class Response(io.BytesIO):
+    def __init__(self, value):
+        super().__init__(json.dumps(value).encode())
+
+
+def client(responses=()):
+    opener = Mock()
+    opener.open.side_effect = [Response(v) for v in responses]
+    return api.ProfileApi(api.WebConfig('example-app', '0', 'SYNTHETIC_SIGNING_MATERIAL'),
+                          api.AccountSession(10, 123, 'TEST_TOKEN_NOT_REAL'), opener)
+
+
+class ApiTests(unittest.TestCase):
+    def test_request_signature_matches_fixed_protocol_vector(self):
+        cfg = api.WebConfig('app', '0', 'key')
+        expected = hashlib.md5(b'app0/api/app/actionLibraryGroup/page1700000000000noncepageNo=1&pageSize=200key').hexdigest().upper()
+        self.assertEqual(cfg.signature('/app/actionLibraryGroup/page', {'pageSize': 200, 'pageNo': 1},
+                                       '1700000000000', 'nonce'), expected)
+
+    def test_public_config_rejects_changed_asset(self):
+        with self.assertRaises(api.ApiReadError):
+            api.WebConfig.parse(b'untrusted or changed config')
+
+    def test_credentials_and_signing_material_not_in_repr(self):
+        self.assertNotIn('TEST_TOKEN_NOT_REAL', repr(client().session))
+        self.assertNotIn('SYNTHETIC_SIGNING_MATERIAL', repr(client().config))
+
+    def test_invalid_identity_and_header_injection(self):
+        for uid in [True, 0, '123']:
+            with self.assertRaises(api.ApiReadError):
+                api.AccountSession(10, uid, 'fake')
+        with self.assertRaises(api.ApiReadError):
+            api.AccountSession(10, 123, 'fake\r\nInjected: value')
+        with self.assertRaises(api.ApiReadError):
+            api.AccountSession(4, 123, 'fake')
+
+    def test_rejects_mutation_and_unknown_paths_before_sending(self):
+        c = client()
+        for path in ['/app/actionPreference/preference', '/app/userinfo/setPwd',
+                     '/app/muscleLoad/changeCourse', 'https://other.invalid/app/userinfo/info']:
+            with self.assertRaises(api.ApiReadError):
+                c.get(path)
+        c.opener.open.assert_not_called()
+
+    def test_rejects_unverified_profile(self):
+        c = client()
+        with self.assertRaises(api.ApiReadError):
+            c.get('/app/actionLibraryGroup/page', {'pageNo': 1, 'pageSize': 200})
+        c.opener.open.assert_not_called()
+
+    def test_account_mismatch_does_not_authorize_reads(self):
+        c = client([{'code': 0, 'data': {'appUserId': 456}}])
+        with self.assertRaises(api.ApiReadError):
+            c.verify_account()
+        self.assertFalse(c.verified)
+
+    def test_boolean_code_is_not_success(self):
+        c = client([{'code': False, 'data': {'appUserId': 123}}])
+        with self.assertRaises(api.ApiReadError):
+            c.verify_account()
+
+    def test_verified_request_is_get_and_bound_to_own_identity(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}}])
+        c.verify_account()
+        request = c.opener.open.call_args.args[0]
+        self.assertEqual(request.get_method(), 'GET')
+        self.assertEqual(request.get_header('App_user_id'), '123')
+        self.assertEqual(request.host, 'euapi.speediance.com')
+        self.assertTrue(c.verified)
+
+    def test_catalog_accepts_server_page_cap_but_requires_total_coverage(self):
+        c = client([{'code': 0, 'page': 1, 'total': 2, 'data': [{'id': 1}]},
+                    {'code': 0, 'page': 2, 'total': 2, 'data': [{'id': 2}]}])
+        c.verified = True
+        self.assertEqual(len(c.catalog()), 2)
+
+    def test_catalog_rejects_duplicate_page(self):
+        c = client([{'code': 0, 'page': 1, 'total': 2, 'data': [{'id': 1}]},
+                    {'code': 0, 'page': 2, 'total': 2, 'data': [{'id': 1}]}])
+        c.verified = True
+        with self.assertRaises(api.ApiReadError):
+            c.catalog()
+
+    def test_catalog_rejects_changed_total_and_early_empty_page(self):
+        for response in [{'code': 0, 'page': 2, 'total': 3, 'data': [{'id': 2}]},
+                         {'code': 0, 'page': 2, 'total': 2, 'data': []}]:
+            c = client([{'code': 0, 'page': 1, 'total': 2, 'data': [{'id': 1}]}, response])
+            c.verified = True
+            with self.assertRaises(api.ApiReadError):
+                c.catalog()
+
+    def test_blacklist_handles_actual_integer_flags_and_fails_on_unknown(self):
+        result = api.project_blacklist([{'id': 1, 'isPreferenceBlacklist': 0},
+                                        {'id': 2, 'title': 'Example', 'isPreferenceBlacklist': 1}])
+        self.assertEqual(result['movements'], [{'movement_id': 2, 'title': 'Example'}])
+        for value in [None, '0', 2]:
+            with self.assertRaises(api.ApiReadError):
+                api.project_blacklist([{'id': 1, 'isPreferenceBlacklist': value}])
+
+    def test_missing_blacklist_is_not_empty(self):
+        with self.assertRaises(api.ApiReadError):
+            api.project_blacklist([{'id': 1}])
+
+    def test_muscle_projection_has_no_unrelated_health_or_credentials(self):
+        detail = [{'trainingPartId2': 1, 'muscleDetailList': [{'muscleGroupConfigId': 3, 'muscleLoadStatus': 1}]}]
+        summary = {'muscleLoadResp': {'muscleGroupNum': 1, 'muscleLoadFtNum': 0, 'muscleLoadScore': 90},
+                   'nightHrvResp': {'nightHrv': 987654}, 'token': 'SECRET'}
+        result = api.project_muscles(detail, summary, {'3': 'Example muscle'})
+        self.assertEqual(result['muscles'][0]['raw_status'], 1)
+        self.assertNotIn('987654', json.dumps(result))
+        self.assertNotIn('SECRET', json.dumps(result))
+        self.assertIsNone(result['source_updated_at'])
+
+    def test_incomplete_or_duplicate_muscle_states_are_rejected(self):
+        item = {'muscleGroupConfigId': 3, 'muscleLoadStatus': 1}
+        for detail, count in [([{'muscleDetailList': [item]}], 2),
+                              ([{'muscleDetailList': [item, item]}], 2)]:
+            with self.assertRaises(api.ApiReadError):
+                api.project_muscles(detail, {'muscleLoadResp': {'muscleGroupNum': count}}, {})
+
+    def test_empty_aggregate_keeps_raw_detail_without_implying_recovery(self):
+        detail = [{'muscleDetailList': [{'muscleGroupConfigId': 3, 'muscleLoadStatus': 0}]}]
+        result = api.project_muscles(detail, {'muscleLoadResp': {}}, {})
+        self.assertEqual(len(result['muscles']), 1)
+        self.assertEqual(result['summary_status'], 'unknown')
+        self.assertIsNone(result['summary'])
+        self.assertIn('not fully verified', result['status_code_mapping'])
+
+    def test_absent_individual_states_are_not_available(self):
+        with self.assertRaises(api.ApiReadError):
+            api.project_muscles([], {'muscleLoadResp': {}}, {})
+
+    def test_health_date_and_pagination_bounds(self):
+        for params in [{'date': '2026-12-01'}, {'dateStr': '2026-02-30'}, {'dateStr': '20261201'}]:
+            with self.assertRaises(api.ApiReadError):
+                api.validate_read('/mobile/muscleLoad/detail', params)
+        for params in [{'pageNo': 0, 'pageSize': 200}, {'pageNo': 1, 'pageSize': 201}, {'pageNo': True, 'pageSize': 1}]:
+            with self.assertRaises(api.ApiReadError):
+                api.validate_read('/app/actionLibraryGroup/page', params)
+
+    def test_failed_response_does_not_echo_server_message_or_token(self):
+        c = client([{'code': 401, 'message': 'TEST_TOKEN_NOT_REAL'}])
+        with self.assertRaises(api.ApiReadError) as raised:
+            c.verify_account()
+        self.assertNotIn('TEST_TOKEN_NOT_REAL', str(raised.exception))
+
+    def test_redirect_handler_never_forwards_session_headers(self):
+        request = api.urllib.request.Request('https://euapi.speediance.com/api/app/userinfo/info',
+                                             headers={'Token': 'TEST_TOKEN_NOT_REAL'})
+        self.assertIsNone(api.NoRedirect().redirect_request(request, None, 302, 'Found', {},
+                                                           'https://other.invalid/'))
+
+    def test_successful_reads_do_not_enable_planning_with_unknown_restrictions(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}},
+                    {'code': 0, 'page': 1, 'total': 1,
+                     'data': [{'id': 1, 'isPreferenceBlacklist': 0}]},
+                    {'code': 0, 'data': [{'muscleDetailList': [
+                        {'muscleGroupConfigId': 3, 'muscleLoadStatus': 0}]}]},
+                    {'code': 0, 'data': {'muscleLoadResp': {}}}])
+        result = c.context('2026-12-01')
+        self.assertEqual(result['blacklist']['status'], 'available')
+        self.assertEqual(result['muscle_freshness']['status'], 'available')
+        self.assertEqual(result['injury_restrictions']['status'], 'unknown')
+        self.assertFalse(result['planning_ready'])
+
+
+if __name__ == '__main__':
+    unittest.main()
