@@ -96,3 +96,8 @@ Die abschließende reine Leseprobe ergab dort 71 Knoten, zwei horizontale Scroll
 Version 0.2.1 wurde installiert. Die zuvor freigegebene eigene Bedienungshilfe und die kompakte Overlay-Leiste wurden nach dem vorübergehenden Beenden wiederhergestellt. Android meldete beide internen ILITEK-Eingabegeräte und weiterhin `persist.sys.otgmode=0`. Die separate Diagnose-App wurde wieder deinstalliert. Die Ergebnisprüfung umfasste 55 Sprachfälle, 17 reine Auswahltests sowie die beschriebenen echten, ausschließlich lesenden Trainingsvergleiche.
 
 Es erfolgte zu keinem Zeitpunkt eine Gewichtsänderung durch Monster Companion oder durch die Diagnose-App. Die Last wurde ausschließlich vom Nutzer ein- und wieder ausgeschaltet. Die Ursache des zwischenzeitlichen USB-/Touch-Ausfalls wurde nicht abschließend bestimmt; der Neustart stellte den Hardware-Eintrag wieder her, und der Nutzer bestätigte wieder funktionierenden Touch.
+
+
+## Anschließende native Untersuchung
+
+Die separate [native Untersuchung für 3.14.01](native-control-3.14.01.md) hat einen rootfreien JDWP-Metadatenzugang nachgewiesen. Das interne Sprach-Plugin ist geladen, aber sein Ereignisempfänger und Sprachprozessor waren nicht verbunden beziehungsweise initialisiert. Eine schreibende Laststeuerung wurde nicht eingebaut oder getestet.

@@ -58,6 +58,7 @@ Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen ein
 
 ## Weitere Dokumentation
 
+- [Native Steuerung 3.14.01: rootfreier Debug-Zugang und offene Grenzen](docs/native-control-3.14.01.md)
 - [Gewichtssteuerung: tatsächlicher Lastvergleich und Monster-Remote-Analyse](docs/weight-control-investigation.md)
 - [Overlay 0.2: Gestaltung, Sprachvarianten und Trainingsanbindung](docs/overlay-0.2.md)
 - [Bildschirmdrehung: Einrichtung und Gerätetest](docs/screen-rotation.md)
