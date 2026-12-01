@@ -40,7 +40,7 @@ public final class ScreenCommands {
           || !Settings.System.putInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, nextAuto))
         throw new IllegalStateException("Android hat die Einstellung abgelehnt");
       if (restoring) saved.edit().remove("pending").apply();
-      return restoring ? "Bildschirm zurückgedreht · vorherige Dreheinstellung wiederhergestellt"
+      return restoring ? "Vorherige Dreheinstellung wiederhergestellt · Drehung angefordert"
           : "Bildschirmdrehung um 180° angefordert";
     } catch (RuntimeException e) {
       try {

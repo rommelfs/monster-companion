@@ -45,15 +45,29 @@ public final class TrainingControls {
     return new Decision(-1, false, message);
   }
 
+  private static boolean trainingPage(String page) {
+    String context = CommandParser.normalize(page);
+    return context.matches(
+            "(?s).*\\b(wiederholungen|wiederholung|reps|satz|satze|ubung|workout|freelift)\\b.*")
+        || context.contains("freies training")
+        || context.contains("free lift");
+  }
+
+  public static String describe(String packageName, String page, List<Element> elements) {
+    if (!PACKAGE.equals(packageName))
+      return "Bitte Speediance öffnen · kein Trainingszustand gelesen";
+    if (!trainingPage(page)) return "Speediance geöffnet · keine eindeutige Trainingsansicht";
+    Decision rest = choose(packageName, page, elements, CommandParser.parse("Pause überspringen"));
+    return rest.index >= 0
+        ? "Trainingspause erkannt · „Pause überspringen“ verfügbar"
+        : "Trainingsansicht erkannt · keine eindeutige Pausentaste · Gewichtssteuerung unter Last offen";
+  }
+
   public static Decision choose(
       String packageName, String page, List<Element> elements, CommandParser.Command command) {
     if (!PACKAGE.equals(packageName))
       return reject("Bitte zuerst das Training am Gym Monster öffnen");
-    String context = CommandParser.normalize(page);
-    if (!context.matches(
-            "(?s).*\\b(wiederholungen|wiederholung|reps|satz|satze|ubung|workout|freelift)\\b.*")
-        && !context.contains("freies training")
-        && !context.contains("free lift"))
+    if (!trainingPage(page))
       return reject("Keine eindeutige Trainingsansicht erkannt · keine Änderung");
     boolean weight = command.action.equals("weight_set");
     if (!weight && !command.action.equals("skip_rest"))

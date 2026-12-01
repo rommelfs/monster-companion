@@ -51,6 +51,31 @@ public class TrainingControlsTest {
         "FREE LIFT BILATERAL WEIGHT (kg)",
         -1,
         new TrainingControls.Element("18", true, true, false, false, Float.NaN, Float.NaN));
-    System.out.println("17 independent training UI policy cases passed (no hardware actions)");
+    // The same continuation phrase may act only while a unique enabled rest control exists.
+    String resume = "Weiter mit dem Training";
+    check(resume, app, "Freies Training", -1);
+    check(resume, app, "Satz 2 Pause", 0, button("Pause überspringen"));
+    check(resume, "com.spotify.music", "Satz 2 Pause", -1, button("Pause überspringen"));
+    check(resume, app, "Satz 2", -1, button("Weiter"), button("Last einschalten"));
+    check(
+        resume,
+        app,
+        "Satz 2 Pause",
+        -1,
+        new TrainingControls.Element("Pause überspringen", true, false, true, false, 0, 0));
+    check(
+        resume,
+        app,
+        "Satz 2 Pause",
+        -1,
+        new TrainingControls.Element("Pause überspringen", false, true, true, false, 0, 0));
+    check(resume, app, "Satz 2 Pause", -1, button("Pause überspringen"), button("Skip rest"));
+    if (!TrainingControls.describe(app, "Satz 2 Pause", Arrays.asList(button("Skip rest")))
+        .contains("verfügbar"))
+      throw new AssertionError("Available rest action missing from feedback");
+    if (TrainingControls.describe(app, "Satz 2", Arrays.asList(button("Weiter")))
+        .contains("verfügbar")) throw new AssertionError("Generic next advertised as rest action");
+    System.out.println(
+        "24 training UI policy cases and 2 context checks passed (no hardware actions)");
   }
 }

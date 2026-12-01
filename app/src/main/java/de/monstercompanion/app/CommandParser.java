@@ -127,7 +127,11 @@ public final class CommandParser {
         "pause beenden",
         "beende die pause",
         "rest überspringen",
-        "pausenzeit überspringen");
+        "pausenzeit überspringen",
+        "weiter mit dem training",
+        "trainingspause beenden",
+        "trainingspause überspringen",
+        "überspringe die trainingspause");
   }
 
   private static void add(String action, String... phrases) {

@@ -7,7 +7,7 @@ import android.view.View;
 /** Small vector controls, with a larger touch area than the visible glyph. */
 final class ControlIcon extends View {
   final String icon;
-  boolean active;
+  boolean active, unavailable;
   final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
   ControlIcon(Context c, String icon, String label) {
@@ -25,6 +25,11 @@ final class ControlIcon extends View {
 
   void active(boolean value) {
     active = value;
+    invalidate();
+  }
+
+  void unavailable(boolean value) {
+    unavailable = value;
     invalidate();
   }
 
@@ -51,6 +56,11 @@ final class ControlIcon extends View {
       canvas.drawArc(-6, -5, 6, 6, 0, 180, false, p);
       canvas.drawLine(0, 6, 0, 10, p);
       canvas.drawLine(-3, 10, 3, 10, p);
+      if (unavailable && !active) {
+        p.setColor(0xffffce8c);
+        p.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(9, -9, 2.5f, p);
+      }
     } else if (icon.equals("previous") || icon.equals("next")) {
       if (icon.equals("previous")) canvas.scale(-1, 1);
       Path path = new Path();

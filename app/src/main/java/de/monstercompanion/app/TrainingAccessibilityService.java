@@ -159,4 +159,17 @@ public class TrainingAccessibilityService extends AccessibilityService {
           }
         });
   }
+
+  public static String describeContext() {
+    TrainingAccessibilityService service = instance;
+    return call(
+        () -> {
+          PowerManager power = service.getSystemService(PowerManager.class);
+          if (!power.isInteractive()) return "Bildschirm ist aus · keine Trainingsaktion verfügbar";
+          try (Snapshot snapshot = service.capture()) {
+            return TrainingControls.describe(
+                snapshot.packageName, snapshot.page.toString(), snapshot.elements);
+          }
+        });
+  }
 }

@@ -36,6 +36,11 @@ public class CommandTest {
       {"Überspringe Pause", "skip_rest"},
       {"Überspring bitte die Pause", "skip_rest"},
       {"Beende bitte die Pause", "skip_rest"},
+      {"Weiter mit dem Training", "skip_rest"},
+      {"Überspringe bitte die Trainingspause", "skip_rest"},
+      {"Weiter mit dem Training und Musik abspielen", "none"},
+      {"Weiter mit dem Training nicht", "none"},
+      {"Trainingspause überspringem", "none"},
       {"überspringe nicht die Pause", "none"},
       {"Pause überspringem", "none"},
       {"Überspringe das Lied", "next"},
@@ -78,6 +83,11 @@ public class CommandTest {
     }
     if (!VoiceCommands.grammarJson().contains("\"[unk]\""))
       throw new AssertionError("Unknown-speech path missing");
+    String feedback = de.monstercompanion.app.CommandFeedback.format(
+        "Pausiere bitte die Musik", "Musikpause angefordert · aktiver Player");
+    if (!feedback.contains("„Pausiere bitte die Musik“\nMusikpause angefordert")
+        || feedback.contains("pausiert"))
+      throw new AssertionError("Feedback must preserve recognition and distinguish a request from success");
     if (ScreenCommands.opposite(0) != 2
         || ScreenCommands.opposite(2) != 0
         || ScreenCommands.opposite(1) != -1

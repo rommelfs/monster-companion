@@ -2,9 +2,13 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.2.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.3.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
+
+- Kurz sichtbares Feedback mit erkanntem Satz und tatsächlicher Rückmeldung; Medienbefehle werden als angefordert gekennzeichnet.
+- Laufender Mikrofonstatus mit USB-Gerätename und Hinweis bei fehlendem Eingang; kein stiller Quellenwechsel, Aufnahmeabbruch bei Trennung.
+- „Weiter mit dem Training“ und weitere Pausenvarianten wirken nur bei einer eindeutigen aktiven Pausentaste. „Trainingszustand prüfen“ zeigt den aktuell gelesenen Kontext.
 
 - Verschiebbares Overlay mit Mikrofontaste, Textanzeige, Play/Pause/Weiter und Spotify-Start.
 - Lokale deutsche Spracherkennung mit Vosk; Aufnahme nur nach Antippen, maximal zwölf Sekunden. Kein Cloud-Schlüssel nötig.
@@ -17,6 +21,8 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
+
+- **Overlay 0.3.0:** BOYA-Verbindungsanzeige und Lesecheck des Trainingskontexts visuell geprüft. Ein fehlender Headset-Eingang wird markiert und startet keine Aufnahme. Neue akustische Tests und das Abziehen während der Aufnahme stehen aus.
 
 - **Gewichtsdiagnose 0.2.1:** FREE LIFT mit 18 kg bei Last aus und Last an gelesen; bei aktivierter Last fehlt die verstellbare Gewichtsleiste. Keine Gewichtsänderung durchgeführt. Englische Trainingsüberschrift wird jetzt korrekt erkannt.
 
@@ -40,7 +46,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.2.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.3.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
@@ -56,7 +62,12 @@ Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-
 
 Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
+Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Die erste Prüfung eines eigenen ChatGPT-/Trainingsplan-Zugangs findet konkrete Vorlagenkomponenten, aber noch keinen nachgewiesenen Importweg.
+
 ## Weitere Dokumentation
+
+- [Overlay 0.3: Sprachfeedback, Mikrofonstatus und zustandsabhängige Befehle](docs/overlay-0.3.md)
+- [Eigener ChatGPT-Zugang und Trainingsplan-Ablage: erste Machbarkeitsprüfung](docs/chatgpt-training-plans.md)
 
 - [Native Steuerung 3.14.01: rootfreier Debug-Zugang und offene Grenzen](docs/native-control-3.14.01.md)
 - [Gewichtssteuerung: tatsächlicher Lastvergleich und Monster-Remote-Analyse](docs/weight-control-investigation.md)

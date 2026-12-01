@@ -28,7 +28,8 @@ public final class SpeechEngine {
 
   private final Context context;
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
-  private volatile boolean listening, closed;
+  private volatile boolean listening, running, closed, ready;
+  private volatile String cancellation;
   private volatile AudioRecord recorder;
   private Model model;
 
@@ -47,6 +48,7 @@ public final class SpeechEngine {
               model =
                   new Model(
                       new File(context.getFilesDir(), "models/vosk-model-small-de-0.15").getPath());
+            ready = true;
             l.status("Bereit · Tippe auf Mikrofon");
           } catch (Exception | LinkageError e) {
             l.status("Modellfehler: " + e.getMessage());
@@ -83,7 +85,16 @@ public final class SpeechEngine {
   }
 
   public boolean isListening() {
-    return listening;
+    return running;
+  }
+
+  public boolean isReady() {
+    return ready;
+  }
+
+  public void cancel(String reason) {
+    cancellation = reason;
+    listening = false;
   }
 
   public void stop() {
@@ -91,7 +102,9 @@ public final class SpeechEngine {
   }
 
   public void start(int inputMode, Listener l) {
-    if (listening || closed) return;
+    if (running || closed) return;
+    cancellation = null;
+    running = true;
     listening = true;
     worker.execute(
         () -> {
@@ -189,15 +202,16 @@ public final class SpeechEngine {
               int n = record.read(buffer, 0, buffer.length);
               if (n < 0) throw new IOException("Audioeingabe unterbrochen (" + n + ")");
               if (n == 0) continue;
+              // Validate every buffer: disconnects must never silently select another input.
+              AudioDeviceInfo actual = record.getRoutedDevice();
+              if (bluetooth
+                  && (actual == null
+                      || (actual.getType() != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                          && actual.getType() != AudioDeviceInfo.TYPE_BLE_HEADSET)))
+                throw new IOException("Audioaufnahme nutzt nicht das Headset · erneut versuchen");
+              if (!bluetooth && (actual == null || actual.getId() != preferred.getId()))
+                throw new IOException("Audioaufnahme nutzt nicht das ausgewählte Mikrofon");
               if (!inputChecked) {
-                AudioDeviceInfo actual = record.getRoutedDevice();
-                if (bluetooth
-                    && (actual == null
-                        || (actual.getType() != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                            && actual.getType() != AudioDeviceInfo.TYPE_BLE_HEADSET)))
-                  throw new IOException("Audioaufnahme nutzt nicht das Headset · erneut versuchen");
-                if (!bluetooth && (actual == null || actual.getId() != preferred.getId()))
-                  throw new IOException("Audioaufnahme nutzt nicht das ausgewählte Mikrofon");
                 inputChecked = true;
                 l.status(
                     bluetooth
@@ -233,7 +247,10 @@ public final class SpeechEngine {
               if (!confident) {
                 finalText = "";
                 failed = true;
-                l.status("Trainingsbefehl nicht sicher verstanden · bitte noch einmal");
+                l.status(
+                    CommandFeedback.format(
+                        decoded.optString("text"),
+                        "Trainingsbefehl nicht sicher verstanden · keine Aktion"));
               }
             }
           } catch (Exception | LinkageError e) {
@@ -259,7 +276,9 @@ public final class SpeechEngine {
               } catch (Exception ignored) {
               }
             }
-            if (!closed && !finalText.trim().isEmpty()) l.result(finalText);
+            running = false;
+            if (!closed && cancellation != null) l.status(cancellation);
+            else if (!closed && !failed && !finalText.trim().isEmpty()) l.result(finalText);
             else if (!closed && !failed) l.status("Keine Sprache erkannt · erneut versuchen");
             l.done();
           }
