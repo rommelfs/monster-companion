@@ -102,6 +102,7 @@ public final class SpeechEngine {
           Recognizer recognizer = null;
           AudioRecord record = null;
           String finalText = "";
+          JSONObject decoded = null;
           boolean failed = false;
           try {
             if (model == null) {
@@ -176,7 +177,8 @@ public final class SpeechEngine {
               if (!record.setPreferredDevice(preferred))
                 throw new IOException("Ausgewähltes Mikrofon nicht verfügbar");
             }
-            recognizer = new Recognizer(model, 16000f, VoiceCommands.grammarJson());
+            recognizer = new Recognizer(model, 16000f);
+            recognizer.setWords(true);
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");
@@ -205,9 +207,11 @@ public final class SpeechEngine {
                             : "Sprich jetzt · Gerätemikrofon");
               }
               if (recognizer.acceptWaveForm(buffer, n)) {
-                String t = new JSONObject(recognizer.getResult()).optString("text");
+                JSONObject segment = new JSONObject(recognizer.getResult());
+                String t = segment.optString("text");
                 if (!t.trim().isEmpty()) {
                   finalText = t;
+                  decoded = segment;
                   break;
                 }
               } else {
@@ -215,8 +219,23 @@ public final class SpeechEngine {
                 if (!t.isEmpty()) l.partial(t);
               }
             }
-            if (finalText.isEmpty())
-              finalText = new JSONObject(recognizer.getFinalResult()).optString("text");
+            if (finalText.isEmpty()) {
+              decoded = new JSONObject(recognizer.getFinalResult());
+              finalText = decoded.optString("text");
+            }
+            CommandParser.Command command = CommandParser.parse(finalText);
+            if (command.action.equals("weight_set") || command.action.equals("skip_rest")) {
+              org.json.JSONArray words = decoded == null ? null : decoded.optJSONArray("result");
+              boolean confident = words != null && words.length() > 0;
+              if (words != null)
+                for (int i = 0; i < words.length(); i++)
+                  if (words.getJSONObject(i).optDouble("conf", 0) < 0.80) confident = false;
+              if (!confident) {
+                finalText = "";
+                failed = true;
+                l.status("Trainingsbefehl nicht sicher verstanden · bitte noch einmal");
+              }
+            }
           } catch (Exception | LinkageError e) {
             failed = true;
             l.status(

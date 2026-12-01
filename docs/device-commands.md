@@ -121,7 +121,7 @@ Die ebenfalls installierte Drittanbieter-App `com.gmvoice.advanceddongle` 1.4.30
 | `SAFE:`, `PLAYP:`, `SWITCH` | Weitere Trainings-/Seitenaktionen; genaue Semantik offen |
 | `READ`, `STATE`, `TREE`, `LOG`, `DIAG`, `VER`, `PING` | Status-/Diagnosefunktionen |
 
-Das ist eine mögliche Integrationsspur, keine zugesicherte Schnittstelle unseres Projekts. Codepfade enthalten sowohl Bediengesten als auch native Aufrufe mit versionsabhängigen Offset-Profilen und Daemon-Abhängigkeiten. Es wurde kein Socket-Befehl gesendet und kein solcher Daemon gestartet. Rootfreiheit, erlaubte Parameter und Kompatibilität müssen für einen konkreten Integrationsweg noch geklärt werden. Zugangsdaten-/Konten-, generische Eingabe- und Verwaltungsfunktionen dieses Helfers sind kein Sprachsteuerungsumfang.
+Dieser Abschnitt dokumentiert ausschließlich den Extraktionsbefund. **Monster Companion verwendet diesen Helfer und seine Steuerprotokolle nicht.** Codepfade enthalten sowohl Bediengesten als auch native Aufrufe mit versionsabhängigen Offset-Profilen und Daemon-Abhängigkeiten. Es wurde kein Socket-Befehl gesendet und kein solcher Daemon gestartet. Rootfreiheit, erlaubte Parameter und Kompatibilität müssen für einen konkreten Integrationsweg noch geklärt werden. Zugangsdaten-/Konten-, generische Eingabe- und Verwaltungsfunktionen dieses Helfers sind kein Sprachsteuerungsumfang.
 
 ## Extraktionsmethode und nächste technische Prüfung
 

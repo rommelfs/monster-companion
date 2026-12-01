@@ -1,3 +1,5 @@
+> Historische Dokumentation der Versionen 0.1.x. Aktuell: [Overlay 0.2.0](overlay-0.2.md). Die damaligen Aussagen zu ausschließlich Musikbefehlen und fehlender Internetberechtigung gelten für 0.1.x.
+
 # Prototyp 0.1
 
 Aktueller Build: **0.1.2**. Neu: „Bildschirm drehen“ über die normale Android-Systemeinstellungsfreigabe; siehe [Drehung und Gerätetest](screen-rotation.md). Nach dem ersten Sprechtest wurde die Erkennung auf die unterstützten Befehle plus einen Unbekannt-Pfad begrenzt. USB-, Geräte- und Bluetooth-Mikrofone sind jetzt getrennte Auswahlmöglichkeiten. Ein fehlender USB-Empfänger führt zu einer Fehlermeldung statt einem stillen Rückfall auf das Gerätemikrofon. Die Aufnahme überprüft außerdem den tatsächlich verwendeten Eingang.

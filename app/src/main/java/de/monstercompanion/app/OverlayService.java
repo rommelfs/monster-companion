@@ -2,6 +2,7 @@ package de.monstercompanion.app;
 
 import android.app.*;
 import android.content.*;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -9,20 +10,35 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+import java.util.concurrent.*;
 
+/** A translucent media dock. The window occupies only its visible controls. */
 public class OverlayService extends Service {
   WindowManager windows;
   WindowManager.LayoutParams params;
-  LinearLayout panel;
+  LinearLayout panel, details;
   TextView status;
-  Button mic;
+  ControlIcon mic, miniMic;
   Spinner source;
   SpeechEngine engine;
   final Handler main = new Handler(Looper.getMainLooper());
-  boolean destroyed = false;
+  final ExecutorService commands = Executors.newSingleThreadExecutor();
+  boolean destroyed, expanded, minimized, modelReady, busy;
+  String lastStatus = "Bereit";
+  final Runnable hideStatus =
+      () -> {
+        if (!expanded && !engine.isListening() && status != null) {
+          status.setVisibility(View.GONE);
+          clampSoon();
+        }
+      };
 
   int dp(int n) {
-    return (int) (n * getResources().getDisplayMetrics().density);
+    return Math.round(n * getResources().getDisplayMetrics().density);
+  }
+
+  SharedPreferences prefs() {
+    return getSharedPreferences("overlay", MODE_PRIVATE);
   }
 
   @Override
@@ -38,11 +54,14 @@ public class OverlayService extends Service {
             0,
             new Intent(this, MainActivity.class),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    Intent end = new Intent(this, OverlayService.class).setAction("close");
     PendingIntent close =
         PendingIntent.getService(
-            this, 1, end, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    Notification n =
+            this,
+            1,
+            new Intent(this, OverlayService.class).setAction("close"),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    startForeground(
+        1,
         new Notification.Builder(this, "companion")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Monster Companion")
@@ -50,155 +69,368 @@ public class OverlayService extends Service {
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(new Notification.Action.Builder(null, "Beenden", close).build())
-            .build();
-    startForeground(1, n);
+            .build());
     engine = new SpeechEngine(this);
     windows = (WindowManager) getSystemService(WINDOW_SERVICE);
-    panel = new LinearLayout(this);
-    panel.setOrientation(LinearLayout.VERTICAL);
-    panel.setPadding(dp(12), dp(8), dp(12), dp(10));
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(Color.rgb(23, 31, 38));
-    bg.setCornerRadius(dp(18));
-    bg.setStroke(dp(1), Color.rgb(64, 100, 92));
-    panel.setBackground(bg);
-    panel.setElevation(dp(8));
-    LinearLayout header = new LinearLayout(this);
-    TextView grip = new TextView(this);
-    grip.setText("⠿  MONSTER");
-    grip.setTextColor(Color.rgb(108, 235, 184));
-    grip.setTextSize(13);
-    grip.setTypeface(null, Typeface.BOLD);
-    grip.setPadding(0, dp(8), 0, dp(8));
-    header.addView(grip, new LinearLayout.LayoutParams(0, dp(40), 1));
-    Button x = new Button(this);
-    x.setText("×");
-    x.setContentDescription("Overlay beenden");
-    header.addView(x, new LinearLayout.LayoutParams(dp(48), dp(40)));
-    x.setOnClickListener(v -> stopSelf());
-    panel.addView(header);
-    status = new TextView(this);
-    status.setText("Bereit · Tippe auf Mikrofon");
-    status.setTextColor(Color.WHITE);
-    status.setTextSize(14);
-    status.setMinHeight(dp(56));
-    status.setMaxLines(4);
-    panel.addView(status);
-    source = new Spinner(this);
-    source.setAdapter(
-        new ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            new String[] {"USB-Mikrofon", "Gerätemikrofon", "Bluetooth-Headset"}) {
-          @Override
-          public View getView(int position, View convert, android.view.ViewGroup parent) {
-            TextView t = (TextView) super.getView(position, convert, parent);
-            t.setTextColor(Color.WHITE);
-            t.setTextSize(14);
-            return t;
-          }
-
-          @Override
-          public View getDropDownView(int position, View convert, android.view.ViewGroup parent) {
-            TextView t = (TextView) super.getDropDownView(position, convert, parent);
-            t.setTextColor(Color.BLACK);
-            t.setBackgroundColor(Color.WHITE);
-            t.setPadding(dp(12), dp(14), dp(12), dp(14));
-            return t;
-          }
-        });
-    source.setContentDescription("Mikrofonquelle");
-    panel.addView(source);
-    mic = new Button(this);
-    mic.setText("Mikrofon starten");
-    panel.addView(mic, new LinearLayout.LayoutParams(-1, dp(48)));
-    mic.setOnClickListener(
-        v -> {
-          if (engine.isListening()) {
-            engine.stop();
-            mic.setText("Wird beendet …");
-          } else listen();
-        });
-    LinearLayout controls = new LinearLayout(this);
-    button(controls, "▶", "play");
-    button(controls, "Ⅱ", "pause");
-    button(controls, "↠", "next");
-    panel.addView(controls);
-    Button spotify = new Button(this);
-    spotify.setText("Spotify öffnen");
-    spotify.setOnClickListener(v -> status.setText(VoiceCommands.run(this, "open")));
-    panel.addView(spotify, new LinearLayout.LayoutParams(-1, dp(44)));
     params =
         new WindowManager.LayoutParams(
-            dp(240),
+            dp(220),
             -2,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
     params.gravity = Gravity.TOP | Gravity.LEFT;
-    params.x = dp(12);
-    params.y = dp(100);
+    params.x = prefs().getInt("x", windows.getDefaultDisplay().getWidth() - dp(232));
+    params.y = prefs().getInt("y", dp(110));
+    render();
+    windows.addView(panel, params);
+    clampSoon();
+    engine.prepare(
+        new SpeechEngine.Listener() {
+          public void status(String s) {
+            ui(() -> showStatus(s, false));
+          }
+
+          public void partial(String s) {}
+
+          public void result(String s) {}
+
+          public void done() {
+            ui(
+                () -> {
+                  modelReady = true;
+                  updateMic();
+                  showStatus(lastStatus, false);
+                });
+          }
+        });
+  }
+
+  GradientDrawable background(int color, int radius, int stroke) {
+    GradientDrawable d = new GradientDrawable();
+    d.setColor(color);
+    d.setCornerRadius(dp(radius));
+    if (stroke != 0) d.setStroke(dp(1), stroke);
+    return d;
+  }
+
+  TextView text(String value, int size, int color) {
+    TextView t = new TextView(this);
+    t.setText(value);
+    t.setTextSize(size);
+    t.setTextColor(color);
+    return t;
+  }
+
+  ControlIcon icon(LinearLayout row, String name, String description, int width, Runnable action) {
+    ControlIcon icon = new ControlIcon(this, name, description);
+    row.addView(icon, new LinearLayout.LayoutParams(dp(width), dp(44)));
+    icon.setOnClickListener(v -> action.run());
+    return icon;
+  }
+
+  void render() {
+    boolean attached = panel != null && panel.getParent() != null;
+    if (attached) windows.removeView(panel);
+    panel = new LinearLayout(this);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setPadding(dp(6), dp(4), dp(6), dp(4));
+    // Alpha belongs to the surface, so symbols remain fully legible.
+    panel.setBackground(background(0xc51b2425, minimized ? 26 : 20, 0x25d1e4df));
+    panel.setElevation(dp(4));
+    LinearLayout dock = new LinearLayout(this);
+    dock.setGravity(Gravity.CENTER_VERTICAL);
+    panel.addView(dock);
+    if (minimized) {
+      miniMic = icon(dock, "mic", "Mikrofon starten oder Aufnahme beenden", 40, () -> listen());
+      ControlIcon expand =
+          icon(
+              dock,
+              "expand",
+              "Spotify-Steuerung ausklappen",
+              24,
+              () -> {
+                minimized = false;
+                render();
+              });
+      drag(
+          expand,
+          () -> {
+            minimized = false;
+            render();
+          });
+      params.width = dp(76);
+      status = null;
+      mic = null;
+      source = null;
+    } else {
+      ControlIcon grip = icon(dock, "grip", "Overlay verschieben", 12, () -> {});
+      drag(grip, () -> {});
+      mic = icon(dock, "mic", "Mikrofon starten oder Aufnahme beenden", 40, () -> listen());
+      icon(dock, "previous", "Vorheriger Titel", 36, () -> media("previous"));
+      icon(dock, "play_pause", "Spotify Wiedergabe oder Pause", 44, () -> media("play_pause"));
+      icon(dock, "next", "Nächster Titel", 36, () -> media("next"));
+      ControlIcon more =
+          icon(
+              dock,
+              "more",
+              expanded ? "Details einklappen" : "Details öffnen",
+              40,
+              () -> {
+                expanded = !expanded;
+                render();
+              });
+      status = text(lastStatus, 12, 0xffd5e0dc);
+      status.setPadding(dp(10), dp(3), dp(8), dp(6));
+      status.setMaxLines(expanded ? 4 : 2);
+      status.setVisibility(expanded || engine.isListening() ? View.VISIBLE : View.GONE);
+      panel.addView(status, new LinearLayout.LayoutParams(-1, -2));
+      details = new LinearLayout(this);
+      details.setOrientation(LinearLayout.VERTICAL);
+      details.setPadding(dp(6), dp(4), dp(6), dp(5));
+      details.setVisibility(expanded ? View.VISIBLE : View.GONE);
+      panel.addView(details);
+      LinearLayout heading = new LinearLayout(this);
+      heading.setGravity(Gravity.CENTER_VERTICAL);
+      TextView title = text("MONSTER COMPANION", 10, 0xff9cb7ad);
+      title.setLetterSpacing(0.1f);
+      title.setTypeface(null, Typeface.BOLD);
+      heading.addView(title, new LinearLayout.LayoutParams(0, dp(36), 1));
+      title.setGravity(Gravity.CENTER_VERTICAL);
+      icon(
+          heading,
+          "collapse",
+          "Zur kleinen Mikrofonleiste minimieren",
+          32,
+          () -> {
+            minimized = true;
+            expanded = false;
+            render();
+          });
+      icon(heading, "close", "Overlay beenden", 32, () -> stopSelf());
+      details.addView(heading);
+      source = new Spinner(this);
+      source.setAdapter(
+          new ArrayAdapter<String>(
+              this,
+              android.R.layout.simple_spinner_dropdown_item,
+              new String[] {"USB-Mikrofon", "Gerätemikrofon", "Bluetooth-Headset"}) {
+            @Override
+            public View getView(int position, View convert, ViewGroup parent) {
+              TextView t = (TextView) super.getView(position, convert, parent);
+              t.setTextColor(0xffe6eceb);
+              t.setTextSize(12);
+              return t;
+            }
+
+            @Override
+            public View getDropDownView(int position, View convert, ViewGroup parent) {
+              TextView t = (TextView) super.getDropDownView(position, convert, parent);
+              t.setTextColor(Color.BLACK);
+              t.setBackgroundColor(Color.WHITE);
+              t.setTextSize(14);
+              return t;
+            }
+          });
+      source.setContentDescription("Mikrofonquelle");
+      source.setSelection(prefs().getInt("input", 0));
+      source.setEnabled(!engine.isListening());
+      source.setOnItemSelectedListener(
+          new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p, View v, int position, long id) {
+              prefs().edit().putInt("input", position).apply();
+            }
+
+            public void onNothingSelected(AdapterView<?> p) {}
+          });
+      details.addView(source, new LinearLayout.LayoutParams(-1, dp(42)));
+      LinearLayout links = new LinearLayout(this);
+      details.addView(links);
+      smallButton(links, "Spotify öffnen", () -> media("open"));
+      smallButton(
+          links, "Bildschirm drehen", () -> execute(CommandParser.parse("Bildschirm drehen"), ""));
+      TextView hint = text("„Pausiere bitte die Musik“\n„Gewicht auf zehn Kilo“", 11, 0xff9eafa9);
+      hint.setPadding(dp(7), dp(10), dp(7), dp(2));
+      details.addView(hint);
+      TextView connection = text("Trainingsverbindung prüfen", 11, 0xffb6ccc2);
+      connection.setPadding(dp(7), dp(12), dp(7), dp(8));
+      connection.setContentDescription("Trainingsverbindung prüfen");
+      connection.setOnClickListener(
+          v -> {
+            connection.setText("Verbindung wird geprüft …");
+            commands.execute(
+                () -> {
+                  String result = TrainingAccessibilityService.checkConnection();
+                  ui(() -> connection.setText(result));
+                });
+          });
+      details.addView(connection);
+      params.width = dp(220);
+      miniMic = null;
+    }
+    updateMic();
+    if (attached) windows.addView(panel, params);
+    clampSoon();
+  }
+
+  void smallButton(LinearLayout row, String label, Runnable action) {
+    TextView b = text(label, 11, 0xffc7ded4);
+    b.setGravity(Gravity.CENTER);
+    b.setBackground(background(0x16a8d7c0, 10, 0));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1);
+    lp.setMargins(dp(2), dp(6), dp(2), 0);
+    row.addView(b, lp);
+    b.setOnClickListener(v -> action.run());
+  }
+
+  void updateMic() {
+    for (ControlIcon button : new ControlIcon[] {mic, miniMic})
+      if (button != null) {
+        button.setEnabled(modelReady && !busy);
+        button.active(engine.isListening());
+        button.setContentDescription(
+            engine.isListening() ? "Aufnahme beenden" : "Mikrofon starten");
+      }
+    if (source != null) source.setEnabled(!engine.isListening() && !busy);
+  }
+
+  void showStatus(String s, boolean transientMessage) {
+    lastStatus = s;
+    main.removeCallbacks(hideStatus);
+    if (minimized && transientMessage) {
+      minimized = false;
+      render();
+    }
+    if (status != null) {
+      status.setText(s);
+      status.setVisibility(View.VISIBLE);
+    }
+    if (transientMessage) main.postDelayed(hideStatus, 6500);
+    else if (!expanded && modelReady && !engine.isListening()) main.postDelayed(hideStatus, 1800);
+    clampSoon();
+  }
+
+  void media(String action) {
+    showStatus(VoiceCommands.run(this, action), true);
+  }
+
+  void execute(CommandParser.Command command, String heard) {
+    if (busy) return;
+    if (command.action.equals("none")) {
+      showStatus(command.prompt, true);
+      return;
+    }
+    if (command.action.equals("weight_set") || command.action.equals("skip_rest")) {
+      busy = true;
+      updateMic();
+      showStatus(
+          command.kilograms != null
+              ? "Gewicht auf " + command.kilograms + " kg · wird geprüft …"
+              : "Pause überspringen · wird geprüft …",
+          false);
+      commands.execute(
+          () -> {
+            String result = TrainingAccessibilityService.execute(command);
+            ui(
+                () -> {
+                  busy = false;
+                  updateMic();
+                  showStatus(result, true);
+                });
+          });
+    } else showStatus(VoiceCommands.run(this, command.action), true);
+  }
+
+  void listen() {
+    if (!modelReady || busy) return;
+    if (engine.isListening()) {
+      engine.stop();
+      return;
+    }
+    engine.start(
+        prefs().getInt("input", 0),
+        new SpeechEngine.Listener() {
+          public void status(String s) {
+            ui(
+                () -> {
+                  showStatus(s, false);
+                  updateMic();
+                });
+          }
+
+          public void partial(String s) {
+            ui(() -> showStatus("„" + s + "“", false));
+          }
+
+          public void result(String s) {
+            ui(() -> execute(CommandParser.parse(s), s));
+          }
+
+          public void done() {
+            ui(
+                () -> {
+                  updateMic();
+                  main.postDelayed(hideStatus, 6500);
+                });
+          }
+        });
+    updateMic();
+  }
+
+  void drag(View grip, Runnable tap) {
     grip.setOnTouchListener(
         new View.OnTouchListener() {
           int x, y;
           float downX, downY;
+          boolean moved;
 
-          public boolean onTouch(View v, android.view.MotionEvent e) {
-            if (e.getAction() == 0) {
+          public boolean onTouch(View v, MotionEvent e) {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
               x = params.x;
               y = params.y;
               downX = e.getRawX();
               downY = e.getRawY();
+              moved = false;
               return true;
             }
-            if (e.getAction() == 2) {
-              params.x =
-                  Math.max(
-                      0,
-                      Math.min(
-                          windows.getDefaultDisplay().getWidth() - panel.getWidth(),
-                          x + (int) (e.getRawX() - downX)));
-              params.y =
-                  Math.max(
-                      0,
-                      Math.min(
-                          windows.getDefaultDisplay().getHeight() - panel.getHeight(),
-                          y + (int) (e.getRawY() - downY)));
-              windows.updateViewLayout(panel, params);
+            if (e.getAction() == MotionEvent.ACTION_MOVE) {
+              if (Math.abs(e.getRawX() - downX) + Math.abs(e.getRawY() - downY) > dp(5))
+                moved = true;
+              if (moved) {
+                params.x = x + (int) (e.getRawX() - downX);
+                params.y = y + (int) (e.getRawY() - downY);
+                clamp();
+              }
+              return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+              if (!moved) tap.run();
+              else prefs().edit().putInt("x", params.x).putInt("y", params.y).apply();
               return true;
             }
             return true;
           }
         });
-    try {
-      windows.addView(panel, params);
-      mic.setEnabled(false);
-      engine.prepare(
-          new SpeechEngine.Listener() {
-            public void status(String s) {
-              ui(() -> status.setText(s));
-            }
-
-            public void partial(String s) {}
-
-            public void result(String s) {}
-
-            public void done() {
-              ui(() -> mic.setEnabled(true));
-            }
-          });
-    } catch (Exception e) {
-      android.util.Log.e("MonsterCompanion", "Overlay konnte nicht starten", e);
-      stopSelf();
-    }
   }
 
-  void button(LinearLayout row, String text, String action) {
-    Button b = new Button(this);
-    b.setText(text);
-    b.setContentDescription(action);
-    row.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1));
-    b.setOnClickListener(v -> status.setText(VoiceCommands.run(this, action)));
+  void clampSoon() {
+    if (panel != null)
+      panel.post(
+          () -> {
+            if (!destroyed) clamp();
+          });
+  }
+
+  void clamp() {
+    params.x =
+        Math.max(0, Math.min(windows.getDefaultDisplay().getWidth() - panel.getWidth(), params.x));
+    params.y =
+        Math.max(
+            dp(24),
+            Math.min(
+                windows.getDefaultDisplay().getHeight() - panel.getHeight() - dp(20), params.y));
+    if (panel.getParent() != null) windows.updateViewLayout(panel, params);
   }
 
   void ui(Runnable r) {
@@ -208,38 +440,10 @@ public class OverlayService extends Service {
         });
   }
 
-  void listen() {
-    mic.setText("Aufnahme beenden");
-    source.setEnabled(false);
-    engine.start(
-        source.getSelectedItemPosition(),
-        new SpeechEngine.Listener() {
-          public void status(String s) {
-            ui(() -> status.setText(s));
-          }
-
-          public void partial(String s) {
-            ui(() -> status.setText("„" + s + "“"));
-          }
-
-          public void result(String s) {
-            ui(
-                () ->
-                    status.setText(
-                        "„"
-                            + s
-                            + "“\n"
-                            + VoiceCommands.run(OverlayService.this, VoiceCommands.classify(s))));
-          }
-
-          public void done() {
-            ui(
-                () -> {
-                  mic.setText("Mikrofon starten");
-                  source.setEnabled(true);
-                });
-          }
-        });
+  @Override
+  public void onConfigurationChanged(Configuration config) {
+    super.onConfigurationChanged(config);
+    clampSoon();
   }
 
   @Override
@@ -257,6 +461,7 @@ public class OverlayService extends Service {
   public void onDestroy() {
     destroyed = true;
     if (engine != null) engine.close();
+    commands.shutdownNow();
     if (panel != null && panel.getParent() != null) windows.removeView(panel);
     main.removeCallbacksAndMessages(null);
     stopForeground(true);

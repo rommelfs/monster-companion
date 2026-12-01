@@ -1,0 +1,3 @@
+<resources>
+    <string name="training_accessibility_description">Ermöglicht Sprachbefehle über die sichtbaren Speediance-Bedienelemente. Liest nur die Speediance-Oberfläche und betätigt eindeutig benannte Pausentasten oder direkt einstellbare kg-Regler. Keine Bildschirmaufzeichnung, keine Netzwerkverbindung.</string>
+</resources>

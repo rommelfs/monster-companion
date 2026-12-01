@@ -2,18 +2,23 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.1.2.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.2.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
-## Erste Version
+## Aktuelle Version
 
 - Verschiebbares Overlay mit Mikrofontaste, Textanzeige, Play/Pause/Weiter und Spotify-Start.
 - Lokale deutsche Spracherkennung mit Vosk; Aufnahme nur nach Antippen, maximal zwölf Sekunden. Kein Cloud-Schlüssel nötig.
 - „Bildschirm drehen“: 180° drehen und beim nächsten Aufruf die vorherige Dreheinstellung wiederherstellen. Benötigt die Android-Freigabe „Systemeinstellungen ändern“, kein Root oder GMVoice.
+- Kompakte halbtransparente Spotify-Leiste, auf eine kleine Mikrofonleiste reduzierbar.
+- Natürliche Sprachvarianten und begrenzte Fehlertoleranz; Zahlen werden nicht geraten.
+- Eigene optionale Android-Bedienungshilfe für explizite Zielgewichte und Trainingspausen, sofern passende Speediance-Bedienelemente verfügbar sind. Der Test unter Last steht noch aus.
 - Musikbefehle: „Spotify öffnen“, „Musik abspielen“, „Musik pausieren“, „Weiter“, „Zurück“, „Lauter“, „Leiser“.
 - USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset separat wählbar, mit Prüfung des tatsächlich verwendeten Eingangs. Für durchgehende Stereo-Musik wird ein separater Mikrofoneingang benötigt; das AirPods-Mikrofon führt auf dieser Verbindung zum Telefonie-/Mono-Modus.
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
+
+- **Overlay 0.2.0:** kompakte halbtransparente Leiste, Detailmenü, Miniansicht und Verschieben geprüft. Die eigene Bedienungshilfe liest die Speediance-Startseite; Trainingsaktionen und Gewichtsänderungen unter Last sind noch nicht am Gerät bestätigt.
 
 - **Internes Bluetooth-Senden funktioniert ohne Root:** Am oberen Bildschirmrand nach unten wischen → Kontrollzentrum → Kopfhörer. Die Hersteller-App schaltet dabei von Empfang auf Senden um.
 - **AirPods Pro verbunden:** SBC-Stereo, 44,1 kHz / 16 Bit. Auch der Headset-Mikrofoneingang wird erkannt.
@@ -33,11 +38,11 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.1.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die 18 Befehlsparserfälle und zusätzliche Grammatikprüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.2.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
-Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und begrenzte Mikrofonaufnahme, `VoiceCommands` für die Sprachgrammatik und Befehlszuordnung, `MusicCommands` für Musik und `ScreenCommands` für die rootfreie Bildschirmdrehung.
+Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und begrenzte Mikrofonaufnahme, `CommandParser` für natürliche Sprachvarianten und eindeutige Zahlen, `VoiceCommands` für Medien-/Bildschirmbefehle, `MusicCommands` für Musik, `ScreenCommands` für die rootfreie Bildschirmdrehung und `TrainingControls` / `TrainingAccessibilityService` für die eigenständige Bedienung zugänglicher Speediance-Elemente.
 
 Das Ziel bleibt die gemeinsame lokale Ausgabe von Spotify-Musik und Geräteansagen über Lautsprecher oder Kopfhörer. Spotify Connect kann später als Fernsteuerung ergänzt werden; ein externer Connect-Player allein führt die lokalen Geräteansagen nicht zusammen.
 
@@ -45,12 +50,13 @@ Der erste durchgängige Test mit BOYA-USB-Mikrofon, deutschen Start-/Pause-Befeh
 
 ## Datenschutz und Umfang
 
-Die Companion-App besitzt **keine Internetberechtigung** und speichert keine Audioaufnahmen. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen.
+Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-Spracherkennung und speichert keine Audioaufnahmen. Sie verwendet keine GMVoice- oder Monster-Remote-Komponenten. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen.
 
-Widerstand, Gerätemotoren und Trainingsprogramme werden von diesem Prototyp nicht gesteuert.
+Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Die Gewichtssteuerung unter Last ist noch nicht praktisch bestätigt.
 
 ## Weitere Dokumentation
 
+- [Overlay 0.2: Gestaltung, Sprachvarianten und Trainingsanbindung](docs/overlay-0.2.md)
 - [Bildschirmdrehung: Einrichtung und Gerätetest](docs/screen-rotation.md)
 - [Extrahierte Gerätesteuerbefehle und offene Integrationsfragen](docs/device-commands.md)
 - [Gerätecheck über WLAN-ADB](docs/device-check.md)

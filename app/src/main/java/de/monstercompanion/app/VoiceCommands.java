@@ -5,15 +5,11 @@ public final class VoiceCommands {
   private VoiceCommands() {}
 
   public static String[] phrases() {
-    String[] music = MusicCommands.phrases();
-    String[] all = java.util.Arrays.copyOf(music, music.length + 1);
-    all[music.length] = "bildschirm drehen";
-    return all;
+    return CommandParser.phrases();
   }
 
   public static String classify(String raw) {
-    String normalized = raw.toLowerCase(java.util.Locale.GERMAN).trim().replaceAll("[.!?,]", "");
-    return normalized.equals("bildschirm drehen") ? "rotate" : MusicCommands.classify(raw);
+    return CommandParser.parse(raw).action;
   }
 
   public static String grammarJson() {
@@ -23,6 +19,9 @@ public final class VoiceCommands {
   }
 
   public static String run(android.content.Context context, String action) {
-    return action.equals("rotate") ? ScreenCommands.rotate(context) : MusicCommands.run(context, action);
+    if (action.equals("none")) return "Kein eindeutiger Befehl erkannt";
+    return action.equals("rotate")
+        ? ScreenCommands.rotate(context)
+        : MusicCommands.run(context, action);
   }
 }
