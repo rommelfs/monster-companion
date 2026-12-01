@@ -70,6 +70,21 @@ Damit ist der verwendete externe USB-A-Anschluss erstmals als funktionierender U
 
 Der BOYA-Empfänger erschien zu diesem Zeitpunkt weiterhin nicht als nachgeschaltetes USB-Gerät, Audiokarte oder Audioeingang. Der nächste Prüfschritt betrifft deshalb die Verbindung zwischen Hub und Empfänger: insbesondere die konkrete Hub-Buchse, ihre Datenfähigkeit und gegebenenfalls den verwendeten Adapter. Eine USB-C-Buchse mit reiner Lade-/PD-Eingangsfunktion würde hierfür nicht genügen; die tatsächliche Hub-Ausführung ist noch zu klären.
 
+## Gelöst: BOYA am USB-Datenanschluss des Hubs
+
+Der Nutzer bestätigte anschließend, dass der Empfänger zuvor an der falschen USB-C-Buchse des Hubs angeschlossen war. Nach dem Umstecken wurde der **BOYA mini 2** erkannt:
+
+- USB-Gerät `2f05:003b`, Produktname `BOYA mini 2`.
+- Eigene ALSA-Audiokarte `USB-Audio - BOYA mini 2`, mit Aufnahmefunktion und ohne Audioausgabe.
+- Android-Eingang `AUDIO_DEVICE_IN_USB_DEVICE`, Adresse `card=1;device=0` zum Prüfzeitpunkt.
+- Hardwareformat: zwei Kanäle, 48 kHz, 24-Bit-PCM. Android stellte der Companion-App den angeforderten Mono-Stream mit 16 kHz / 16 Bit bereit.
+
+Während einer tatsächlichen Companion-Aufnahme bestätigte AudioFlinger den USB-Eingang `AUDIO_DEVICE_IN_USB_DEVICE`. Gleichzeitig meldete Bluetooth aktive Musikwiedergabe über die AirPods mit **SBC, Stereo, 44,1 kHz / 16 Bit**, während SCO inaktiv blieb. Das separate USB-Mikrofon vermeidet damit den zuvor beobachteten Wechsel ins Headset-Telefonieprofil.
+
+Der Satz **„Musik pausieren“** wurde im Overlay erkannt und als Medienbefehl gesendet; Spotifys Mediensitzung stand anschließend auf Pause (`state=2`). Der Nutzer bestätigte danach auch den Start über **„Musik abspielen“** und die gemeinsame Hörbarkeit von **Spotify-Musik plus tatsächlicher Geräteansage über die AirPods bei erhaltener Stereo-Musik**. Letzteres ist eine Hörtest-Rückmeldung des Nutzers, keine unabhängige akustische Messung; automatische Musikabsenkung wurde nicht vermessen.
+
+**Funktionierender Anschlussweg auf diesem Gerät:** Gym Monster USB-A → angeschlossener Daten-Hub → dessen USB-C-Datenbuchse → BOYA-mini-2-Empfänger. Die reine Stromversorgung am zuvor verwendeten Anschluss genügte nicht. Der Hersteller-OTG-Schalter ist für diesen funktionierenden Datenweg nicht erforderlich.
+
 ## Referenz
 
 - [Android USB Service: Rollensteuerung und Prüfung unterstützter Rollen](https://android.googlesource.com/platform/prebuilts/fullsdk/sources/android-30/+/refs/heads/androidx-wear-platform-release/com/android/server/usb/UsbService.java)

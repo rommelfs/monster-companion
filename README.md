@@ -17,10 +17,10 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - **Internes Bluetooth-Senden funktioniert ohne Root:** Am oberen Bildschirmrand nach unten wischen → Kontrollzentrum → Kopfhörer. Die Hersteller-App schaltet dabei von Empfang auf Senden um.
 - **AirPods Pro verbunden:** SBC-Stereo, 44,1 kHz / 16 Bit. Auch der Headset-Mikrofoneingang wird erkannt.
 - **Speediance-Musik plus Geräteansage:** vom Nutzer gemeinsam über die AirPods gehört; Musikqualität beidseitig bestätigt. Anschließend wurde die Testmusik pausiert.
-- **Spotify 9.2.4.2659:** APK-Signatur und Herausgeberzertifikat geprüft, installiert, vom Nutzer angemeldet. Streaming über AirPods sowie Play/Pause über das Overlay bestätigt. Spotify plus tatsächliche Geräteansage bleibt gesondert zu prüfen.
-- **Overlay und Spracheingabe:** installiert, dargestellt und am Griff verschoben. Das deutsche Modell lädt erfolgreich. Eine nicht stummgeschaltete 16-kHz-Aufnahme und ihr automatisches Ende nach rund zwölf Sekunden sind technisch bestätigt. Die tatsächliche Erkennungsqualität bleibt im Sprechtest zu prüfen.
-- **AirPods-Mikrofon:** tatsächliche SCO-Aufnahme bestätigt, aber erste Erkennung ungenau. Befehlsgrammatik nachgebessert. Gewünschter separater BOYA-USB-C-Empfänger wird trotz leuchtender LED derzeit noch nicht als USB-Audiogerät erkannt.
-- **Externer USB-Host:** Ein am USB-A-Anschluss eingesteckter GenesysLogic-Hub wird im Kernel-Gerätebaum erkannt, bei ausgeschaltetem Hersteller-OTG-Schalter. Die Verbindung vom Hub zum BOYA-Empfänger ist noch zu klären.
+- **Spotify 9.2.4.2659:** APK-Signatur und Herausgeberzertifikat geprüft, installiert, vom Nutzer angemeldet. Streaming über AirPods sowie Play/Pause über das Overlay bestätigt. Der Nutzer bestätigte anschließend auch Spotify-Musik und tatsächliche Geräteansage gemeinsam über die AirPods bei erhaltener Stereo-Musik.
+- **Overlay und Spracheingabe:** installiert, dargestellt und am Griff verschoben. Deutsches Modell und Aufnahme funktionieren. „Musik pausieren“ wurde über den BOYA erkannt und Spotify pausierte anschließend tatsächlich; der Nutzer bestätigte ebenfalls das Starten mit „Musik abspielen“. Das sind erfolgreiche erste Tests, noch keine umfassende Erkennungsbewertung.
+- **Mikrofon und Stereo:** Die AirPods-Mikrofonaufnahme führt zum Telefonie-/Mono-Modus. Mit dem separaten **BOYA mini 2 über USB** wurden dagegen tatsächliche Mikrofonaufnahme und gleichzeitig laufende Spotify-Musik über A2DP-Stereo bestätigt; SCO blieb aus.
+- **Funktionierender USB-Weg:** Gym Monster **USB-A → Daten-Hub → USB-C-Datenbuchse → BOYA mini 2**. Die falsche USB-C-Buchse am Hub hatte zunächst nur Strom geliefert. Ein Aktivieren des Hersteller-OTG-Schalters ist für den funktionierenden Datenweg nicht erforderlich.
 
 Die ausgelesenen Bluetooth-Werte `A2DP Source=false / Sink=true` beschrieben nur den anfänglichen Empfangsmodus. Sie sind keine feste Hardware- oder Firmwaregrenze.
 
@@ -40,7 +40,7 @@ Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` f�
 
 Das Ziel bleibt die gemeinsame lokale Ausgabe von Spotify-Musik und Geräteansagen über Lautsprecher oder Kopfhörer. Spotify Connect kann später als Fernsteuerung ergänzt werden; ein externer Connect-Player allein führt die lokalen Geräteansagen nicht zusammen.
 
-Nächste praktische Prüfungen: Sprachmodell und Mikrofonaufnahme, deutsche Befehle, Spotify-Anmeldung und Streaming, Mediensteuerung und Zusammenspiel mit den Ansagen, schließlich das AirPods-Mikrofon bei laufender Musik. Wake Word und Playlist-Auswahl sind spätere Erweiterungen.
+Der erste durchgängige Test mit BOYA-USB-Mikrofon, deutschen Start-/Pause-Befehlen, Spotify und Geräteansagen über Stereo-AirPods ist bestanden. Noch nicht umfassend geprüft sind Erkennungszuverlässigkeit unter Trainingsgeräuschen, längere Sitzungen und Wiederverbindung nach Neustart. Wake Word und Playlist-Auswahl sind spätere Erweiterungen. Das AirPods-Mikrofon bleibt wegen des beobachteten Telefonie-/Mono-Modus eine Alternative für kurze Eingaben, nicht die bevorzugte Lösung für kontinuierliche Stereo-Musik.
 
 ## Datenschutz und Umfang
 

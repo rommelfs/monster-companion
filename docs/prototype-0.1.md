@@ -17,7 +17,7 @@ Mikrofonquelle wählen, „Mikrofon starten“ antippen und nach „Sprich jetzt
 | Zurück / vorheriger Titel | Vorheriger Titel im aktiven Player |
 | Lauter / leiser | System-Medienlautstärke um eine Stufe ändern |
 
-Die Play/Pause/Weiter-Tasten nutzen dieselbe Android-Mediensteuerung. Die App bestätigt das Senden eines Befehls, nicht dessen Ausführung im fremden Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen; ob es die Befehle auf dieser Firmware annimmt, muss nach der Anmeldung geprüft werden. Keine Titelsuche, Playlist-Auswahl oder Spotify-Connect-Geräteauswahl in 0.1.
+Die Play/Pause/Weiter-Tasten nutzen dieselbe Android-Mediensteuerung. Die App bestätigt das Senden eines Befehls, nicht dessen Ausführung im fremden Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Auf dem Testgerät sind Play/Pause über das Overlay und erste Start-/Pause-Sprachbefehle mittlerweile bestätigt. Keine Titelsuche, Playlist-Auswahl oder Spotify-Connect-Geräteauswahl in 0.1.
 
 ## Mikrofon und Privatsphäre
 
@@ -81,3 +81,20 @@ Vor der Installation des Prototyps wurde die vorhandene Speediance-Musik gestart
 - Der gemeinsame Hörtest **Spotify plus tatsächliche Geräteansage** bleibt offen. Der frühere Hörtest mit Speediance-Musik bestätigt diesen separaten Spotify-Test nicht.
 
 Der anschließend getestete Hersteller-OTG-Schalter aktivierte keinen BOYA-Eingang und meldete den internen Touchscreen ab. Er wurde auf den ursprünglichen Wert `0` zurückgesetzt; der Touchscreen wurde danach wieder im USB- und Eingabesystem erkannt. Details: [USB-Host-/OTG-Prüfung](usb-otg-check.md).
+
+### BOYA-Anschluss anschließend gelöst
+
+Nach Umstecken in die richtige USB-C-Datenbuchse des am USB-A-Anschluss verwendeten Hubs wurde der BOYA mini 2 als USB-Audiogerät und Mikrofoneingang erkannt. Hardwareformat: 48 kHz, 24 Bit, zwei Kanäle. Android stellte der Companion-App daraus den angeforderten 16-kHz-Mono-PCM-Stream bereit.
+
+Während einer tatsächlichen Aufnahme zeigten die Diagnosen gleichzeitig `AUDIO_DEVICE_IN_USB_DEVICE`, aktive Spotify-Wiedergabe über SBC-Stereo mit 44,1 kHz / 16 Bit und `SCO_STATE_INACTIVE`. Die separate BOYA-Eingabe vermeidet also den zuvor beobachteten Telefonie-/Mono-Modus während der AirPods-Aufnahme.
+
+„Musik pausieren“ wurde erkannt, der Medienbefehl gesendet und Spotify anschließend im Pausenzustand bestätigt. Weitere Befehle und die Erkennungszuverlässigkeit unter Trainingsgeräuschen sind damit noch nicht umfassend getestet.
+
+### Abschließende Hörtest-Rückmeldung
+
+Der Nutzer bestätigte anschließend ausdrücklich:
+
+1. „Musik abspielen“ wird über den BOYA erkannt und startet Spotify über die AirPods.
+2. Nach Auslösen einer normalen Geräteansage sind Spotify-Musik und Ansage gemeinsam über die AirPods hörbar; die Musik bleibt Stereo.
+
+Zusammen mit der beobachteten USB-Aufnahme bei gleichzeitig aktiver A2DP-Stereoausgabe und inaktivem SCO ist damit der erste durchgängige Test bestanden. Die Hörbarkeit stammt aus der Rückmeldung des Nutzers; es wurde keine Audioaufnahme zur unabhängigen Auswertung angelegt. Automatische Musikabsenkung, längere Sitzungen und Erkennungszuverlässigkeit bei Trainingsgeräuschen bleiben ungemessen.
