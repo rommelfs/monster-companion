@@ -90,6 +90,16 @@ Die Beschreibungen sind aus Bezeichnern, passenden Antwortkennungen und Meldungs
 - Pilates-Rückmeldungen nennen virtuelle Federn in Blau, Grün, Pink, Lila, Rot und Gelb sowie Anzahl-, Gewichts- und Verfügbarkeitsgrenzen. Die konkreten Grenzwerte sind nicht rekonstruiert.
 - Zusätzliche Kennungen wie `adjust_weight`, `adjust_speed`, `adjust_training_element`, `adjust_level`, `toggle_resistance` und `toggle_speed` sind vorhanden. Ob sie eigenständige Intents, interne Hilfsfunktionen oder Aliase sind, bleibt offen; sie werden nicht zusätzlich als gesicherte Bedienfunktionen gezählt.
 
+## Bildschirm um 180° drehen – ergänzter Steuerbefehl
+
+**Ja: Der GMVoice-Helfer erkennt `FLIP` und erzeugt dafür die native Route `flip-screen` mit dem Zielwert `0` oder `180`.** Es geht um das Umdrehen des Bildes, nicht um den Wechsel zwischen Hoch- und Querformat.
+
+Die belegte Aufrufkette ist `dispatchLine` → `doFlipNative` → `NativeCmd.flipTarget` / `NativeCmd.flip`. `NativeCmd.flip` akzeptiert ausschließlich 0 und 180 und erzeugt `Route("flip-screen", [Zielwinkel])`. `flipTarget` bildet die gelesenen Rotationszustände 2/3 auf Ziel 0 und andere Zustände auf Ziel 180 ab. `FLIP` ist somit eine zustandsabhängige Umschaltaktion; die interne Route verwendet dagegen einen absoluten Zielwinkel.
+
+Bei nicht verfügbarem nativem Weg enthält der Helfer einen Rückfall auf die Speediance-Bedienoberfläche: `doFlip` / `menuFlip` suchen das Drehsymbol beziehungsweise bedienen das Menü und prüfen eine Rotationsänderung. In der Speediance-App selbst sind passend dazu `icon_navigation_flip`, `screen_rotation` und `TrainingManualRotateControl` vorhanden. Diese Bezeichner allein belegen noch keinen direkt von unserem Overlay aufrufbaren Intent.
+
+Vorgesehene deutsche Sprachbefehle wären „Bildschirm drehen“ sowie explizit „Bildschirm normal“ / „Bildschirm umdrehen“. Diese Formulierungen sind Vorschläge für Monster Companion und noch nicht implementiert. Die Geräteausführung und der rootfreie Aufrufweg wurden hier nicht getestet. Der Eintrag ergänzt den Katalog der 54 Speediance-Kennungen als gesondert belegter GMVoice-Steuerweg.
+
 ## Systemfunktionen außerhalb des Trainingskatalogs
 
 Die native Android-Seite definiert Flutter-MethodChannels für `installApk`, `rebootMachine`, `shutdownDevice`, `setTimeZone`, `hasWriteSecureSettingsPermission`, `startSystemOta` und `rebootSystem`. Dazu kommen Bluetooth-Funktionen etwa für Scan, Verbindung, gekoppelte Geräte und A2DP-Modus. Diese Aufrufe sind zunächst interne Verbindungen innerhalb der Speediance-App. Unser Overlay kann sie nicht allein aufgrund ihrer Namen aufrufen.
@@ -108,7 +118,7 @@ Die ebenfalls installierte Drittanbieter-App `com.gmvoice.advanceddongle` 1.4.30
 | `SPOT:`, `SPOTRESET` | Spotter |
 | `PR`, `PADD:`, `PCLR`, `PBAND:` | Pilates/Federn |
 | `SKIP`, `SKIP:`, `SKIPN:`, `RESTP:`, `SEC15`, `CONT` | Satz-/Pausenablauf; genaue Syntax offen |
-| `SAFE:`, `PLAYP:`, `SWITCH`, `FLIP` | Weitere Trainings-/Seitenaktionen; genaue Semantik offen |
+| `SAFE:`, `PLAYP:`, `SWITCH` | Weitere Trainings-/Seitenaktionen; genaue Semantik offen |
 | `READ`, `STATE`, `TREE`, `LOG`, `DIAG`, `VER`, `PING` | Status-/Diagnosefunktionen |
 
 Das ist eine mögliche Integrationsspur, keine zugesicherte Schnittstelle unseres Projekts. Codepfade enthalten sowohl Bediengesten als auch native Aufrufe mit versionsabhängigen Offset-Profilen und Daemon-Abhängigkeiten. Es wurde kein Socket-Befehl gesendet und kein solcher Daemon gestartet. Rootfreiheit, erlaubte Parameter und Kompatibilität müssen für einen konkreten Integrationsweg noch geklärt werden. Zugangsdaten-/Konten-, generische Eingabe- und Verwaltungsfunktionen dieses Helfers sind kein Sprachsteuerungsumfang.

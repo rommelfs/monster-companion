@@ -653,5 +653,33 @@
       "device_execution_tested": false,
       "external_invocation_verified": false
     }
+  ],
+  "supplementary_controls": [
+    {
+      "id": "flip-screen",
+      "category": "Bildschirm",
+      "description_de": "Bildschirm zwischen normal und um 180 Grad gedreht umschalten",
+      "source_package": "com.gmvoice.advanceddongle",
+      "source_version": "1.4.30",
+      "text_command": "FLIP",
+      "native_route": "flip-screen",
+      "native_target_angles": [
+        0,
+        180
+      ],
+      "evidence": {
+        "dispatcher": "GymAccessibilityService.dispatchLine",
+        "handler": "GymAccessibilityService.doFlipNative",
+        "route_builder": "NativeCmd.flip",
+        "route_builder_dex_offset": "0xce32c",
+        "speediance_snapshot_identifiers": [
+          "icon_navigation_flip",
+          "screen_rotation",
+          "TrainingManualRotateControl"
+        ]
+      },
+      "device_execution_tested": false,
+      "external_invocation_verified": false
+    }
   ]
 }
