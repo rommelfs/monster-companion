@@ -56,6 +56,20 @@ Der nächste Hardwaretest ist ein anderer nachweislich datenfähiger Anschluss b
 
 Die Companion-App bleibt bei gewähltem USB-Mikrofon strikt: ohne erkannten USB-Eingang keine Aufnahme und kein stiller Rückfall auf AirPods oder Gerätemikrofon.
 
+## Folgetest: Hub am USB-A-Anschluss
+
+Der Nutzer schloss anschließend einen Hub am USB-A-Anschluss mit BOYA-Empfänger an. Bei weiterhin ausgeschaltetem Hersteller-OTG-Schalter (`persist.sys.otgmode=0`) erschien tatsächlich ein zusätzlicher Hub im Kernel-Gerätebaum:
+
+```text
+2-1       1a40:0101  USB 2.0 Hub          (bereits vorhandener interner Hub)
+2-1.1     05e3:0610  GenesysLogic USB2.1 Hub  (neu angeschlossener Hub)
+2-1.3     222a:0001  ILITEK-TOUCH        (interner Touchscreen)
+```
+
+Damit ist der verwendete externe USB-A-Anschluss erstmals als funktionierender USB-Daten-/Host-Pfad bestätigt. Eine weitere softwareseitige OTG-Aktivierung ist für die Erkennung dieses Hubs nicht erforderlich. USB-Hubs werden von Androids normaler USB-Geräteliste teilweise nicht als nutzbare Endgeräte angezeigt; die Kontrolle im Kernel-Gerätebaum war hier entscheidend.
+
+Der BOYA-Empfänger erschien zu diesem Zeitpunkt weiterhin nicht als nachgeschaltetes USB-Gerät, Audiokarte oder Audioeingang. Der nächste Prüfschritt betrifft deshalb die Verbindung zwischen Hub und Empfänger: insbesondere die konkrete Hub-Buchse, ihre Datenfähigkeit und gegebenenfalls den verwendeten Adapter. Eine USB-C-Buchse mit reiner Lade-/PD-Eingangsfunktion würde hierfür nicht genügen; die tatsächliche Hub-Ausführung ist noch zu klären.
+
 ## Referenz
 
 - [Android USB Service: Rollensteuerung und Prüfung unterstützter Rollen](https://android.googlesource.com/platform/prebuilts/fullsdk/sources/android-30/+/refs/heads/androidx-wear-platform-release/com/android/server/usb/UsbService.java)

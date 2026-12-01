@@ -20,6 +20,7 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - **Spotify 9.2.4.2659:** APK-Signatur und Herausgeberzertifikat geprüft, installiert, vom Nutzer angemeldet. Streaming über AirPods sowie Play/Pause über das Overlay bestätigt. Spotify plus tatsächliche Geräteansage bleibt gesondert zu prüfen.
 - **Overlay und Spracheingabe:** installiert, dargestellt und am Griff verschoben. Das deutsche Modell lädt erfolgreich. Eine nicht stummgeschaltete 16-kHz-Aufnahme und ihr automatisches Ende nach rund zwölf Sekunden sind technisch bestätigt. Die tatsächliche Erkennungsqualität bleibt im Sprechtest zu prüfen.
 - **AirPods-Mikrofon:** tatsächliche SCO-Aufnahme bestätigt, aber erste Erkennung ungenau. Befehlsgrammatik nachgebessert. Gewünschter separater BOYA-USB-C-Empfänger wird trotz leuchtender LED derzeit noch nicht als USB-Audiogerät erkannt.
+- **Externer USB-Host:** Ein am USB-A-Anschluss eingesteckter GenesysLogic-Hub wird im Kernel-Gerätebaum erkannt, bei ausgeschaltetem Hersteller-OTG-Schalter. Die Verbindung vom Hub zum BOYA-Empfänger ist noch zu klären.
 
 Die ausgelesenen Bluetooth-Werte `A2DP Source=false / Sink=true` beschrieben nur den anfänglichen Empfangsmodus. Sie sind keine feste Hardware- oder Firmwaregrenze.
 
