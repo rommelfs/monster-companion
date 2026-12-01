@@ -1,12 +1,12 @@
 # Prototyp 0.1
 
-Aktueller Build: **0.1.1**. Nach dem ersten Sprechtest wurde die Erkennung auf die unterstützten Musikbefehle plus einen Unbekannt-Pfad begrenzt. USB-, Geräte- und Bluetooth-Mikrofone sind jetzt getrennte Auswahlmöglichkeiten. Ein fehlender USB-Empfänger führt zu einer Fehlermeldung statt einem stillen Rückfall auf das Gerätemikrofon. Die Aufnahme überprüft außerdem den tatsächlich verwendeten Eingang.
+Aktueller Build: **0.1.2**. Neu: „Bildschirm drehen“ über die normale Android-Systemeinstellungsfreigabe; siehe [Drehung und Gerätetest](screen-rotation.md). Nach dem ersten Sprechtest wurde die Erkennung auf die unterstützten Befehle plus einen Unbekannt-Pfad begrenzt. USB-, Geräte- und Bluetooth-Mikrofone sind jetzt getrennte Auswahlmöglichkeiten. Ein fehlender USB-Empfänger führt zu einer Fehlermeldung statt einem stillen Rückfall auf das Gerätemikrofon. Die Aufnahme überprüft außerdem den tatsächlich verwendeten Eingang.
 
 ## Bedienung
 
 Monster Companion öffnen und „Overlay starten“ wählen. Das Overlay lässt sich am MONSTER-Griff verschieben und mit × oder über die Benachrichtigung beenden. Es startet keine Aufnahme automatisch.
 
-Mikrofonquelle wählen, „Mikrofon starten“ antippen und nach „Sprich jetzt“ sprechen. Bei erkannter Sprechpause, erneutem Antippen oder nach maximal zwölf Sekunden wird die Aufnahme beendet. Die erste Version zeigt den erkannten deutschen Text und führt bekannte Musikbefehle aus. Unbekannte Sätze verändern nichts.
+Mikrofonquelle wählen, „Mikrofon starten“ antippen und nach „Sprich jetzt“ sprechen. Bei erkannter Sprechpause, erneutem Antippen oder nach maximal zwölf Sekunden wird die Aufnahme beendet. Die erste Version zeigt den erkannten deutschen Text und führt bekannte Musik- und Bildschirmbefehle aus. Unbekannte Sätze verändern nichts.
 
 | Spracheingabe | Wirkung |
 | --- | --- |
@@ -40,10 +40,10 @@ export JAVA11_HOME=/path/to/jdk11
 python3 scripts/build.py
 ```
 
-Die heruntergeladenen Bibliotheken, das deutsche Modell, Android API 33 und D8 werden gegen festgelegte SHA-256-Werte geprüft. Der Build führt außerdem die 13 Parserfälle in `tests/CommandTest.java` aus; zusätzlich werden alle 19 Grammatikphrasen auf eine Befehlszuordnung und das Vorhandensein des Unbekannt-Pfads geprüft. Die signierte Entwicklungs-APK entsteht unter `dist/monster-companion-0.1.1.apk`. Der lokale Entwicklungsschlüssel liegt ausschließlich in `.build-cache/debug.keystore`; für spätere Updates denselben Schlüssel behalten. Keine Produktionssignierung oder Veröffentlichung im Play Store.
+Die heruntergeladenen Bibliotheken, das deutsche Modell, Android API 33 und D8 werden gegen festgelegte SHA-256-Werte geprüft. Der Build führt außerdem die 18 Parserfälle in `tests/CommandTest.java` aus; zusätzlich werden alle 20 Grammatikphrasen auf eine Befehlszuordnung und das Vorhandensein des Unbekannt-Pfads geprüft. Die signierte Entwicklungs-APK entsteht unter `dist/monster-companion-0.1.2.apk`. Der lokale Entwicklungsschlüssel liegt ausschließlich in `.build-cache/debug.keystore`; für spätere Updates denselben Schlüssel behalten. Keine Produktionssignierung oder Veröffentlichung im Play Store.
 
 ```sh
-adb -s DEVICE:PORT install -r dist/monster-companion-0.1.1.apk
+adb -s DEVICE:PORT install -r dist/monster-companion-0.1.2.apk
 ```
 
 Die App bietet Oberflächen zur Erteilung der Mikrofon- und Overlay-Berechtigung. Auf dem Testgerät wurden diese sowie Benachrichtigungs- und Bluetooth-Verbindungsberechtigungen im Rahmen der beauftragten Installation über ADB erteilt.

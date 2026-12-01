@@ -176,7 +176,7 @@ public final class SpeechEngine {
               if (!record.setPreferredDevice(preferred))
                 throw new IOException("Ausgewähltes Mikrofon nicht verfügbar");
             }
-            recognizer = new Recognizer(model, 16000f, MusicCommands.grammarJson());
+            recognizer = new Recognizer(model, 16000f, VoiceCommands.grammarJson());
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");

@@ -126,7 +126,7 @@ public class OverlayService extends Service {
     panel.addView(controls);
     Button spotify = new Button(this);
     spotify.setText("Spotify öffnen");
-    spotify.setOnClickListener(v -> status.setText(MusicCommands.run(this, "open")));
+    spotify.setOnClickListener(v -> status.setText(VoiceCommands.run(this, "open")));
     panel.addView(spotify, new LinearLayout.LayoutParams(-1, dp(44)));
     params =
         new WindowManager.LayoutParams(
@@ -198,7 +198,7 @@ public class OverlayService extends Service {
     b.setText(text);
     b.setContentDescription(action);
     row.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1));
-    b.setOnClickListener(v -> status.setText(MusicCommands.run(this, action)));
+    b.setOnClickListener(v -> status.setText(VoiceCommands.run(this, action)));
   }
 
   void ui(Runnable r) {
@@ -229,7 +229,7 @@ public class OverlayService extends Service {
                         "„"
                             + s
                             + "“\n"
-                            + MusicCommands.run(OverlayService.this, MusicCommands.classify(s))));
+                            + VoiceCommands.run(OverlayService.this, VoiceCommands.classify(s))));
           }
 
           public void done() {

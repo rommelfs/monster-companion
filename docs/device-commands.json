@@ -679,7 +679,15 @@
         ]
       },
       "device_execution_tested": false,
-      "external_invocation_verified": false
+      "external_invocation_verified": false,
+      "companion_implementation": {
+        "version": "0.1.2",
+        "spoken_phrase_de": "Bildschirm drehen",
+        "mechanism": "Settings.System with user-authorized WRITE_SETTINGS; independent of GMVoice",
+        "device_rotation_and_restore_tested": true,
+        "root_required": false,
+        "microphone_end_to_end_test_confirmed": false
+      }
     }
   ]
 }

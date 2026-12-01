@@ -2,12 +2,13 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.1.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.1.2.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Erste Version
 
 - Verschiebbares Overlay mit Mikrofontaste, Textanzeige, Play/Pause/Weiter und Spotify-Start.
 - Lokale deutsche Spracherkennung mit Vosk; Aufnahme nur nach Antippen, maximal zwölf Sekunden. Kein Cloud-Schlüssel nötig.
+- „Bildschirm drehen“: 180° drehen und beim nächsten Aufruf die vorherige Dreheinstellung wiederherstellen. Benötigt die Android-Freigabe „Systemeinstellungen ändern“, kein Root oder GMVoice.
 - Musikbefehle: „Spotify öffnen“, „Musik abspielen“, „Musik pausieren“, „Weiter“, „Zurück“, „Lauter“, „Leiser“.
 - USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset separat wählbar, mit Prüfung des tatsächlich verwendeten Eingangs. Für durchgehende Stereo-Musik wird ein separater Mikrofoneingang benötigt; das AirPods-Mikrofon führt auf dieser Verbindung zum Telefonie-/Mono-Modus.
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
@@ -32,11 +33,11 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.1.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die 13 Befehlsparserfälle und zusätzliche Grammatikprüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.1.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die 18 Befehlsparserfälle und zusätzliche Grammatikprüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
-Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und begrenzte Mikrofonaufnahme, `MusicCommands` für die erlaubten Musikbefehle.
+Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und begrenzte Mikrofonaufnahme, `VoiceCommands` für die Sprachgrammatik und Befehlszuordnung, `MusicCommands` für Musik und `ScreenCommands` für die rootfreie Bildschirmdrehung.
 
 Das Ziel bleibt die gemeinsame lokale Ausgabe von Spotify-Musik und Geräteansagen über Lautsprecher oder Kopfhörer. Spotify Connect kann später als Fernsteuerung ergänzt werden; ein externer Connect-Player allein führt die lokalen Geräteansagen nicht zusammen.
 
@@ -50,6 +51,7 @@ Widerstand, Gerätemotoren und Trainingsprogramme werden von diesem Prototyp nic
 
 ## Weitere Dokumentation
 
+- [Bildschirmdrehung: Einrichtung und Gerätetest](docs/screen-rotation.md)
 - [Extrahierte Gerätesteuerbefehle und offene Integrationsfragen](docs/device-commands.md)
 - [Gerätecheck über WLAN-ADB](docs/device-check.md)
 - [Audio- und Bluetooth-Machbarkeitsprüfung](docs/audio-feasibility.md)

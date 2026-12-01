@@ -98,7 +98,7 @@ Die belegte Aufrufkette ist `dispatchLine` → `doFlipNative` → `NativeCmd.fli
 
 Bei nicht verfügbarem nativem Weg enthält der Helfer einen Rückfall auf die Speediance-Bedienoberfläche: `doFlip` / `menuFlip` suchen das Drehsymbol beziehungsweise bedienen das Menü und prüfen eine Rotationsänderung. In der Speediance-App selbst sind passend dazu `icon_navigation_flip`, `screen_rotation` und `TrainingManualRotateControl` vorhanden. Diese Bezeichner allein belegen noch keinen direkt von unserem Overlay aufrufbaren Intent.
 
-Vorgesehene deutsche Sprachbefehle wären „Bildschirm drehen“ sowie explizit „Bildschirm normal“ / „Bildschirm umdrehen“. Diese Formulierungen sind Vorschläge für Monster Companion und noch nicht implementiert. Die Geräteausführung und der rootfreie Aufrufweg wurden hier nicht getestet. Der Eintrag ergänzt den Katalog der 54 Speediance-Kennungen als gesondert belegter GMVoice-Steuerweg.
+Vorgesehene deutsche Sprachbefehle wären „Bildschirm drehen“ sowie explizit „Bildschirm normal“ / „Bildschirm umdrehen“. „Bildschirm drehen“ ist seit Overlay 0.1.2 implementiert und auf dem Gerät ohne Root getestet, direkt über die normalen Android-Systemeinstellungen. Die beiden anderen Formulierungen bleiben Vorschläge. Details: [Einrichtung und Gerätetest](screen-rotation.md). Der GMVoice-Aufrufweg wurde weiterhin nicht ausgeführt. Der Eintrag ergänzt den Katalog der 54 Speediance-Kennungen als gesondert belegter GMVoice-Steuerweg.
 
 ## Systemfunktionen außerhalb des Trainingskatalogs
 
