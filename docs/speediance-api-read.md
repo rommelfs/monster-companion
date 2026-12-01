@@ -6,7 +6,7 @@
 
 Die Kombination `(serverType, appUserId)` trennt die Daten. Andere Sitzungen werden nicht als Ersatz verwendet. Die Untersuchung verwendete ausschließlich GET-Anfragen nach ausdrücklicher Freigabe der vorhandenen Sitzungen für alle vier Konten. Keine zusätzliche Anmeldung, Root-Aktivierung, Firmwareänderung, Präferenzänderung oder Trainingsaktion war erforderlich.
 
-**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Auch die Bedeutung der numerischen Muskelzustände ist noch nicht ausreichend verifiziert. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
+**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Die Bedeutung der numerischen Muskelzustände ist inzwischen [aus der installierten App rekonstruiert](muscle-status-semantics.md); ihre Aktualität bleibt unbekannt. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
 
 ## Ursache und behobener Clientvertrag
 
@@ -20,7 +20,7 @@ Unser Reader lädt dieses öffentliche Asset vor dem Lesen von Sitzungen in den 
 
 Die Anfrage verwendet Clientkennung, Clientversion, Zeitstempel, Nonce und die im Herstellerclient beschriebene Signatur. Signaturmaterial ist nicht im Repository enthalten und wird nicht auf Platte geschrieben. Ändert sich das Asset, bricht der Reader ab, bis der neue Vertrag geprüft wurde. Die Integritätsprüfung ersetzt keine offizielle API-Zusage des Herstellers.
 
-Für die beobachtete Region `serverType=10` ist `https://euapi.speediance.com/api` praktisch bestätigt. Andere Regionen werden abgelehnt. Der Mitglieder-Webhost beantwortet zwar Kontenabfragen, leitet aber nicht alle Gesundheitsrouten weiter. Gesundheitsabfragen benötigen den passenden Kontext mit `App_user_id` und `dateStr`; das ältere versuchte `date` ist nicht der bestätigte Parameter.
+Für die beobachtete Region `serverType=10` ist `https://euapi.speediance.com/api` praktisch bestätigt. Andere Regionen werden abgelehnt. Der Mitglieder-Webhost beantwortet zwar Kontenabfragen, leitet aber nicht alle Gesundheitsrouten weiter. Die datumsbezogene Erholungszusammenfassung verwendet `dateStr` und den Kontokontext mit `App_user_id`. Der Einzelmuskel-Detailpfad hat dagegen keinen belegten Datumsparameter; eine spätere Kontrollprobe und der native Request bestätigten, dass das zuvor mitgegebene `dateStr` dort kein historischer Zeitnachweis war.
 
 ## Bestätigte reine Leseverträge
 
@@ -28,14 +28,14 @@ Für die beobachtete Region `serverType=10` ist `https://euapi.speediance.com/ap
 |---|---|---|
 | `/app/userinfo/info` | keine | Nur `data.appUserId` zum Abgleich mit der gewählten Sitzung |
 | `/app/actionLibraryGroup/page` | `pageNo`, `pageSize` | Übungs-ID, Titel, `isPreferenceBlacklist`, Muskelkonfigurationen |
-| `/mobile/muscleLoad/detail` | `dateStr=YYYY-MM-DD` | `trainingPartId2`, `muscleGroupConfigId`, `muscleLoadStatus` |
+| `/mobile/muscleLoad/detail` | keine; undatierter Snapshot | `trainingPartId2`, `muscleGroupConfigId`, `muscleLoadStatus` |
 | `/mobile/userHealth/recovery/detailByDate` | `dateStr=YYYY-MM-DD` | Ausschließlich `muscleLoadResp`; HRV-, Schlaf- und andere Daten werden verworfen |
 
 Die Katalogpaginierung benötigt tatsächlich **`pageNo`**, nicht `page`, `pageNum`, `current` oder `pageIndex`. Falsche Schlüssel können still die erste Seite erneut liefern. Der Adapter fordert Seiten von maximal 200 Einträgen an und kontrolliert zurückgegebene Seitennummer, konstante Gesamtzahl, eindeutige IDs und vollständige Abdeckung. Der erfolgreiche Lauf benötigte neun Anfragen pro Konto: Identität, sechs Katalogseiten, zwei Muskelabfragen.
 
 Blacklist-Flags sind im beobachteten Vertrag numerische Werte `0`/`1`. Der Adapter akzeptiert außerdem echte boolesche Werte, verweigert aber fehlende oder unbekannte Werte. „Vollständig“ gilt ausschließlich für den vom Server zurückgegebenen Katalog. Verborgene oder entfernte Übungen werden damit nicht unabhängig erfasst. Eine absichtlich neu blockierte Übung wurde für den Vergleich nicht angelegt; ein positiver UI-/API-Abgleich steht deshalb aus.
 
-Muskel-Namen werden über `configId` der Katalog-Muskelgruppen mit `muscleGroupConfigId` der Gesundheitsantwort verbunden, nicht über die separate Muskelgruppen-`id`. Die Rohcodes bleiben erhalten. Aus einem Code wird bisher kein Zustand wie „erholt“ oder „überlastet“ abgeleitet. `fetched_at` und angefragtes Datum sind vorhanden, ein herstellerseitiger Aktualisierungszeitpunkt pro Muskel fehlt (`source_updated_at=null`). Die Antwort allein beweist daher keine aktuelle physiologische Messung oder vorhandene Trainingshistorie.
+Muskel-Namen werden über `configId` der Katalog-Muskelgruppen mit `muscleGroupConfigId` der Gesundheitsantwort verbunden, nicht über die separate Muskelgruppen-`id`. Die Rohcodes bleiben erhalten und werden jetzt anhand der nativen Zahlenvergleiche und DE-/EN-Beschriftungen interpretiert: 1 inaktiv, 2 Inaktivitätswarnung, 3 bereit, 4 Erholung, 5 Überlastung. Das interne `optimal` bei Code 4 ist kein Trainingsfreigabesignal. `fetched_at` ist eine Abrufzeit; das angefragte Datum gilt ausschließlich für die getrennte Erholungszusammenfassung (`requested_summary_date`/`summary_requested_date`). Ein herstellerseitiger Aktualisierungszeitpunkt pro Muskel fehlt (`source_updated_at=null`, `as_of=null`, `freshness_status=unknown`). Die Antwort allein beweist keine aktuelle physiologische Messung oder vorhandene Trainingshistorie. Details stehen im [vertieften Befund](muscle-status-semantics.md).
 
 Die Erholungszusammenfassung kann ein leeres Objekt sein. Das wird als `summary_status=unknown` und `summary=null` ausgegeben, nicht als voller Erholungswert. Vorhandene Zusammenfassungen werden mit der Anzahl der Einzelmuskel-Einträge verglichen; widersprüchliche Daten bleiben ein Fehler.
 

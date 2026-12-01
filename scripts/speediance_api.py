@@ -29,6 +29,15 @@ ASSET_URL = 'https://eurvip.speediance.com/memberWeb/static/js/0.a4d10f71337af6c
 ASSET_SHA256 = '73802b51d956b64a39c0c4802e71544fb346c85ef3247241a1d57bfb76bf1c74'
 READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
                         '/mobile/muscleLoad/detail', '/mobile/userHealth/recovery/detailByDate'})
+# Reconstructed from 3.14.01 getStatus branches, enum objects and DE/EN labels.
+# Wire values differ from enum ordinals; "optimal" is labelled "Recovering".
+MUSCLE_STATES = {
+    1: ('inactive', 'inactive', 'Inaktiv'),
+    2: ('inactiveWarning', 'inactive_warning', 'Inaktivitätswarnung'),
+    3: ('ready', 'ready', 'Bereit'),
+    4: ('optimal', 'recovering', 'Erholung'),
+    5: ('overload', 'overload', 'Überlastung'),
+}
 
 
 class ApiReadError(RuntimeError):
@@ -104,7 +113,7 @@ def validate_read(path, params):
             raise ApiReadError('Invalid catalog pagination')
         if not 1 <= params['pageNo'] <= 100 or not 1 <= params['pageSize'] <= 200:
             raise ApiReadError('Catalog pagination exceeds limits')
-    elif path.startswith('/mobile/'):
+    elif path == '/mobile/userHealth/recovery/detailByDate':
         if set(params) != {'dateStr'} or not isinstance(params['dateStr'], str):
             raise ApiReadError('An explicit dateStr is required')
         try:
@@ -193,7 +202,7 @@ class ProfileApi:
     def context(self, day):
         self.verify_account()
         context = {'server_type': self.session.server_type, 'app_user_id': self.session.app_user_id,
-                   'date': day, 'fetched_at': datetime.now(timezone.utc).isoformat(),
+                   'requested_summary_date': day,
                    'account_verified': True, 'planning_ready': False,
                    'injury_restrictions': {'status': 'unknown', 'reason': 'No verified injury-specific read contract'}}
         names = {}
@@ -208,11 +217,14 @@ class ProfileApi:
         except ApiReadError as error:
             context['blacklist'] = unavailable(error)
         try:
-            detail = self.get('/mobile/muscleLoad/detail', {'dateStr': day}).get('data')
+            # Native client sends no date here; dateStr (even invalid) is ignored.
+            detail = self.get('/mobile/muscleLoad/detail').get('data')
             summary = self.get('/mobile/userHealth/recovery/detailByDate', {'dateStr': day}).get('data')
             context['muscle_freshness'] = project_muscles(detail, summary, names)
+            context['muscle_freshness']['summary_requested_date'] = day
         except ApiReadError as error:
             context['muscle_freshness'] = unavailable(error)
+        context['fetched_at'] = datetime.now(timezone.utc).isoformat()
         return context
 
 
@@ -252,7 +264,9 @@ def project_muscles(detail, summary, names):
             if type(key) is not int or key <= 0 or type(status) is not int or status < 0 or key in seen:
                 raise ApiReadError('Invalid or ambiguous muscle-state identity')
             seen.add(key)
-            muscles.append({'muscle_config_id': key, 'name': names.get(str(key)), 'raw_status': status})
+            symbol, state, label = MUSCLE_STATES.get(status, (None, 'unknown', 'Unbekannt'))
+            muscles.append({'muscle_config_id': key, 'name': names.get(str(key)), 'raw_status': status,
+                            'manufacturer_symbol': symbol, 'state': state, 'label_de': label})
     if not muscles:
         raise ApiReadError('No individual muscle states returned')
     metrics = summary['muscleLoadResp']
@@ -261,8 +275,10 @@ def project_muscles(detail, summary, names):
     return {'status': 'available', 'muscles': muscles,
             'summary_status': 'available' if metrics else 'unknown',
             'summary': {key: metrics.get(key) for key in ('muscleLoadFtNum', 'muscleGroupNum', 'muscleLoadScore')} if metrics else None,
-            'status_code_mapping': 'not fully verified; retain raw manufacturer codes',
-            'source_updated_at': None}
+            'status_code_mapping': 'native 3.14.01 branches and DE/EN labels; unknown codes stay unknown',
+            'time_basis': 'undated_server_snapshot', 'freshness_status': 'unknown',
+            'as_of': None, 'source_updated_at': None,
+            'planning_usable': False}
 
 
 def load_device_sessions(adb, serial):
@@ -328,7 +344,7 @@ def main():
     parser.add_argument('--date', required=True, help='Explicit local date, YYYY-MM-DD')
     parser.add_argument('--output-dir', type=Path, help='Optional private per-profile context files, never credentials')
     args = parser.parse_args()
-    validate_read('/mobile/muscleLoad/detail', {'dateStr': args.date})
+    validate_read('/mobile/userHealth/recovery/detailByDate', {'dateStr': args.date})
     config = WebConfig.download()  # Validate the public protocol before loading credentials.
     sessions, active = load_device_sessions(args.adb, args.serial)
     reports = []

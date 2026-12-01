@@ -31,11 +31,11 @@
   "tests": {
     "profile_reader": 9,
     "existing_jdwp": 5,
-    "api_reader": 22
+    "api_reader": 26
   },
   "blacklist_scope": "complete returned catalog; hidden/removed movements not independently enumerated",
   "blacklist_positive_ui_crosscheck": false,
-  "muscle_state_semantics_verified": false,
+  "muscle_state_semantics_verified": true,
   "planning_ready": false,
   "api_read": {
     "catalog_pagination": "pageNo/pageSize",
@@ -45,5 +45,7 @@
     "summary_may_be_absent": true,
     "tokens_saved": false,
     "root_used": false
-  }
+  },
+  "muscle_state_updated_at_available": false,
+  "muscle_detail_historical_date_supported": false
 }

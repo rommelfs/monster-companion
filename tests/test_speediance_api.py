@@ -135,7 +135,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(result['muscles']), 1)
         self.assertEqual(result['summary_status'], 'unknown')
         self.assertIsNone(result['summary'])
-        self.assertIn('not fully verified', result['status_code_mapping'])
+        self.assertEqual(result['muscles'][0]['state'], 'unknown')
 
     def test_absent_individual_states_are_not_available(self):
         with self.assertRaises(api.ApiReadError):
@@ -144,7 +144,7 @@ class ApiTests(unittest.TestCase):
     def test_health_date_and_pagination_bounds(self):
         for params in [{'date': '2026-12-01'}, {'dateStr': '2026-02-30'}, {'dateStr': '20261201'}]:
             with self.assertRaises(api.ApiReadError):
-                api.validate_read('/mobile/muscleLoad/detail', params)
+                api.validate_read('/mobile/userHealth/recovery/detailByDate', params)
         for params in [{'pageNo': 0, 'pageSize': 200}, {'pageNo': 1, 'pageSize': 201}, {'pageNo': True, 'pageSize': 1}]:
             with self.assertRaises(api.ApiReadError):
                 api.validate_read('/app/actionLibraryGroup/page', params)
@@ -173,6 +173,39 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(result['muscle_freshness']['status'], 'available')
         self.assertEqual(result['injury_restrictions']['status'], 'unknown')
         self.assertFalse(result['planning_ready'])
+        self.assertNotIn('date', result)
+        self.assertEqual(result['requested_summary_date'], '2026-12-01')
+        self.assertEqual(result['muscle_freshness']['summary_requested_date'], '2026-12-01')
+
+    def test_wire_codes_follow_native_branches_not_enum_ordinals(self):
+        detail = [{'muscleDetailList': [{'muscleGroupConfigId': n, 'muscleLoadStatus': n}
+                                       for n in range(1, 6)]}]
+        rows = api.project_muscles(detail, {'muscleLoadResp': {}}, {})['muscles']
+        self.assertEqual([x['state'] for x in rows],
+                         ['inactive', 'inactive_warning', 'ready', 'recovering', 'overload'])
+        self.assertEqual(rows[3]['manufacturer_symbol'], 'optimal')
+        self.assertEqual(rows[3]['label_de'], 'Erholung')
+
+    def test_unknown_codes_never_inherit_native_inactive_fallback(self):
+        detail = [{'muscleDetailList': [{'muscleGroupConfigId': 1, 'muscleLoadStatus': 99}]}]
+        value = api.project_muscles(detail, {'muscleLoadResp': {}}, {})
+        self.assertEqual(value['muscles'][0]['state'], 'unknown')
+        self.assertIsNone(value['muscles'][0]['manufacturer_symbol'])
+
+    def test_muscle_snapshot_does_not_accept_a_misleading_historical_date(self):
+        api.validate_read('/mobile/muscleLoad/detail', {})
+        with self.assertRaises(api.ApiReadError):
+            api.validate_read('/mobile/muscleLoad/detail', {'dateStr': '2026-12-01'})
+
+    def test_snapshot_without_measurement_time_is_not_fresh_or_planning_usable(self):
+        detail = [{'muscleDetailList': [{'muscleGroupConfigId': 1, 'muscleLoadStatus': 3}]}]
+        value = api.project_muscles(detail, {'muscleLoadResp': {}}, {})
+        self.assertEqual(value['muscles'][0]['state'], 'ready')
+        self.assertEqual(value['freshness_status'], 'unknown')
+        self.assertEqual(value['time_basis'], 'undated_server_snapshot')
+        self.assertIsNone(value['as_of'])
+        self.assertIsNone(value['source_updated_at'])
+        self.assertFalse(value['planning_usable'])
 
 
 if __name__ == '__main__':
