@@ -1,6 +1,6 @@
 # Spotify und gemeinsame Audioausgabe
 
-Stand: 1. Dezember 2026. Nur lesende ADB-Prüfung; keine Installation, keine Änderung von Bluetooth-Profilen, kein Wiedergabetest.
+Stand: 1. Dezember 2026. ADB-Prüfung und anschließend bestätigter Bluetooth-Moduswechsel über die unveränderte Hersteller-App. Keine Installation, kein Root und keine Firmwareänderung; noch kein Wiedergabetest.
 
 ## Ziel
 
@@ -28,7 +28,7 @@ Spotify-Musik und die bestehenden Geräteansagen sollen auf dem Gym Monster zusa
 
 ## Ausgabe über Bluetooth-Kopfhörer
 
-Die ausgelesenen Firmwarewerte lauten:
+Die anfangs ausgelesenen Werte im Empfangsmodus lauteten:
 
 ```text
 bluetooth.profile.a2dp.source.enabled=false
@@ -44,14 +44,32 @@ bluetooth.profile.hfp.ag.enabled=true
 - Das aktivierte HFP-Profil ist ein Ansatz für Headset-Mikrofon und Telefonieaudio; es bestätigt keine hochwertige Stereo-Musikausgabe.
 - Die A2DP-Profileinstellungen sind Android-Systemkonfiguration (`bluetooth_config_prop`); die öffentliche Sysprop-Schnittstelle ist lesend. Eine normale Overlay-App kann diese Herstellerkonfiguration nicht einfach umstellen. Ob es eine Herstellereinstellung oder einen unterstützten Umschaltweg gibt, bleibt offen.
 
-**Ergebnis:** Eine gewöhnliche Stereo-Bluetooth-Kopfhörerausgabe ist in der aktuellen Konfiguration nicht freigeschaltet. Eine grundsätzliche Hardware-Unfähigkeit ist damit nicht bewiesen. Firmwareänderungen wurden nicht versucht. Als separat zu prüfende Alternative käme ein Android-kompatibler USB-Audio-Bluetooth-Sender infrage; dessen Mikrofon-Rückkanal wäre gesondert zu prüfen.
+### Hersteller-Umschalter erfolgreich geprüft
+
+Die erste Einschätzung war unvollständig: Das ausgeschaltete A2DP-Sendeprofil war ein Betriebsmodus, keine feste Sperre. Speediance dokumentiert Bluetooth-Kopfhörerunterstützung für Gym Monster 2 und neuere Geräte. Die Oberfläche des geprüften Geräts identifiziert sich als Gym Monster 2, die installierte Speediance-App hat Version 3.14.01.
+
+Der vorhandene Weg ist **am oberen Bildschirmrand nach unten wischen → Kontrollzentrum → Kopfhörer**. Schon das Öffnen des Kopfhörerdialogs schaltete die Hersteller-App erfolgreich auf Senden um:
+
+```text
+bluetooth.profile.a2dp.source.enabled=true
+bluetooth.profile.a2dp.sink.enabled=false
+bluetooth.profile.avrcp.target.enabled=true
+bluetooth.profile.avrcp.controller.enabled=false
+bluetooth_disabled_profiles=2048
+Bluetooth: ON
+Enabled Profile Services: A2dpService, AvrcpTargetService, …
+```
+
+Die unveränderte Hersteller-App enthält dafür einen nativen A2DP-Moduswechsel. Für Android 13 aktualisiert dieser sowohl die Profilmaske als auch die A2DP-/AVRCP-Systemwerte und startet Bluetooth neu. Der aktivierte A2DP-Sendedienst wurde anschließend über `dumpsys bluetooth_manager` bestätigt. Ein direkter Schreibzugriff einer gewöhnlichen Overlay-App ist dafür nicht nötig.
+
+**Ergebnis:** Das interne Stereo-Sendeprofil lässt sich am geprüften Gerät über eine normale Hersteller-Einstellung ohne Root, neue APK oder Firmwareänderung aktivieren. Der Kopfhörerdialog wurde zum Koppeln geöffnet gelassen. AirPods-Verbindung, ausgehandelter Stereo-Codec, tatsächliche Audioausgabe und Mischung mit Ansagen bleiben zu testen. Eine dauerhaft erhaltene Einstellung nach Geräte-Neustart wurde nicht geprüft.
 
 ## Noch erforderliche praktische Tests
 
 1. Aktuelle offizielle Spotify-Installationsdateien beschaffen, Paket und Signatur prüfen und installieren.
 2. Spotify starten und Anmeldung durch den Nutzer direkt am Gerät abschließen.
 3. Musik über die Lautsprecher abspielen und eine normale Geräteansage auslösen; Stream, Audiofokus und wahrgenommene Lautstärke prüfen.
-4. Unterstützten Kopfhörer-Ausgabeweg klären und denselben Test darüber wiederholen.
+4. AirPods über das Hersteller-Kopfhörermenü verbinden, A2DP-Codec und Stereo-Kanäle prüfen und den Wiedergabetest darüber wiederholen.
 5. Zusätzlich Headset-Mikrofon einschalten und Routing sowie Musikqualität während der Aufnahme testen.
 
 ## Quellen
@@ -61,3 +79,5 @@ bluetooth.profile.hfp.ag.enabled=true
 - [Spotify: historischer APK-Direktdownload nicht mehr gepflegt](https://community.spotify.com/forum/en/discussion/comment/5324439)
 - [Android: Audiofokus und Musikabsenkung](https://developer.android.com/media/optimize/audio-focus)
 - [Android-Systemeigenschaften der Bluetooth-Profile](https://android.googlesource.com/platform/system/libsysprop/+/refs/heads/main/srcs/android/sysprop/BluetoothProperties.sysprop)
+- [Speediance: Bluetooth-Kopfhörerunterstützung für Gym Monster 2 und neuer](https://www.speediance.com/blogs/product-updates/speediance-product-updates-july-2026)
+- [Apple: AirPods mit Nicht-Apple-Geräten koppeln](https://support.apple.com/de-de/guide/airpods/-dev499c9718b/web)
