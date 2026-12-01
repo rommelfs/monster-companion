@@ -62,7 +62,19 @@ Enabled Profile Services: A2dpService, AvrcpTargetService, …
 
 Die unveränderte Hersteller-App enthält dafür einen nativen A2DP-Moduswechsel. Für Android 13 aktualisiert dieser sowohl die Profilmaske als auch die A2DP-/AVRCP-Systemwerte und startet Bluetooth neu. Der aktivierte A2DP-Sendedienst wurde anschließend über `dumpsys bluetooth_manager` bestätigt. Ein direkter Schreibzugriff einer gewöhnlichen Overlay-App ist dafür nicht nötig.
 
-**Ergebnis:** Das interne Stereo-Sendeprofil lässt sich am geprüften Gerät über eine normale Hersteller-Einstellung ohne Root, neue APK oder Firmwareänderung aktivieren. Der Kopfhörerdialog wurde zum Koppeln geöffnet gelassen. AirPods-Verbindung, ausgehandelter Stereo-Codec, tatsächliche Audioausgabe und Mischung mit Ansagen bleiben zu testen. Eine dauerhaft erhaltene Einstellung nach Geräte-Neustart wurde nicht geprüft.
+**Ergebnis:** Das interne Stereo-Sendeprofil lässt sich am geprüften Gerät über eine normale Hersteller-Einstellung ohne Root, neue APK oder Firmwareänderung aktivieren. Der Kopfhörerdialog wurde geöffnet gelassen. Eine dauerhaft erhaltene Einstellung nach Geräte-Neustart wurde nicht geprüft.
+
+### AirPods-Verbindung bestätigt
+
+Im Anschluss verbanden sich AirPods Pro erfolgreich. Der Herstellerdialog zeigte sowohl Kopfhörer als auch Mikrofon als verbunden an. Die Android-Diagnose bestätigte:
+
+- `A2dpService`: `CONNECTED`, Kopfhörer als aktives Gerät ausgewählt.
+- Ausgehandelter Codec: **SBC, 44.100 Hz, 16 Bit, STEREO**.
+- A2DP-Ausgang in der Audio-Policy vorhanden, mit Stereo-Kanalmaske `0x0003`.
+- Bluetooth-SCO-Headset-Mikrofon als verfügbarer Eingang gemeldet, Mono mit 8/16 kHz.
+- Keine Musik gestartet (`mIsPlaying=false`).
+
+Damit sind die Verbindung und der ausgehandelte Stereo-Modus bestätigt. Ein Hörtest sowie Spotify-Musik zusammen mit Geräteansagen wurden noch nicht durchgeführt. Der registrierte Mikrofoneingang ist noch kein erfolgreicher Aufnahmetest; insbesondere kann seine Nutzung Ausgabeweg und Musikqualität verändern.
 
 ## Noch erforderliche praktische Tests
 

@@ -32,7 +32,7 @@ Die Connect-Steuerung macht den Gym Monster nicht automatisch zum Spotify-Empfä
 
 ## Erste Geräteprüfung
 
-Die vertiefte Prüfung von Spotify, gemeinsamem Audio und Bluetooth steht in [docs/audio-feasibility.md](docs/audio-feasibility.md). Das interne A2DP-Sendeprofil wurde über **Kontrollzentrum → Kopfhörer** in der unveränderten Speediance-App erfolgreich aktiviert, ohne Root oder Firmwareänderung. AirPods-Verbindung, Spotify-Start und gemeinsames Abspielen sind noch praktisch zu testen.
+Die vertiefte Prüfung von Spotify, gemeinsamem Audio und Bluetooth steht in [docs/audio-feasibility.md](docs/audio-feasibility.md). Das interne A2DP-Sendeprofil wurde über **Kontrollzentrum → Kopfhörer** in der unveränderten Speediance-App erfolgreich aktiviert, ohne Root oder Firmwareänderung. AirPods Pro verbanden sich mit **SBC in Stereo bei 44,1 kHz / 16 Bit**; auch ihr Mikrofoneingang wird erkannt. Hörtest, Spotify-Start, gemeinsames Abspielen und Mikrofonaufnahme sind noch praktisch zu testen.
 
 Siehe [docs/device-check.md](docs/device-check.md). Die lesende Prüfung am 1. Dezember 2026 ergab Android 13 (API 33), ARM64, eine vorhandene Overlay-Einstellungsseite und einen vom Audiosystem gemeldeten eingebauten Mikrofoneingang. Kein externer Audioeingang und kein Android-Spracherkennungsdienst waren registriert; Spotify und Google Play waren nicht installiert. Overlay-Anzeige, tatsächliche Audioaufnahme, Bluetooth-Routing und Spotify-Wiedergabe sind noch nicht praktisch bestätigt.
 
