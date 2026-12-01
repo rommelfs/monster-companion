@@ -51,6 +51,7 @@ Widerstand, Gerätemotoren und Trainingsprogramme werden von diesem Prototyp nic
 
 - [Gerätecheck über WLAN-ADB](docs/device-check.md)
 - [Audio- und Bluetooth-Machbarkeitsprüfung](docs/audio-feasibility.md)
+- [USB-Host/OTG-Prüfung ohne Root und bestätigtes Rücksetzen](docs/usb-otg-check.md)
 - [Lizenzen eingebundener Komponenten](THIRD_PARTY_NOTICES.md)
 - [Vosk-Sprachmodelle](https://alphacephei.com/vosk/models)
 - [Speediance: Bluetooth-Kopfhörerunterstützung](https://www.speediance.com/blogs/product-updates/speediance-product-updates-july-2026)
