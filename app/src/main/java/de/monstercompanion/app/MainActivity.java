@@ -1,0 +1,116 @@
+package de.monstercompanion.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.*;
+import java.util.ArrayList;
+
+public class MainActivity extends Activity {
+  TextView state;
+
+  int dp(int n) {
+    return (int) (n * getResources().getDisplayMetrics().density);
+  }
+
+  @Override
+  public void onCreate(Bundle b) {
+    super.onCreate(b);
+    LinearLayout body = new LinearLayout(this);
+    body.setOrientation(LinearLayout.VERTICAL);
+    body.setPadding(dp(24), dp(32), dp(24), dp(24));
+    body.setBackgroundColor(Color.rgb(17, 23, 29));
+    ScrollView scroll = new ScrollView(this);
+    scroll.setBackgroundColor(Color.rgb(17, 23, 29));
+    scroll.setFillViewport(true);
+    scroll.addView(body);
+    setContentView(scroll);
+    TextView title = new TextView(this);
+    title.setText("MONSTER\nCOMPANION");
+    title.setTextSize(32);
+    title.setTextColor(Color.WHITE);
+    body.addView(title);
+    TextView intro = new TextView(this);
+    intro.setText(
+        "Dein Musik- und Sprachbegleiter · Vorschau 0.1\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
+    intro.setTextSize(17);
+    intro.setTextColor(Color.LTGRAY);
+    body.addView(intro);
+    state = new TextView(this);
+    state.setTextColor(Color.rgb(100, 230, 180));
+    state.setPadding(0, dp(20), 0, dp(12));
+    body.addView(state);
+    button(body, "1 · Mikrofon erlauben", () -> permissions());
+    button(
+        body,
+        "2 · Über anderen Apps einblenden",
+        () ->
+            startActivity(
+                new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()))));
+    button(
+        body,
+        "Overlay starten",
+        () -> {
+          if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+              != PackageManager.PERMISSION_GRANTED) {
+            permissions();
+            return;
+          }
+          if (!Settings.canDrawOverlays(this)) {
+            state.setText("Bitte zuerst das Einblenden erlauben.");
+            return;
+          }
+          startForegroundService(new Intent(this, OverlayService.class));
+          state.setText("Overlay gestartet. Am Griff verschieben, mit × schließen.");
+        });
+    button(body, "Spotify öffnen", () -> state.setText(MusicCommands.run(this, "open")));
+    button(
+        body,
+        "Overlay beenden",
+        () -> {
+          stopService(new Intent(this, OverlayService.class));
+          state.setText("Overlay beendet");
+        });
+    TextView help = new TextView(this);
+    help.setText(
+        "\nBefehle\n„Spotify öffnen“ · „Musik abspielen“ · „Musik pausieren“ · „Weiter“ · „Zurück“ · „Lauter“ · „Leiser“\n\nMusiktasten steuern den aktiven Android-Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Die erste Version bietet noch keine Titelsuche oder Playlist-Auswahl.\n\nMikrofonquelle im Overlay: Gerät/USB oder Bluetooth-Headset. Mit dem Headset-Mikrofon kann die Musik vorübergehend in Telefoniequalität wechseln. Für Stereo während der Eingabe zunächst das Gerätemikrofon verwenden.");
+    help.setTextSize(16);
+    help.setTextColor(Color.LTGRAY);
+    body.addView(help);
+  }
+
+  void button(LinearLayout p, String text, Runnable r) {
+    Button b = new Button(this);
+    b.setText(text);
+    p.addView(b, new LinearLayout.LayoutParams(-1, dp(58)));
+    b.setOnClickListener(v -> r.run());
+  }
+
+  void permissions() {
+    ArrayList<String> p = new ArrayList<>();
+    p.add(Manifest.permission.RECORD_AUDIO);
+    if (android.os.Build.VERSION.SDK_INT >= 33) p.add("android.permission.POST_NOTIFICATIONS");
+    if (android.os.Build.VERSION.SDK_INT >= 31) p.add("android.permission.BLUETOOTH_CONNECT");
+    requestPermissions(p.toArray(new String[0]), 1);
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    if (state != null)
+      state.setText(
+          "Mikrofon: "
+              + (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0
+                  ? "erlaubt"
+                  : "noch nicht erlaubt")
+              + " · Overlay: "
+              + (Settings.canDrawOverlays(this) ? "erlaubt" : "noch nicht erlaubt"));
+  }
+}

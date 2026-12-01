@@ -2,6 +2,8 @@
 
 Stand: 1. Dezember 2026. ADB-Prüfung und anschließend bestätigter Bluetooth-Moduswechsel über die unveränderte Hersteller-App. Keine Installation, kein Root und keine Firmwareänderung; noch kein Wiedergabetest.
 
+**Nachtrag:** Danach wurden die Hörtests mit Speediance-Musik bestanden sowie Spotify und der erste Companion-Prototyp installiert. Der aktuelle Stand und die Grenzen dieser Folgetests stehen in [Prototyp 0.1](prototype-0.1.md). Die nachstehenden Punkte dokumentieren die ursprüngliche Machbarkeitsprüfung vor diesen Installationen.
+
 ## Ziel
 
 Spotify-Musik und die bestehenden Geräteansagen sollen auf dem Gym Monster zusammenlaufen. Die Ausgabe soll wahlweise über dessen Lautsprecher oder verbundene Kopfhörer erfolgen. Spotify Connect darf als Fernsteuerung dienen; ein externer Connect-Player allein erfüllt das gemeinsame lokale Ausgabeziel nicht.

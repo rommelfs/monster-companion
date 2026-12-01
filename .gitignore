@@ -12,3 +12,6 @@ local.properties
 *.aab
 diagnostics/
 recordings/
+.build-cache/
+dist/
+__pycache__/
