@@ -2,14 +2,14 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.1.** Erste APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.1.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Erste Version
 
 - Verschiebbares Overlay mit Mikrofontaste, Textanzeige, Play/Pause/Weiter und Spotify-Start.
 - Lokale deutsche Spracherkennung mit Vosk; Aufnahme nur nach Antippen, maximal zwölf Sekunden. Kein Cloud-Schlüssel nötig.
 - Musikbefehle: „Spotify öffnen“, „Musik abspielen“, „Musik pausieren“, „Weiter“, „Zurück“, „Lauter“, „Leiser“.
-- Mikrofonquelle Gerät/USB oder Bluetooth-Headset wählbar. Headset-Mikrofon und Stereo-Musik während der Aufnahme sind noch gesondert zu prüfen.
+- USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset separat wählbar, mit Prüfung des tatsächlich verwendeten Eingangs. Für durchgehende Stereo-Musik wird ein separater Mikrofoneingang benötigt; das AirPods-Mikrofon führt auf dieser Verbindung zum Telefonie-/Mono-Modus.
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
@@ -17,8 +17,9 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - **Internes Bluetooth-Senden funktioniert ohne Root:** Am oberen Bildschirmrand nach unten wischen → Kontrollzentrum → Kopfhörer. Die Hersteller-App schaltet dabei von Empfang auf Senden um.
 - **AirPods Pro verbunden:** SBC-Stereo, 44,1 kHz / 16 Bit. Auch der Headset-Mikrofoneingang wird erkannt.
 - **Speediance-Musik plus Geräteansage:** vom Nutzer gemeinsam über die AirPods gehört; Musikqualität beidseitig bestätigt. Anschließend wurde die Testmusik pausiert.
-- **Spotify 9.2.4.2659:** APK-Signatur und Herausgeberzertifikat geprüft, installiert und bis zum Anmeldebildschirm gestartet. Anmeldung und Streaming bleiben durch den Nutzer zu prüfen.
+- **Spotify 9.2.4.2659:** APK-Signatur und Herausgeberzertifikat geprüft, installiert, vom Nutzer angemeldet. Streaming über AirPods sowie Play/Pause über das Overlay bestätigt. Spotify plus tatsächliche Geräteansage bleibt gesondert zu prüfen.
 - **Overlay und Spracheingabe:** installiert, dargestellt und am Griff verschoben. Das deutsche Modell lädt erfolgreich. Eine nicht stummgeschaltete 16-kHz-Aufnahme und ihr automatisches Ende nach rund zwölf Sekunden sind technisch bestätigt. Die tatsächliche Erkennungsqualität bleibt im Sprechtest zu prüfen.
+- **AirPods-Mikrofon:** tatsächliche SCO-Aufnahme bestätigt, aber erste Erkennung ungenau. Befehlsgrammatik nachgebessert. Gewünschter separater BOYA-USB-C-Empfänger wird trotz leuchtender LED derzeit noch nicht als USB-Audiogerät erkannt.
 
 Die ausgelesenen Bluetooth-Werte `A2DP Source=false / Sink=true` beschrieben nur den anfänglichen Empfangsmodus. Sie sind keine feste Hardware- oder Firmwaregrenze.
 
@@ -30,7 +31,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.1.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die 13 Befehlsparserfälle laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.1.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die 13 Befehlsparserfälle und zusätzliche Grammatikprüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

@@ -7,7 +7,25 @@ import android.view.KeyEvent;
 import java.util.Locale;
 
 public final class MusicCommands {
+  private static final String[] PHRASES = {
+    "spotify", "spotify öffnen", "öffne spotify", "pause", "musik pausieren",
+    "musik stoppen", "stopp", "musik abspielen", "musik starten", "abspielen",
+    "weiter", "nächster titel", "nächstes lied", "zurück", "vorheriger titel",
+    "lauter", "musik lauter", "leiser", "musik leiser"
+  };
+
   private MusicCommands() {}
+
+  public static String[] phrases() {
+    return PHRASES.clone();
+  }
+
+  /** Constrain the acoustic decoder, while preserving an unknown-speech escape. */
+  public static String grammarJson() {
+    StringBuilder json = new StringBuilder("[");
+    for (String phrase : PHRASES) json.append('"').append(phrase).append("\",");
+    return json.append("\"[unk]\"]").toString();
+  }
 
   public static String classify(String raw) {
     String s = raw.toLowerCase(Locale.GERMAN).trim().replaceAll("[.!?,]", "");

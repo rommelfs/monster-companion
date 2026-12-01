@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     body.addView(title);
     TextView intro = new TextView(this);
     intro.setText(
-        "Dein Musik- und Sprachbegleiter · Vorschau 0.1\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
+        "Dein Musik- und Sprachbegleiter · Vorschau 0.1.1\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
     intro.setTextSize(17);
     intro.setTextColor(Color.LTGRAY);
     body.addView(intro);
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         });
     TextView help = new TextView(this);
     help.setText(
-        "\nBefehle\n„Spotify öffnen“ · „Musik abspielen“ · „Musik pausieren“ · „Weiter“ · „Zurück“ · „Lauter“ · „Leiser“\n\nMusiktasten steuern den aktiven Android-Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Die erste Version bietet noch keine Titelsuche oder Playlist-Auswahl.\n\nMikrofonquelle im Overlay: Gerät/USB oder Bluetooth-Headset. Mit dem Headset-Mikrofon kann die Musik vorübergehend in Telefoniequalität wechseln. Für Stereo während der Eingabe zunächst das Gerätemikrofon verwenden.");
+        "\nBefehle\n„Spotify öffnen“ · „Musik abspielen“ · „Musik pausieren“ · „Weiter“ · „Zurück“ · „Lauter“ · „Leiser“\n\nMusiktasten steuern den aktiven Android-Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Die erste Version bietet noch keine Titelsuche oder Playlist-Auswahl.\n\nMikrofonquelle im Overlay: USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset. Für Stereo während der Eingabe ein separates USB-Mikrofon verwenden. Das AirPods-Mikrofon schaltet die Musik vorübergehend in Telefoniequalität. Ein nicht erkanntes USB-Mikrofon führt zu einer Fehlermeldung; die App wechselt nicht unbemerkt auf einen anderen Eingang.");
     help.setTextSize(16);
     help.setTextColor(Color.LTGRAY);
     body.addView(help);

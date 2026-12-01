@@ -12,6 +12,10 @@ import org.vosk.Recognizer;
 
 /** Local, bounded capture. No audio files, networking or continuous listening. */
 public final class SpeechEngine {
+  public static final int INPUT_USB = 0;
+  public static final int INPUT_BUILTIN = 1;
+  public static final int INPUT_BLUETOOTH = 2;
+
   public interface Listener {
     void status(String s);
 
@@ -86,11 +90,12 @@ public final class SpeechEngine {
     listening = false;
   }
 
-  public void start(boolean bluetooth, Listener l) {
+  public void start(int inputMode, Listener l) {
     if (listening || closed) return;
     listening = true;
     worker.execute(
         () -> {
+          boolean bluetooth = inputMode == INPUT_BLUETOOTH;
           AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
           int previousMode = audio.getMode();
           boolean communicationChanged = false;
@@ -123,7 +128,35 @@ public final class SpeechEngine {
               communicationChanged = true;
               if (!audio.setCommunicationDevice(preferred))
                 throw new IOException("Headset-Audioroute nicht verfügbar");
-              Thread.sleep(700);
+              l.status("Headset-Mikrofon wird verbunden …");
+              long routeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+              boolean routed = false;
+              while (listening && !closed && System.nanoTime() < routeDeadline) {
+                AudioDeviceInfo actual = audio.getCommunicationDevice();
+                if (actual != null && actual.getType() == preferred.getType()) {
+                  routed = true;
+                  break;
+                }
+                Thread.sleep(100);
+              }
+              if (!listening || closed) return;
+              if (!routed)
+                throw new IOException("Headset-Mikrofon verbindet nicht · erneut versuchen");
+            }
+            if (!bluetooth) {
+              for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                if (inputMode == INPUT_USB
+                    && (d.getType() == AudioDeviceInfo.TYPE_USB_DEVICE
+                        || d.getType() == AudioDeviceInfo.TYPE_USB_HEADSET
+                        || d.getType() == AudioDeviceInfo.TYPE_USB_ACCESSORY)) preferred = d;
+                if (inputMode == INPUT_BUILTIN && d.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC)
+                  preferred = d;
+              }
+              if (preferred == null)
+                throw new IOException(
+                    inputMode == INPUT_USB
+                        ? "USB-Mikrofon nicht erkannt · Empfänger prüfen"
+                        : "Gerätemikrofon nicht verfügbar");
             }
             int min =
                 AudioRecord.getMinBufferSize(
@@ -140,27 +173,37 @@ public final class SpeechEngine {
             if (record.getState() != AudioRecord.STATE_INITIALIZED)
               throw new IOException("Mikrofon konnte nicht geöffnet werden");
             if (!bluetooth) {
-              AudioDeviceInfo builtin = null, usb = null;
-              for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
-                if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC) builtin = d;
-                if (d.getType() == AudioDeviceInfo.TYPE_USB_DEVICE
-                    || d.getType() == AudioDeviceInfo.TYPE_USB_HEADSET) usb = d;
-              }
-              preferred = usb != null ? usb : builtin;
-              if (preferred == null || !record.setPreferredDevice(preferred))
-                throw new IOException("Geräte-/USB-Mikrofon nicht verfügbar");
+              if (!record.setPreferredDevice(preferred))
+                throw new IOException("Ausgewähltes Mikrofon nicht verfügbar");
             }
-            recognizer = new Recognizer(model, 16000f);
+            recognizer = new Recognizer(model, 16000f, MusicCommands.grammarJson());
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");
-            l.status(bluetooth ? "Sprich jetzt · Headset-Mikrofon" : "Sprich jetzt · Gerät/USB");
             byte[] buffer = new byte[4096];
             long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
+            boolean inputChecked = false;
             while (listening && !closed && System.nanoTime() < end) {
               int n = record.read(buffer, 0, buffer.length);
               if (n < 0) throw new IOException("Audioeingabe unterbrochen (" + n + ")");
               if (n == 0) continue;
+              if (!inputChecked) {
+                AudioDeviceInfo actual = record.getRoutedDevice();
+                if (bluetooth
+                    && (actual == null
+                        || (actual.getType() != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                            && actual.getType() != AudioDeviceInfo.TYPE_BLE_HEADSET)))
+                  throw new IOException("Audioaufnahme nutzt nicht das Headset · erneut versuchen");
+                if (!bluetooth && (actual == null || actual.getId() != preferred.getId()))
+                  throw new IOException("Audioaufnahme nutzt nicht das ausgewählte Mikrofon");
+                inputChecked = true;
+                l.status(
+                    bluetooth
+                        ? "Sprich jetzt · AirPods/Headset"
+                        : inputMode == INPUT_USB
+                            ? "Sprich jetzt · USB-Mikrofon"
+                            : "Sprich jetzt · Gerätemikrofon");
+              }
               if (recognizer.acceptWaveForm(buffer, n)) {
                 String t = new JSONObject(recognizer.getResult()).optString("text");
                 if (!t.trim().isEmpty()) {

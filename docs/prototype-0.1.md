@@ -1,5 +1,7 @@
 # Prototyp 0.1
 
+Aktueller Build: **0.1.1**. Nach dem ersten Sprechtest wurde die Erkennung auf die unterstützten Musikbefehle plus einen Unbekannt-Pfad begrenzt. USB-, Geräte- und Bluetooth-Mikrofone sind jetzt getrennte Auswahlmöglichkeiten. Ein fehlender USB-Empfänger führt zu einer Fehlermeldung statt einem stillen Rückfall auf das Gerätemikrofon. Die Aufnahme überprüft außerdem den tatsächlich verwendeten Eingang.
+
 ## Bedienung
 
 Monster Companion öffnen und „Overlay starten“ wählen. Das Overlay lässt sich am MONSTER-Griff verschieben und mit × oder über die Benachrichtigung beenden. Es startet keine Aufnahme automatisch.
@@ -22,7 +24,7 @@ Die Play/Pause/Weiter-Tasten nutzen dieselbe Android-Mediensteuerung. Die App be
 - Deutsche Offline-Erkennung mit Vosk und `vosk-model-small-de-0.15`.
 - Modell wird beim Start des Overlays lokal entpackt und geladen; erst danach ist die Mikrofontaste freigegeben.
 - Keine Internetberechtigung, keine Cloud-Anfragen, keine Audioaufzeichnungen auf dem Dateisystem und keine Protokollierung erkannter Sätze.
-- Standardmäßig wird ein USB-Mikrofon bevorzugt, sonst der vom System gemeldete eingebaute Eingang. Seine akustische Qualität ist noch nicht bestätigt.
+- Standard ist nun ein ausdrücklich ausgewähltes USB-Mikrofon. Fehlt es, wird keine Aufnahme begonnen. Das Gerätemikrofon ist separat wählbar; seine akustische Qualität ist noch nicht bestätigt.
 - Optional Bluetooth-Headset: Android-Kommunikationsroute wird für die Aufnahme gewählt und anschließend freigegeben. Bei AirPods kann das während der Aufnahme Telefoniequalität oder einen anderen Ausgabeweg bewirken. Ein erfolgreicher Stereotest bei inaktivem Mikrofon bestätigt keine gleichzeitige Stereoaufnahme/-wiedergabe.
 - Kein Wake Word, kein dauerhaftes Lauschen, kein automatischer Start nach Neustart.
 - Keine Steuerung von Widerstand, Motoren oder Trainingsabläufen.
@@ -38,10 +40,10 @@ export JAVA11_HOME=/path/to/jdk11
 python3 scripts/build.py
 ```
 
-Die heruntergeladenen Bibliotheken, das deutsche Modell, Android API 33 und D8 werden gegen festgelegte SHA-256-Werte geprüft. Der Build führt außerdem die 13 Parserfälle in `tests/CommandTest.java` aus. Die signierte Entwicklungs-APK entsteht unter `dist/monster-companion-0.1.0.apk`. Der lokale Entwicklungsschlüssel liegt ausschließlich in `.build-cache/debug.keystore`; für spätere Updates denselben Schlüssel behalten. Keine Produktionssignierung oder Veröffentlichung im Play Store.
+Die heruntergeladenen Bibliotheken, das deutsche Modell, Android API 33 und D8 werden gegen festgelegte SHA-256-Werte geprüft. Der Build führt außerdem die 13 Parserfälle in `tests/CommandTest.java` aus; zusätzlich werden alle 19 Grammatikphrasen auf eine Befehlszuordnung und das Vorhandensein des Unbekannt-Pfads geprüft. Die signierte Entwicklungs-APK entsteht unter `dist/monster-companion-0.1.1.apk`. Der lokale Entwicklungsschlüssel liegt ausschließlich in `.build-cache/debug.keystore`; für spätere Updates denselben Schlüssel behalten. Keine Produktionssignierung oder Veröffentlichung im Play Store.
 
 ```sh
-adb -s DEVICE:PORT install -r dist/monster-companion-0.1.0.apk
+adb -s DEVICE:PORT install -r dist/monster-companion-0.1.1.apk
 ```
 
 Die App bietet Oberflächen zur Erteilung der Mikrofon- und Overlay-Berechtigung. Auf dem Testgerät wurden diese sowie Benachrichtigungs- und Bluetooth-Verbindungsberechtigungen im Rahmen der beauftragten Installation über ADB erteilt.
@@ -66,3 +68,14 @@ Die App bietet Oberflächen zur Erteilung der Mikrofon- und Overlay-Berechtigung
 ## Hörtest mit vorhandener Speediance-Musik
 
 Vor der Installation des Prototyps wurde die vorhandene Speediance-Musik gestartet. Android meldete aktive A2DP-Wiedergabe über die verbundenen AirPods Pro in SBC-Stereo mit 44,1 kHz / 16 Bit. Der Nutzer bestätigte Musik in beiden Ohrhörern in normaler Qualität und anschließend auf die Aufforderung, eine Geräteansage auszulösen, die gemeinsame Hörbarkeit von Ansage und Musik. Eine automatische Musikabsenkung wurde nicht gemessen. Die Testmusik wurde anschließend pausiert. Das bestätigt den Ausgabeweg mit Speediance-Musik; Spotify und aktive Mikrofonaufnahme bleiben separate Tests.
+
+## Folgetest mit angemeldetem Spotify und AirPods-Mikrofon
+
+- Der Nutzer meldete sich bei Spotify an; Spotify spielte tatsächlich über die AirPods. Android meldete eine aktive Spotify-Mediensitzung (`state=3`), aktive A2DP-Wiedergabe und SBC-Stereo bei 44,1 kHz / 16 Bit.
+- Die Overlay-Pausetaste erreichte Spotify: dessen Sitzung wechselte zu `state=2`. Play setzte die Sitzung wieder auf `state=3`. Damit ist der Mediensteuerungsweg unabhängig von der Spracherkennung bestätigt.
+- Während der Headset-Sprachaufnahme meldeten AudioFlinger und AudioService `AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET`, aktive Aufnahme und `SCO_STATE_ACTIVE_INTERNAL`. Die Aufnahme erfolgte somit tatsächlich über das Headset. Nach Aufnahmeende war SCO wieder inaktiv und A2DP-Stereo verfügbar.
+- Der Nutzer meldete ungenaue Erkennung sowie Mono-Musik während der Headset-Aufnahme. Durchgehende Stereo-Musik und AirPods-Mikrofonaufnahme sind mit diesem klassischen A2DP/HFP-Umschalten nicht erreicht. Deshalb wählte der Nutzer einen separaten BOYA-USB-C-Empfänger für die Eingabe.
+- Der erste unbeschränkte Sprachdecoder wurde durch eine Musikbefehlsgrammatik ersetzt. Die Korrektur ist gebaut und installiert; eine verbesserte reale Erkennungsqualität ist damit noch nicht bestätigt.
+- BOYA-Empfänger laut Nutzer direkt per USB-C eingesteckt, LED leuchtet auch nach erneutem Einstecken. Android enumerierte jedoch weiterhin kein zusätzliches USB-Gerät und keine zusätzliche USB-Audiokarte. Der USB-Daten-/Host-Pfad ist deshalb vor einem BOYA-Aufnahmetest zu klären. Stromversorgung allein bestätigt keine USB-Datenverbindung.
+- Version 0.1.1 ist installiert. Ihr Fehlerpfad wurde am Gerät geprüft: Bei gewähltem USB-Mikrofon und fehlendem Empfänger erscheint „USB-Mikrofon nicht erkannt · Empfänger prüfen“; es wird keine Aufnahme begonnen, SCO bleibt inaktiv. Die App weicht nicht auf das AirPods- oder Gerätemikrofon aus.
+- Der gemeinsame Hörtest **Spotify plus tatsächliche Geräteansage** bleibt offen. Der frühere Hörtest mit Speediance-Musik bestätigt diesen separaten Spotify-Test nicht.

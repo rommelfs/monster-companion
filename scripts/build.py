@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import urllib.request
 import zipfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.build-cache'
@@ -85,7 +86,8 @@ def main():
     keystore = CACHE / 'debug.keystore'
     if not keystore.exists():
         run(JAVA / 'bin/keytool', '-genkeypair', '-keystore', keystore, '-storepass', 'android', '-alias', 'androiddebugkey', '-keypass', 'android', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=Monster Companion Development')
-    apk = OUT / 'monster-companion-0.1.0.apk'
+    version = ET.parse(ROOT / 'app/src/main/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')
+    apk = OUT / ('monster-companion-' + version + '.apk')
     run(BT / 'apksigner', 'sign', '--ks', keystore, '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', apk, aligned)
     run(BT / 'apksigner', 'verify', apk)
     print('Built:', apk)

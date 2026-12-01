@@ -89,7 +89,7 @@ public class OverlayService extends Service {
         new ArrayAdapter<String>(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            new String[] {"Gerät / USB", "Bluetooth-Headset"}) {
+            new String[] {"USB-Mikrofon", "Gerätemikrofon", "Bluetooth-Headset"}) {
           @Override
           public View getView(int position, View convert, android.view.ViewGroup parent) {
             TextView t = (TextView) super.getView(position, convert, parent);
@@ -212,7 +212,7 @@ public class OverlayService extends Service {
     mic.setText("Aufnahme beenden");
     source.setEnabled(false);
     engine.start(
-        source.getSelectedItemPosition() == 1,
+        source.getSelectedItemPosition(),
         new SpeechEngine.Listener() {
           public void status(String s) {
             ui(() -> status.setText(s));
