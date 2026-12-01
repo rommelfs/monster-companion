@@ -10,7 +10,7 @@ Ein unabhängiges Community-Projekt für ein Android-Overlay auf dem Speediance 
 - Spracheingaben auf Deutsch, zunächst über eine Mikrofontaste (Push-to-talk).
 - Mikrofonquellen: eingebautes Mikrofon, USB-Mikrofon oder verbundenes Bluetooth-Headset.
 - Musikbefehle wie „Musik pausieren“, „Weiter“ und später „Spiele meine Trainingsplaylist“.
-- Spotify Connect zur Steuerung eines vorhandenen Wiedergabegeräts; optional lokale Wiedergabe über die Spotify-App auf dem Gym Monster.
+- Spotify-Musik und Geräteansagen gemeinsam auf dem Gym Monster ausgeben, wahlweise über Lautsprecher oder Kopfhörer. Spotify Connect ist eine optionale Fernsteuerung der lokalen Wiedergabe.
 - Installation und Diagnose über die vorhandene WLAN-ADB-Schnittstelle.
 
 ## Vorgeschlagene Architektur
@@ -31,6 +31,8 @@ Für Spotify werden zwei Adapter vorgesehen:
 Die Connect-Steuerung macht den Gym Monster nicht automatisch zum Spotify-Empfänger. Soll die Musik aus seinen Lautsprechern kommen, wird zusätzlich ein geeigneter lokaler Player oder ein separat zu prüfender Audio-Zuspielweg benötigt. Das Projekt implementiert keinen eigenen Spotify-Streaming-Player.
 
 ## Erste Geräteprüfung
+
+Die vertiefte Prüfung von Spotify, gemeinsamem Audio und Bluetooth steht in [docs/audio-feasibility.md](docs/audio-feasibility.md). Wesentliche Einschränkung: In der aktuellen Firmware ist das A2DP-Sendeprofil deaktiviert; gewöhnliche Stereo-Bluetooth-Kopfhörer sind deshalb noch kein bestätigter Ausgabeweg. Spotify-Start und gemeinsames Abspielen sind ebenfalls noch praktisch zu testen.
 
 Siehe [docs/device-check.md](docs/device-check.md). Die lesende Prüfung am 1. Dezember 2026 ergab Android 13 (API 33), ARM64, eine vorhandene Overlay-Einstellungsseite und einen vom Audiosystem gemeldeten eingebauten Mikrofoneingang. Kein externer Audioeingang und kein Android-Spracherkennungsdienst waren registriert; Spotify und Google Play waren nicht installiert. Overlay-Anzeige, tatsächliche Audioaufnahme, Bluetooth-Routing und Spotify-Wiedergabe sind noch nicht praktisch bestätigt.
 
