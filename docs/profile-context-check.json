@@ -1,0 +1,34 @@
+{
+  "tested_on": "2026-12-01",
+  "speediance_version": "3.14.01",
+  "root_used": false,
+  "cache_status": {
+    "cached_profiles": 4,
+    "region_and_id_keys_valid": true,
+    "region_and_id_keys_unique": true,
+    "current_health_cache_matches_one_profile": true,
+    "binding_source": "cached_health_profile",
+    "live_ui_verified_by_probe": false
+  },
+  "active_id_followed_adult_profile_switch": true,
+  "original_account_restored": true,
+  "initial_account_email_matched_observed_ui": true,
+  "full_blacklist_read": false,
+  "full_injury_restrictions_read": false,
+  "individual_muscle_states_read": false,
+  "http_probe": {
+    "candidate_host": "euapi.speediance.com",
+    "path": "/api/app/userinfo/info",
+    "http_status": 200,
+    "application_code": 1002,
+    "message": "Invalid appid",
+    "account_verified": false
+  },
+  "block_confirmation_cancelled": true,
+  "training_started": false,
+  "profile_or_training_preferences_changed": false,
+  "tests": {
+    "profile_reader": 9,
+    "existing_jdwp": 5
+  }
+}

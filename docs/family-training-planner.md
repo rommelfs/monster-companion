@@ -1,5 +1,7 @@
 # Trainingsplaner für mehrere Benutzer
 
+> Aktueller Gerätetest: Vier Hersteller-Kontenkennungen rootfrei gelesen, aktiven Profilwechsel zwischen zwei Erwachsenenkonten und Rückkehr bestätigt. Blacklist-/Einschränkungs- und Einzelmuskelwerte bleiben offen. [Befund und Leseprobe](profile-context-investigation.md).
+
 ## Gewünschtes Verhalten
 
 Ein KI-Zugang gehört dem erwachsenen Kontoinhaber; mehrere lokale Trainingsprofile bleiben davon getrennt. Das Gym-Profil bestimmt, wem ein Plan gehört. Die KI-Anmeldung bestimmt, wer einen neuen Entwurf erzeugen darf. Es gibt keine gemeinsame ChatGPT-Anmeldung für Kinder und keine Weitergabe des Account-Passworts.

@@ -23,7 +23,7 @@ Wenn die Liste „MEINE VORLAGE“ sichtbar ist, kann `open_test_template` den e
 
 Schreiboperationen sind ausdrücklich auf diesen Testnamen und konkrete bekannte Editorzustände begrenzt. Es gibt keine Trainingsstart-, Last-, Lösch- oder allgemeinen Koordinatenaktionen im Adapter. Bei mehrdeutigen Zielen, unvollständiger Ansicht oder geänderter Zielbeschriftung wird abgebrochen. Die feste Testvorlage darf nicht durch blindes Wiederholen der Erstellung dupliziert werden. Roh-Snapshots bleiben in `diagnostics/` außerhalb von Git.
 
-Die Ablage wurde im aktuell angemeldeten Speediance-Profil geprüft. Herstellerseitige Vorlagen-ID, stabile Profil-ID, Trennung mehrerer Benutzer sowie Synchronisation nach einem kompletten App-/Geräteneustart sind noch nicht nachgewiesen. Das JSON benennt `vendor_id=null` und `profile_binding_verified=false` ausdrücklich. Der Adapter ist noch nicht an das Overlay oder einen MCP-Dienst angeschlossen.
+Die Ablage wurde im aktuell angemeldeten Speediance-Profil geprüft. Herstellerseitige Vorlagen-ID, produktive Zuordnung von Vorlagen zu Konten sowie Synchronisation nach einem kompletten App-/Geräteneustart sind noch nicht nachgewiesen. Im folgenden [Profiltest](profile-context-investigation.md) wurden inzwischen vier echte Kontokennungen und die aktive Zuordnung beim Wechsel zwischen zwei Erwachsenenkonten rootfrei gelesen. Das JSON benennt `vendor_id=null` und `profile_binding_verified=false` ausdrücklich. Der Adapter ist noch nicht an das Overlay oder einen MCP-Dienst angeschlossen.
 
 ## Befunde zur installierten Speediance-Version 3.14.01
 
