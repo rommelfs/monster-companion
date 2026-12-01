@@ -50,6 +50,7 @@ Widerstand, Gerätemotoren und Trainingsprogramme werden von diesem Prototyp nic
 
 ## Weitere Dokumentation
 
+- [Extrahierte Gerätesteuerbefehle und offene Integrationsfragen](docs/device-commands.md)
 - [Gerätecheck über WLAN-ADB](docs/device-check.md)
 - [Audio- und Bluetooth-Machbarkeitsprüfung](docs/audio-feasibility.md)
 - [USB-Host/OTG-Prüfung ohne Root und bestätigtes Rücksetzen](docs/usb-otg-check.md)
