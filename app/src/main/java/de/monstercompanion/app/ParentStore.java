@@ -192,7 +192,7 @@ final class ParentStore {
         JSONObject p=findPlan(profile,event.getString("plan_id"),event.getInt("version"));String id=p.getString("plan_id");
         if((!selected.containsKey(id)||selected.get(id).getInt("version")<p.getInt("version"))&&equal(p.getString("content_hash"),event.getString("content_hash"))&&p.getJSONArray("conflicts").length()==0){
           JSONObject content=new JSONObject(p.getJSONObject("content").toString());JSONArray exercises=content.getJSONArray("exercises");
-          for(int j=0;j<exercises.length();j++){JSONObject e=exercises.getJSONObject(j);e.put("title",p.getJSONObject("titles").getString(String.valueOf(e.getInt("movement_id"))));}
+          for(int j=0;j<exercises.length();j++){JSONObject e=exercises.getJSONObject(j);e.put("title",p.getJSONObject("titles").getString(String.valueOf(e.getLong("movement_id"))));}
           selected.put(id,new JSONObject().put("plan_id",id).put("version",p.getInt("version")).put("approved",true).put("content",content));
         }
       }catch(SecurityException missing){/* Host already imported or removed this draft. */}

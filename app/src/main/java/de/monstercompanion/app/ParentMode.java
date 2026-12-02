@@ -116,7 +116,7 @@ final class ParentMode {
       line(card,child+" · Version "+version+" · "+content.getInt("duration_minutes")+" Minuten");
       JSONArray exercises=content.getJSONArray("exercises");
       for(int i=0;i<exercises.length();i++){
-        JSONObject e=exercises.getJSONObject(i);String detail=(i+1)+". "+plan.getJSONObject("titles").getString(String.valueOf(e.getInt("movement_id")));
+        JSONObject e=exercises.getJSONObject(i);String detail=(i+1)+". "+plan.getJSONObject("titles").getString(String.valueOf(e.getLong("movement_id")));
         detail+="\nSätze: "+(e.has("sets")?e.getInt("sets"):"nicht festgelegt")+" · Wiederholungen: "+(e.has("repetitions")?e.getInt("repetitions"):"nicht festgelegt");
         if(e.has("duration_seconds"))detail+="\nDauer: "+e.getInt("duration_seconds")+" s";
         if(e.has("rest_seconds"))detail+=" · Pause: "+e.getInt("rest_seconds")+" s";

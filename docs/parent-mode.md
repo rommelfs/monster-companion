@@ -1,4 +1,4 @@
-# Geschützter Elternmodus · 0.5.0
+# Geschützter Elternmodus · 0.5.1
 
 Im Detailmenü des Overlays öffnet „Elternmodus entsperren“ direkt die PIN-Abfrage. Alternativ ist der Modus über „Familientraining“ erreichbar. Die Freigabe erfolgt am Gym Monster und macht genau diese Planversion unmittelbar in der Companion-Kinderansicht auswählbar. Trainingsstart und allgemeiner Speediance-Planimport bleiben getrennte, bislang nicht implementierte Schritte.
 
@@ -68,3 +68,7 @@ Eine fehlgeschlagene Übertragung der Abgleichkopie löscht keine bereits privat
 77 Python-Tests bestehen, davon sechs neue Tests für Kopplung, authentifizierte Unterlagen und Rückübernahme, Manipulation, Profil-/Versionsbindung und geänderte Einschränkungen. Der normale Build prüft zusätzlich 60 Sprachfälle sowie 24 Trainingsrichtlinien und zwei Kontextfälle.
 
 Ein getrennt gebauter Instrumentation-Test hat auf dem Gym Monster 38 Prüfungen bestanden. Er verwendet ausschließlich synthetische Pläne, einen eigenen privaten Ordner und einen getrennten Keystore-Alias. Unter anderem geprüft: falscher Einrichtungscode, PIN-Wechsel, persistierende Sperrzeit, abgelaufene Sitzung, falsche Plan-/Kontexthashes, veränderte Familienhinweise, manipulierte Prüfdateien, dauerhafte lokale Freigabe, doppelte Freigaben, der konkrete Prüf-/Bestätigungsdialog und Verriegelung beim Verlassen. Ein festes HMAC-Testprotokoll stimmt zwischen Java und Python überein. Echte Familienpläne wurden dabei weder angelegt noch freigegeben; Trainings- und Lastaktionen waren ausgeschlossen.
+
+### Korrektur 0.5.1
+
+Speediance verwendet auch Übungskennungen außerhalb des 32-Bit-Bereichs. Elternprüfung und lokale Freigabeansicht lesen diese nun als `long`, damit der Titelabgleich die vollständige Kennung verwendet. Der isolierte Gerätetest nutzt dafür die künstliche Kennung `900000000000123` und prüft sowohl die vollständige Entwurfsansicht als auch die Darstellung nach einer synthetischen Freigabe.

@@ -17,10 +17,10 @@ public class ParentModeInstrumentation extends Instrumentation {
   void denied(Checked action,String label)throws Exception {try{action.run();}catch(SecurityException expected){checks++;return;}throw new AssertionError(label);}
   JSONObject envelope(ParentStore s,JSONObject payload)throws Exception {String raw=payload.toString();return new JSONObject().put("payload",raw).put("mac",s.mac(raw));}
   JSONObject review(String device,long expiry)throws Exception {
-    JSONObject exercise=new JSONObject().put("movement_id",2).put("sets",2).put("repetitions",6).put("rest_seconds",30);
+    JSONObject exercise=new JSONObject().put("movement_id",900000000000123L).put("sets",2).put("repetitions",6).put("rest_seconds",30);
     JSONObject content=new JSONObject().put("name","Synthetic adventure").put("kind","pull").put("duration_minutes",20).put("exercises",new JSONArray().put(exercise));
     JSONObject plan=new JSONObject().put("plan_id","test-plan").put("version",1).put("content",content).put("content_hash","content-v1").put("constraints_hash","constraints-v1")
-        .put("titles",new JSONObject().put("2","Synthetic row")).put("conflicts",new JSONArray());
+        .put("titles",new JSONObject().put("900000000000123","Synthetic row")).put("conflicts",new JSONArray());
     JSONObject child=new JSONObject().put("profile_id","test-child").put("display_name","Synthetic child").put("role","child").put("context_ready",true)
         .put("constraints_hash","constraints-v1").put("plans",new JSONArray().put(plan)).put("excluded_muscles",new JSONArray()).put("blocked_movements",new JSONArray()).put("complaint_text","");
     return new JSONObject().put("schema_version",1).put("device_id",device).put("bundle_id","bundle-v1")

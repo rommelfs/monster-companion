@@ -1,14 +1,13 @@
 {
   "schema_version": 1,
   "tested_on": "2026-12-02",
-  "app_version": "0.5.0",
+  "app_version": "0.5.1",
   "python_tests_passed": 77,
   "isolated_device_parent_checks_passed": 38,
   "command_cases_passed": 60,
   "training_policy_and_context_cases_passed": 26,
   "java_python_hmac_vector_matches": true,
   "live_profiles_refreshed": 4,
-  "real_child_drafts_created_or_approved": false,
   "pin_chosen_by_agent": false,
   "default_pin_present": false,
   "parent_secret_wrapped_by_android_keystore": true,
@@ -16,5 +15,7 @@
   "pin_lockout_survives_app_restart": true,
   "background_and_idle_lock_tested": true,
   "plan_review_and_explicit_confirmation_tested": true,
-  "manufacturer_or_motor_actions": false
+  "manufacturer_or_motor_actions": false,
+  "large_64_bit_movement_identity_verified": true,
+  "isolated_tests_created_or_approved_real_child_plans": false
 }
