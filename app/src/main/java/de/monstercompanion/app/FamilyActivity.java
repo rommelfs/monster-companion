@@ -123,19 +123,9 @@ public class FamilyActivity extends CompanionDialogActivity {
   void showPlan(JSONObject plan,JSONObject profile) {
     if(!isCurrent()||!plan.optBoolean("approved",false)) { render();return; }
     try {
-      JSONObject content=plan.getJSONObject("content");JSONArray exercises=content.getJSONArray("exercises");StringBuilder details=new StringBuilder();
-      details.append(content.getInt("duration_minutes")).append(" Minuten · Version ").append(plan.getInt("version")).append("\n\n");
-      for(int i=0;i<exercises.length();i++) {
-        JSONObject row=exercises.getJSONObject(i);details.append(i+1).append(". ").append(row.getString("title"));
-        if(row.has("sets")) details.append(" · ").append(row.getInt("sets")).append(" Sätze");
-        if(row.has("repetitions")) details.append(" × ").append(row.getInt("repetitions"));
-        if(row.has("duration_seconds")) details.append(" · ").append(row.getInt("duration_seconds")).append(" s");
-        if(row.has("rest_seconds")) details.append(" · Pause ").append(row.getInt("rest_seconds")).append(" s");
-        if(row.has("weight_kg")) details.append(" · ").append(row.getDouble("weight_kg")).append(" kg");
-        details.append("\n\n");
-      }
-      details.append("Planvorschau. Das Training wird am Gym Monster selbst geöffnet und gestartet.");
-      new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(details.toString()).setNeutralButton("Importvorschau",(d,w)->{try{if(!isCurrent())return;JSONObject model=plan.optJSONObject("import_preview");if(model==null)model=ImportPreview.fromPlan(plan,profile.getString("display_name"),profile.getString("role").equals("child"),true,bundle.optLong("expires_at_epoch",0));ImportPreview.show(this,model);}catch(Exception unavailable){render();}}).setPositiveButton("Schließen",null).show();
+      JSONObject model=plan.optJSONObject("import_preview");
+      if(model==null)model=ImportPreview.fromPlan(plan,profile.getString("display_name"),profile.getString("role").equals("child"),true,bundle.optLong("expires_at_epoch",0));
+      ImportPreview.show(this,model);
     } catch(Exception error) { render(); }
   }
 }

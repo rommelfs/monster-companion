@@ -17,6 +17,15 @@ public class ImportPreviewTextTest {
     check(ImportPreviewText.approval(true,true,false).contains("steht noch aus"));
     check(ImportPreviewText.approval(true,true,true).contains("liegt vor"));
     check(ImportPreviewText.approval(false,false,true).startsWith("Entwurf"));
+    check(ImportPreviewText.summary(0,null,null,null,true).equals("Satzvorgaben noch offen"));
+    check(ImportPreviewText.summary(1,8,null,30,true).equals("1 Satz × 8 Wiederholungen · Pause 30 s"));
+    check(ImportPreviewText.summary(3,null,50,30,true).equals("3 Sätze × 50 Sekunden · Pause 30 s"));
+    check(ImportPreviewText.summary(1,null,60,0,true).endsWith("Pause 0 s"));
+    check(ImportPreviewText.summary(3,8,null,null,true).endsWith("Pause offen"));
+    check(ImportPreviewText.summary(3,null,null,30,true).contains("Vorgaben offen"));
+    check(ImportPreviewText.summary(3,8,50,30,true).contains("Angaben prüfen"));
+    check(ImportPreviewText.summary(3,8,null,30,false).equals("3 Sätze · unterschiedliche Vorgaben"));
+    check(!ImportPreviewText.summary(3,8,null,30,false).contains("8 Wiederholungen"));
     System.out.println("PASS "+checks+" import-preview display cases");
   }
 }

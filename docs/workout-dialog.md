@@ -1,6 +1,6 @@
-# Einfacher Trainingsdialog · 0.7.0
+# Trainingsdialog · Native Flow 0.8.0
 
-Seit 0.7.0 kann der Dialog per PIN autorisierte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Die folgenden Auswahlfelder bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
+Seit 0.7.0 kann der Dialog per PIN autorisierte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Seit 0.8.0 verwendet die Ansicht [Native Flow](native-flow.md) mit direkter Fokusauswahl und ausklappbaren Zusatzwünschen. Die folgenden Eingabedaten bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
 
 Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der Einrichtung und im gewählten Erwachsenenprofil. Die Profilwahl steht oben ausdrücklich sichtbar; das zuletzt gewählte Profil bzw. anfangs der lokale Kontoinhaber wird vorgeschlagen. Das Speediance-Konto wird dadurch nicht gewechselt.
 
@@ -57,4 +57,8 @@ Auf dem Gym Monster wurden Öffnen, Dauer-Vorschau ohne Speichern, Schließen pe
 
 ### Importvorschau 0.7.1
 
-Bei einem ChatGPT-Entwurf führt „Entwurf ansehen“ → „Importvorschau“ zur geordneten Übungs- und Satzprüfung. Die Ansicht zeigt fehlende Werte und den Freigabestand; ein tatsächlicher Import wird nicht ausgelöst. APK gebaut, Installation und Touchprüfung ausstehend. [Details](speediance-import.md).
+Seit Native Flow öffnet „Entwurf ansehen“ direkt die geordnete Übungs- und Satzprüfung. Die Ansicht zeigt fehlende Werte und den Freigabestand; ein tatsächlicher Import wird nicht ausgelöst. APK gebaut, Installation und Touchprüfung ausstehend. [Details](speediance-import.md).
+
+### Native Flow 0.8.0
+
+Dunkle gemeinsame Gestaltung, große Zeitwahl, Fokusflächen und helle Haupttaste sind nativ umgesetzt. Satzdetails sind aufklappbar, Prüfsperren bleiben sichtbar. PIN-Autorisierung, Profilzuordnung und Elternfreigaben verwenden weiterhin die bestehenden Wege. [Umsetzung und lokaler Prüfstand](native-flow.md).

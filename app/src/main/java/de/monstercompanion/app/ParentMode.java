@@ -144,7 +144,7 @@ final class ParentMode {
       JSONObject model=ImportPreview.fromPlan(display,profile.getString("display_name"),true,approved,r.optLong("expires_at_epoch",0));
       model.put("blockers",plan.getJSONArray("conflicts"));
       // Track this private dialog so backgrounding, timeout and explicit lock dismiss it.
-      show(builder().setTitle("Importvorschau · "+display.getJSONObject("content").getString("name")).setView(ImportPreview.content(activity,model)).setPositiveButton("Zurück",null));
+      AlertDialog preview=show(ImportPreview.builder(activity,model));NativeFlow.decorate(preview);
     }catch(Exception unavailable){lock();error("Bitte den Elternmodus und die aktuellen Prüfunterlagen erneut öffnen.");}
   }
   void confirm(JSONObject r,JSONObject profile,JSONObject plan){

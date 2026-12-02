@@ -76,3 +76,7 @@ Speediance verwendet auch Übungskennungen außerhalb des 32-Bit-Bereichs. Elter
 ### Importvorschau 0.7.1
 
 In der Prüfung einer Planversion öffnet „Importvorschau“ die einzelnen Satzvorgaben in einer scrollbaren Ansicht. Bei Kinderentwürfen gehört auch dieser Dialog zur PIN-Sitzung, blockiert Screenshots und wird beim Sperren geschlossen. Die Vorschau verändert keine Freigabe. Die bisherige eigene Bestätigung mit Prüfungserklärung bleibt erforderlich. Die neuen Geräteprüfungen sind vorbereitet und kompiliert, aber wegen des derzeit nicht verfügbaren Gym Monster noch nicht ausgeführt. Details: [Importvorschau](speediance-import.md).
+
+### Native Flow 0.8.0
+
+Die private Importvorschau verwendet das gemeinsame dunkle Design mit aufklappbaren Satzdetails. Sie bleibt im selben geschützten Dialogverwalter und ändert keine Freigabe. Die erweiterte synthetische Geräteprüfung ist kompiliert, ihre Ausführung steht aus. [Details](native-flow.md).

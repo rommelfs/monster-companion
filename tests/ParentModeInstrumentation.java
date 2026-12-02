@@ -92,6 +92,11 @@ public class ParentModeInstrumentation extends Instrumentation {
         ok(previewButton!=null,"protected plan offers import preview");int beforePreview=store.receipts().length();previewButton.performClick();
         android.app.AlertDialog importDialog=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
         ok((importDialog.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0,"child import preview blocks screenshots");
+        android.view.View expand=findDescription(importDialog.getWindow().getDecorView(),"Satzdetails anzeigen");
+        ok(expand!=null,"Native Flow exercise row exposes accessible disclosure");
+        ok(findVisibleText(importDialog.getWindow().getDecorView(),"Satz 1 ·")==null,"set details initially collapsed");expand.performClick();
+        ok(findVisibleText(importDialog.getWindow().getDecorView(),"Satz 1 ·")!=null,"opening shows exact set details");expand.performClick();
+        ok(findVisibleText(importDialog.getWindow().getDecorView(),"Satz 1 ·")==null,"details collapse without closing review");
         ok(store.receipts().length()==beforePreview,"preview cannot approve a child plan");importDialog.getButton(-1).performClick();
         android.widget.Button complete=findButton(reviewDialog.getWindow().getDecorView(),"Prüfung abschließen");
         ok(complete!=null,"full plan review offers explicit completion");complete.performClick();
@@ -120,6 +125,15 @@ public class ParentModeInstrumentation extends Instrumentation {
       delete(new File(getTargetContext().getFilesDir(),namespace));delete(external);
       try{KeyStore keys=KeyStore.getInstance("AndroidKeyStore");keys.load(null);keys.deleteEntry("monster-companion-"+namespace);}catch(Exception ignored){}
     }
+  }
+  android.view.View findDescription(android.view.View view,String suffix){
+    if(view.getContentDescription()!=null&&view.getContentDescription().toString().endsWith(suffix))return view;
+    if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++){android.view.View found=findDescription(group.getChildAt(i),suffix);if(found!=null)return found;}}return null;
+  }
+  android.widget.TextView findVisibleText(android.view.View view,String value){
+    if(view.getVisibility()!=android.view.View.VISIBLE)return null;
+    if(view instanceof android.widget.TextView&&((android.widget.TextView)view).getText().toString().contains(value))return (android.widget.TextView)view;
+    if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++){android.widget.TextView found=findVisibleText(group.getChildAt(i),value);if(found!=null)return found;}}return null;
   }
   android.widget.Button findButton(android.view.View view,String title){
     if(view instanceof android.widget.Button && ((android.widget.Button)view).getText().toString().equals(title))return (android.widget.Button)view;

@@ -16,6 +16,17 @@ final class ImportPreviewText {
     else dose="Wiederholungen / Dauer noch offen";
     return "Satz "+number+" · "+dose+"\nPause: "+(rest==null?"noch offen":rest+" Sekunden");
   }
+  static String summary(int count,Integer repetitions,Integer seconds,Integer rest,boolean uniform){
+    if(count==0)return "Satzvorgaben noch offen";
+    String prefix=count+(count==1?" Satz":" Sätze");
+    if(!uniform)return prefix+" · unterschiedliche Vorgaben";
+    String dose;
+    if(repetitions!=null&&seconds!=null)dose="Angaben prüfen";
+    else if(repetitions!=null)dose=repetitions+" Wiederholungen";
+    else if(seconds!=null)dose=seconds+" Sekunden";
+    else dose="Vorgaben offen";
+    return prefix+" × "+dose+" · "+(rest==null?"Pause offen":"Pause "+rest+" s");
+  }
   static String approval(boolean child,boolean approved,boolean current){
     if(child)return approved&&current?"Elternfreigabe für diese Version liegt vor.":"Deine Elternfreigabe für diese Version steht noch aus.";
     return approved&&current?"Diese Version wurde geprüft und freigegeben.":"Entwurf · bitte vor der Übernahme prüfen.";
