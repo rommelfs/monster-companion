@@ -11,9 +11,23 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.util.concurrent.*;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /** A translucent media dock. The window occupies only its visible controls. */
 public class OverlayService extends Service {
+  private static OverlayService running;
+  private static final Set<Activity> visibleDialogs = Collections.newSetFromMap(new WeakHashMap<Activity, Boolean>());
+  static void dialogVisibility(Activity activity, boolean visible) {
+    if (visible) visibleDialogs.add(activity); else visibleDialogs.remove(activity);
+    OverlayService service = running;
+    if (service != null && !service.destroyed) {
+      service.main.removeCallbacks(service.updateDialogVisibility);
+      if (visible) service.updateDialogVisibility.run();
+      else service.main.postDelayed(service.updateDialogVisibility, 150);
+    }
+  }
   WindowManager windows;
   WindowManager.LayoutParams params;
   LinearLayout panel, details;
@@ -26,6 +40,13 @@ public class OverlayService extends Service {
   final ExecutorService commands = Executors.newSingleThreadExecutor();
   boolean destroyed, expanded, minimized, modelReady, busy;
   String lastStatus = "Bereit";
+  private final Runnable updateDialogVisibility = () -> {
+    if (destroyed || panel == null) return;
+    boolean hidden = !visibleDialogs.isEmpty();
+    if (hidden && expanded) { expanded = false; render(); }
+    else panel.setVisibility(hidden ? View.GONE : View.VISIBLE);
+    if (!hidden) clampSoon();
+  };
   final Runnable hideStatus =
       () -> {
         if (!expanded && !engine.isListening() && status != null) {
@@ -45,6 +66,7 @@ public class OverlayService extends Service {
   @Override
   public void onCreate() {
     super.onCreate();
+    running = this;
     NotificationManager nm = getSystemService(NotificationManager.class);
     nm.createNotificationChannel(
         new NotificationChannel(
@@ -293,6 +315,7 @@ public class OverlayService extends Service {
       params.width = dp(220);
       miniMic = null;
     }
+    panel.setVisibility(visibleDialogs.isEmpty() ? View.VISIBLE : View.GONE);
     updateMic();
     if (attached) windows.addView(panel, params);
     clampSoon();
@@ -509,6 +532,7 @@ public class OverlayService extends Service {
   @Override
   public void onDestroy() {
     destroyed = true;
+    if (running == this) running = null;
     if (engine != null) engine.close();
     if (microphones != null) microphones.close();
     commands.shutdownNow();

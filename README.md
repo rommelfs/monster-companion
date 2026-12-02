@@ -2,12 +2,12 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.6.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.6.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
 - [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Trainingswünsche; KI-Planung und Trainingshistorie sind noch nicht angebunden.
-- Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Nach gemeldeter Touch-Blockade bleibt die App am Gerät beendet; die neuen Fenster sind noch nicht dort per Touch geprüft.
+- Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Das Overlay blendet sich während eigener Dialoge aus. Aus dem Overlay gestartete Dialoge kehren direkt zu Speediance zurück. Schließen per ×, Android-Zurück und Außentipp sind am Gerät per ADB geprüft; die physische Touch-Bestätigung wird separat erfasst.
 
 - Elternprüfung und lokale Planvorschau verarbeiten Speediance-Übungskennungen durchgängig als 64-Bit-Werte. Der isolierte Gerätetest verwendet dafür eine große künstliche Kennung.
 
@@ -31,6 +31,8 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
+
+- **Dialogsteuerung 0.6.1:** Trainingsansicht aus der laufenden Leiste geöffnet, Dauer 30 → 45 → 30 Minuten ohne Speichern bedient und über ×, Android-Zurück sowie zwei Außentipps direkt zu Speediance zurückgekehrt. Die Leiste verdeckt keine Dialogbedienelemente mehr; ein Außentipp wird nicht gleichzeitig an das darunterliegende Profilmenü weitergereicht. Keine Trainingsanfrage oder Freigabe erzeugt.
 
 - **Elternmodus 0.5.0:** 38 isolierte Geräteprüfungen einschließlich PIN-Schutz, persistierender Sperrzeit, Bestätigungsdialog, authentifizierter Gerätefreigabe und Verriegelung. 77 Python-Tests bestehen; keine echten Kinderpläne angelegt oder freigegeben.
 
@@ -60,7 +62,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.6.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.6.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

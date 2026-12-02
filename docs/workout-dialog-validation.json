@@ -1,18 +1,20 @@
 {
   "schema_version": 1,
-  "app_version": "0.6.0",
+  "app_version": "0.6.1",
   "tested_on": "2026-12-02",
   "python_tests_passed": 84,
   "java_workout_input_checks_passed": 18,
   "java_command_cases_passed": 60,
   "java_training_and_context_cases_passed": 26,
   "apk_built": true,
-  "device_update_installed_without_launch": true,
-  "device_companion_process_left_stopped": true,
-  "new_dialog_touch_validation_on_device": "pending",
+  "device_update_installed_without_launch": false,
+  "device_companion_process_left_stopped": false,
+  "new_dialog_touch_validation_on_device": "ADB open/close passed; physical touch confirmation pending",
   "history_suggestion_enabled": false,
   "chatgpt_generation_connected": false,
   "adult_request_import_requires_explicit_owner_action": true,
   "child_approval_rules_unchanged": true,
-  "agent_approved_real_child_test_draft": false
+  "agent_approved_real_child_test_draft": false,
+  "overlay_hidden_during_own_dialogs": true,
+  "dialog_returns_directly_to_speediance": true
 }

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "app_version": "0.6.1",
+  "tested_on": "2026-12-02",
+  "overlay_started": true,
+  "workout_dialog_opened_from_overlay": true,
+  "dialog_frame_px": [
+    32,
+    173,
+    1047,
+    1747
+  ],
+  "display_size_px": [
+    1080,
+    1920
+  ],
+  "own_overlay_hidden_while_dialog_visible": true,
+  "close_button_unobscured": true,
+  "duration_preview_30_45_30_without_saving": true,
+  "close_button_returns_directly_to_speediance": true,
+  "android_back_returns_directly_to_speediance": true,
+  "outside_edge_tap_dismisses": true,
+  "outside_tap_over_profile_dismisses_without_opening_profile_menu": true,
+  "speediance_profile_menu_opened_afterward_and_visually_verified": true,
+  "speediance_account_changed": false,
+  "overlay_left_running_compact": true,
+  "visible_overlay_frame_px": [
+    732,
+    165,
+    1062,
+    243
+  ],
+  "requests_saved_during_test": 0,
+  "plans_approved_during_test": 0,
+  "training_or_load_actions": false,
+  "physical_touch_confirmation": "pending_user",
+  "limitations": "ADB input injection and screenshots verify window behavior; they do not prove physical touch hardware operation.",
+  "manufacturer_reforegrounded_after_profile_menu_back": true
+}

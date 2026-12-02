@@ -1,4 +1,4 @@
-# Einfacher Trainingsdialog · 0.6.0
+# Einfacher Trainingsdialog · 0.6.1
 
 Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der Einrichtung und im gewählten Erwachsenenprofil. Die Profilwahl steht oben ausdrücklich sichtbar; das zuletzt gewählte Profil bzw. anfangs der lokale Kontoinhaber wird vorgeschlagen. Das Speediance-Konto wird dadurch nicht gewechselt.
 
@@ -43,8 +43,12 @@ Familien- und Trainingsansicht sind jetzt schwebende Dialogfenster mit höchsten
 
 Beim gemeldeten blockierten Bildschirm wurde Companion sofort beendet; der Nutzer bestätigte anschließend wieder funktionierenden Touch. Die rein gelesene Eingabegeräteliste enthielt zu diesem Zeitpunkt keinen registrierten USB-Touchscreen und keinen BOYA. Das ist ein Befund, keine bewiesene alleinige Ursache. Es wurde kein USB-/OTG-Modus umgeschaltet und kein Gerät neu gestartet.
 
-Die neue Oberfläche wird deshalb nicht ungefragt auf dem Gerät geöffnet. Nach dem Update bleibt Companion beendet. Eine erneute tatsächliche Touch-Prüfung mit den neuen Dialogfenstern steht aus.
+Der anschließende ausdrücklich beauftragte Gerätetest zeigte zwei zusätzliche UI-Probleme: Die eigene Overlay-Leiste verdeckte den Dialog-Schließen-Knopf, und der Start aus dem Dienst holte die Einrichtungsseite unter den Dialog. Seit 0.6.1 werden sichtbare eigene Dialoge im gemeinsamen Lebenszyklus registriert; die Leiste ist währenddessen ausgeblendet und erscheint danach kompakt. Leere Task-Affinität und Ausschluss aus den letzten Apps verhindern beim Start aus dem Overlay die Wiederherstellung der Einrichtungsseite.
+
+Die Außentipp-Behandlung schließt den Dialog ausdrücklich über Ereignisse außerhalb seiner Grenzen. Der Dialog bleibt dabei modal; der gleiche Tipp löst kein darunterliegendes Gym-Bedienelement aus. Die Ausblendung berücksichtigt mehrere gleichzeitig sichtbare eigene Dialoge und verzögert das Wiedereinblenden kurz, damit Wechsel zwischen diesen Ansichten die Leiste nicht dazwischen einblenden.
+
+Auf dem Gym Monster wurden Öffnen, Dauer-Vorschau ohne Speichern, Schließen per ×, Android-Zurück und Außentipp per ADB erfolgreich getestet. Ein Außentipp über dem Profilmenü schloss nur den Dialog; der Screenshot zeigte die Startseite ohne geöffnetes Menü. Das anschließend separat betätigte Profilmenü wurde im Screenshot als geöffnet bestätigt und danach ohne Kontowechsel verlassen. Android-Zurück verließ dabei die Herstelleransicht; Speediance wurde anschließend über seine normale MainActivity wieder in den Vordergrund geholt. Die Flutter-Accessibility-Hierarchie spiegelte die Menüänderung nicht zuverlässig wider, deshalb wurde dieser Teil visuell geprüft. Die physische Touch-Bedienung muss unabhängig von dieser Eingabeinjektion bestätigt werden.
 
 ## Prüfung
 
-84 Python-Tests einschließlich sieben neuer Anfrageprüfungen bestehen: Profiltrennung, idempotenter Import, unveränderte Einschränkungen, keine Planerzeugung/Freigabe/Modellaufrufe, abgelehnte Kinderanfragen, nicht verfügbare Historienauswahl und Freitext als reine Anfragedaten. Der Android-Build kompiliert die neuen Dialoge und prüft zusätzlich 18 Eingabefälle sowie die bestehenden 60 Sprach- und 26 Trainings-/Kontextfälle. Die neue UI wurde nach der Touch-Störung nicht auf dem Gym Monster gestartet; die Fenster-/Touch-Validierung am Gerät bleibt offen.
+84 Python-Tests einschließlich sieben neuer Anfrageprüfungen bestehen: Profiltrennung, idempotenter Import, unveränderte Einschränkungen, keine Planerzeugung/Freigabe/Modellaufrufe, abgelehnte Kinderanfragen, nicht verfügbare Historienauswahl und Freitext als reine Anfragedaten. Der Android-Build kompiliert die neuen Dialoge und prüft zusätzlich 18 Eingabefälle sowie die bestehenden 60 Sprach- und 26 Trainings-/Kontextfälle. Die neue UI wurde im ausdrücklich beauftragten Folgetest auf dem Gym Monster visuell und per ADB-Eingabe geprüft. Ergebnisse und Grenze zur physischen Touch-Bestätigung stehen in [Dialog-Geräteprüfung](overlay-dialog-test.json).
