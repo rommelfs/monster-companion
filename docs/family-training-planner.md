@@ -1,10 +1,10 @@
 # Familienprofile und eingeschränkte Trainingsauswahl
 
-## Implementierter Stand: 0.4.0
+## Implementierter Stand: 0.5.0
 
-Der eigene Host-Adapter bindet Familienprofile dauerhaft an `(serverType, appUserId)`. Namen dienen nur der Anzeige. Die vier vorhandenen Konten wurden getrennt synchronisiert; persönliche Kennungen und Gesundheitsdaten bleiben außerhalb des Repositorys. Die Android-App zeigt über „Familientraining“ eine lesende Ansicht dieser Profile.
+Der eigene Host-Adapter bindet Familienprofile dauerhaft an `(serverType, appUserId)`. Namen dienen nur der Anzeige. Die vier vorhandenen Konten wurden getrennt synchronisiert; persönliche Kennungen und Gesundheitsdaten bleiben außerhalb des Repositorys. Die Android-App zeigt über „Familientraining“ die Auswahl dieser Profile und einen [PIN-geschützten Elternmodus](parent-mode.md).
 
-`scripts/family_planner.py` speichert Profile, Wünsche, zusätzliche Ausschlüsse, Beschwerdeprüfungen und unveränderliche Planversionen in einer privaten SQLite-Datenbank. Ein Neustart oder App-Update entfernt keine Freigaben. Der Datenbestand liegt auf dem verbundenen Rechner; die Android-Ansicht ist eine begrenzte Kopie, keine zweite Freigabestelle.
+`scripts/family_planner.py` speichert Profile, Wünsche, zusätzliche Ausschlüsse, Beschwerdeprüfungen und unveränderliche Planversionen in einer privaten SQLite-Datenbank. Ein Neustart oder App-Update entfernt keine Freigaben. Der Datenbestand liegt auf dem verbundenen Rechner; die Android-App erhält eine begrenzte Planansicht mit einer ausdrücklich gekoppelten lokalen Freigabestelle für Kinderpläne.
 
 ## Regeln für Vorschläge
 
@@ -20,7 +20,7 @@ Dauer und Trainingsart werden als getrennte Profilwünsche gespeichert. Bereits 
 
 ## Elternfreigaben und dauerhafte Bibliothek
 
-Kinderprofile erhalten bei jedem neuen Plan und jeder Änderung den Zustand `pending_parent`. In ihrer Trainingsauswahl erscheinen ausschließlich freigegebene, weiterhin passende Versionen. Auch ein zweites Erwachsenenprofil kann die Freigabe nicht allein durch die Angabe eines Namens oder einer Rolle übernehmen.
+Kinderprofile erhalten bei jedem neuen Plan und jeder Änderung den Zustand `pending_parent`. In ihrer Trainingsauswahl erscheinen ausschließlich freigegebene, weiterhin passende Versionen. Auch ein zweites Erwachsenenprofil kann die Freigabe nicht allein durch die Angabe eines Namens oder einer Rolle übernehmen. Am Gerät ist die eigene Eltern-PIN erforderlich.
 
 Die Berechtigung liegt in einer privaten Datei auf dem Rechner des Kontoinhabers. Die Datenbank speichert davon nur den Hash. Jede Freigabe bindet die konkret geprüfte Planversion und die aktuellen Einschränkungen über zwei SHA-256-Werte. Ändert sich einer davon, muss erneut geprüft werden. Keine Synchronisation, Vorschlagsabfrage oder Geräteübertragung erteilt eine Freigabe.
 
@@ -76,7 +76,7 @@ python3 scripts/family_planner.py approve PROFILE_ID PLAN_ID VERSION \
   --owner-key diagnostics/family/owner.key
 ```
 
-Schlüsselinhalt, Beschwerdetexte, Kontokennungen und die Datenbank werden weder veröffentlicht noch an die Android-App übertragen. Der Zugriff auf den privaten Schlüssel ist die lokale Berechtigungsgrenze; es gibt noch keinen öffentlich erreichbaren Freigabedienst.
+Der bisherige Freigabeschlüssel, Hersteller-Kontokennungen und die Datenbank werden nicht an Android übertragen oder veröffentlicht. Separate authentifizierte Eltern-Prüfunterlagen enthalten inzwischen Kinderentwürfe und deren Beschwerdehinweise; nach dem Import liegen sie im privaten App-Speicher. Die normale Familienansicht enthält diese Entwürfe und Beschwerden nicht. Der Zugriff auf den privaten Schlüssel ist die lokale Berechtigungsgrenze; es gibt noch keinen öffentlich erreichbaren Freigabedienst.
 
 ## Android-Ansicht und Übertragung
 
@@ -90,9 +90,9 @@ adb -s DEVICE:PORT shell mv \
   /sdcard/Android/data/de.monstercompanion.app/files/family-profiles.json
 ```
 
-Danach „Familientraining“ in der Einrichtung oder im Detailmenü des Overlays öffnen. Die Kopie enthält Anzeigenamen, lokale Profilkennungen, passende freigegebene Pläne und Übungsideen für Erwachsene. Kinder erhalten keine ungeprüften Entwürfe oder neuen Übungsvorschläge. Beschwerdetexte und Rohkennungen der Herstellerkonten fehlen. Der Ablaufzeitpunkt wird aus dem ursprünglichen Quellenabruf berechnet; erneutes Exportieren verlängert alte Quellen nicht.
+Danach „Familientraining“ in der Einrichtung oder im Detailmenü des Overlays öffnen. Die öffentliche Familienkopie enthält Anzeigenamen, lokale Profilkennungen, Einschränkungshashes, passende freigegebene Pläne und Übungsideen für Erwachsene. Kinder erhalten keine ungeprüften Entwürfe oder neuen Übungsvorschläge. Beschwerdetexte und Rohkennungen der Herstellerkonten fehlen. Der Ablaufzeitpunkt wird aus dem ursprünglichen Quellenabruf berechnet; erneutes Exportieren verlängert alte Quellen nicht.
 
-Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt das Herstellerkonto nicht. Die Ansicht zeigt Planvorschauen und startet kein Training. Allgemeiner Import in Speediance, automatische Synchronisierung ohne Rechner, ein Eltern-Freigabedialog sowie ChatGPT-/MCP-Anbindung sind weiterhin offen. Es werden keine Modellanfragen unter einem persönlichen ChatGPT-Konto ausgelöst. Die vorhandenen Speediance-Vorlagen werden nicht automatisch in die neue lokale Bibliothek importiert.
+Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt das Herstellerkonto nicht. Die Kinderansicht zeigt Planvorschauen und startet kein Training. Ein [geschützter Eltern-Freigabedialog](parent-mode.md) ist inzwischen implementiert. Allgemeiner Import in Speediance, automatische Synchronisierung ohne Rechner und ChatGPT-/MCP-Anbindung sind weiterhin offen. Es werden keine Modellanfragen unter einem persönlichen ChatGPT-Konto ausgelöst. Die vorhandenen Speediance-Vorlagen werden nicht automatisch in die neue lokale Bibliothek importiert.
 
 ## Prüfung
 

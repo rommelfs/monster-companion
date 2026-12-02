@@ -1,0 +1,70 @@
+# Geschützter Elternmodus · 0.5.0
+
+Im Detailmenü des Overlays öffnet „Elternmodus entsperren“ direkt die PIN-Abfrage. Alternativ ist der Modus über „Familientraining“ erreichbar. Die Freigabe erfolgt am Gym Monster und macht genau diese Planversion unmittelbar in der Companion-Kinderansicht auswählbar. Trainingsstart und allgemeiner Speediance-Planimport bleiben getrennte, bislang nicht implementierte Schritte.
+
+## Einrichtung und Bedienung
+
+1. Der Kontoinhaber koppelt einmalig den vorhandenen lokalen Familienplaner mit der App. Dafür ist der private Freigabeschlüssel auf seinem Rechner erforderlich.
+2. Auf dem Gerät werden der einmalige Einrichtungscode vom Rechner und eine selbst gewählte PIN mit 6 bis 12 Ziffern eingegeben. Es gibt keine Standard-PIN. Die PIN wird zur Bestätigung zweimal verlangt.
+3. Nach dem Entsperren wählt der Elternteil das Kinderprofil. Die Ansicht zeigt ausgeschlossene Muskeln und Übungen sowie die vorhandene Beschwerdezusammenfassung. Ungeklärte Hinweise bleiben eine Sperre; sie werden nicht durch die PIN übergangen.
+4. Jeder neue Entwurf wird mit Name, Version, Dauer, sämtlichen Übungen, Sätzen, Wiederholungen, Zeit, Pausen und expliziten Gewichten angezeigt. Nicht festgelegte Sätze, Wiederholungen und Gewichte werden als solche kenntlich gemacht.
+5. Am Ende der Prüfung führt „Prüfung abschließen“ zu einer eigenen Bestätigung. Erst nach Ankreuzen der Prüfungserklärung wird „Für … freigeben“ bedienbar.
+6. Die App speichert die Freigabe dauerhaft und sperrt den Elternmodus danach wieder. Neue oder geänderte Versionen benötigen eine eigene Prüfung. Bereits passende freigegebene Versionen bleiben erhalten.
+
+Verlassen der Familienansicht, Hintergrundwechsel und zwei Minuten ohne Bedienung sperren den Modus. Private Dialoge werden geschlossen. Nach fünf falschen Eingaben gilt zunächst eine fünfminütige Sperrzeit; weitere Fehlversuche verlängern sie bis auf eine Stunde. Die Sperrzeit übersteht einen App-Neustart und verwendet innerhalb desselben Gerätestarts zusätzlich die monotone Uhr. Ein Wechsel des sichtbaren Familienprofils entsperrt den Elternmodus nicht.
+
+Die PIN kann nach dem Entsperren geändert werden. Eine Wiederherstellung vergessener PINs über den Rechner ist noch nicht implementiert; es gibt keinen ungeschützten Zurücksetzen-Knopf. Die erste Einrichtung darf nicht von einem Kind übernommen werden, weshalb der Einrichtungscode ausschließlich auf dem Rechner des Kontoinhabers liegt.
+
+## Kopplung und Abgleich
+
+Einmalig, nach vorhandenem `bootstrap` der [Familienablage](family-training-planner.md):
+
+```sh
+python3 scripts/family_planner.py pair-parent-device \
+  --owner-key diagnostics/family/owner.key \
+  --setup-output diagnostics/family/parent-setup.json \
+  --code-output diagnostics/family/parent-setup-code.txt
+adb -s DEVICE:PORT push diagnostics/family/parent-setup.json \
+  /sdcard/Android/data/de.monstercompanion.app/files/parent-setup.json
+```
+
+Die App übernimmt die Einrichtungsdatei beim Öffnen der Familienansicht in ihren privaten Speicher und entfernt die Übertragungsdatei. Der einmalige Code wird am Rechner gelesen, nicht in Repository, Chat oder Diagnoselogs ausgegeben. Nach erfolgreicher Übernahme kann die lokale Übertragungsdatei entfernt werden. Die App lehnt eine stille Neukopplung ab. Der private bisherige Freigabeschlüssel bleibt auf dem Rechner.
+
+Danach genügt für den regulären Abgleich:
+
+```sh
+python3 scripts/sync-family-device.py --serial DEVICE:PORT \
+  --owner-key diagnostics/family/owner.key --use-device-sessions
+```
+
+Der Befehl liest zuerst die aktuellen Herstellerquellen aller gebundenen Konten. Er übernimmt danach authentifizierte Gerätefreigaben mit erneutem Plan-/Kontextabgleich und überträgt die Kinder-/Erwachsenenansicht sowie neue Eltern-Prüfunterlagen. Beim nächsten Öffnen der Familienansicht übernimmt Android die privaten Unterlagen. Änderungen oder fehlende Quellen werden nicht still durch andere Konten ersetzt.
+
+Der Abgleich ist derzeit ein bewusst gestarteter Vorgang am verbundenen Rechner. Innerhalb der begrenzten Gültigkeit bereits übertragener Unterlagen ist die Elternfreigabe am Gerät auch ohne laufenden Rechner möglich. Neue Entwürfe müssen weiterhin über den Host-Planer erstellt und übertragen werden. Die App erzeugt keine KI-Pläne und sendet keine Modellanfragen.
+
+Die einzelnen Schritte bleiben ebenfalls verfügbar:
+
+```sh
+python3 scripts/family_planner.py export-parent-review diagnostics/family/parent-review.json \
+  --owner-key diagnostics/family/owner.key
+python3 scripts/family_planner.py import-parent-receipts diagnostics/family/parent-approvals.json \
+  --owner-key diagnostics/family/owner.key
+```
+
+Die Android-Ausgangsdatei `parent-approvals.json` enthält nur authentifizierte Freigabeereignisse, keine PIN oder Beschwerden. Ein wiederholter Import derselben Ereignisse ist ohne zusätzliche Freigabe idempotent. Veraltete Prüfzeitfenster, falsche Geräte/Profile, geänderte Hashes und nicht passende Entwürfe werden abgelehnt. Jede Freigabe wird einzeln geprüft; ein Batch mit späterem Fehler hebt bereits gültig übernommene Ereignisse nicht wieder auf.
+
+## Schutzgrenzen und Ablage
+
+- PIN: zufälliger Salt und PBKDF2-HMAC-SHA256 mit 210.000 Durchläufen; keine PIN im Klartext. Eingabeprüfung läuft außerhalb des UI-Threads.
+- Gerätespezifisches Kopplungsgeheimnis: nur auf dem privaten Rechner und in der App; Android speichert es mit einem Schlüssel aus Android Keystore über AES-GCM geschützt.
+- Prüfunterlagen und Freigabeereignisse: HMAC-SHA256 über die exakten UTF-8-Nutzdaten. Profile, Plan-ID, unveränderliche Version, Inhaltshash, Einschränkungshash, Prüfunterlagen-ID und Zeitfenster werden verbunden. Nicht authentifizierte Dateien erzeugen keine Gerätefreigabe.
+- Entwürfe und Beschwerdetexte: nach dem Import im privaten App-Speicher; die normale Kinderansicht erhält nur freigegebene, weiterhin passende Pläne. Private Dialoge blockieren Screenshots und App-Vorschaubilder über `FLAG_SECURE`.
+- Vor jeder Gerätefreigabe werden zusätzlich die aktuell übertragenen öffentlichen Familienhinweise abgeglichen. Der spätere Host-Import prüft nochmals den gegenwärtigen Quellenstand. Geänderte Beschwerde- oder Verletzungssperren werden nicht durch eine frühere PIN-Eingabe aufgehoben.
+- Die Berechtigungsgrenze ist die unveränderte App samt privatem Android-Speicher und der private Rechner. Dies ist keine Absicherung gegen Root, eine ersetzte App oder Zugriff auf die vertraute ADB-Verwaltung. Die App behält `allowBackup=false` und besitzt keine Internetberechtigung.
+
+Eine fehlgeschlagene Übertragung der Abgleichkopie löscht keine bereits privat gespeicherte Freigabe. „Freigaben zum Abgleich bereitstellen“ erzeugt die Kopie erneut. App-Updates erhalten den privaten Bestand; Deinstallation oder Löschen der App-Daten ist keine PIN-Wiederherstellung.
+
+## Validierung
+
+77 Python-Tests bestehen, davon sechs neue Tests für Kopplung, authentifizierte Unterlagen und Rückübernahme, Manipulation, Profil-/Versionsbindung und geänderte Einschränkungen. Der normale Build prüft zusätzlich 60 Sprachfälle sowie 24 Trainingsrichtlinien und zwei Kontextfälle.
+
+Ein getrennt gebauter Instrumentation-Test hat auf dem Gym Monster 38 Prüfungen bestanden. Er verwendet ausschließlich synthetische Pläne, einen eigenen privaten Ordner und einen getrennten Keystore-Alias. Unter anderem geprüft: falscher Einrichtungscode, PIN-Wechsel, persistierende Sperrzeit, abgelaufene Sitzung, falsche Plan-/Kontexthashes, veränderte Familienhinweise, manipulierte Prüfdateien, dauerhafte lokale Freigabe, doppelte Freigaben, der konkrete Prüf-/Bestätigungsdialog und Verriegelung beim Verlassen. Ein festes HMAC-Testprotokoll stimmt zwischen Java und Python überein. Echte Familienpläne wurden dabei weder angelegt noch freigegeben; Trainings- und Lastaktionen waren ausgeschlossen.

@@ -10,14 +10,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import org.json.*;
 
-/** Read-only family mirror. No plan creation, approval, manufacturer write or training action. */
+/** Family library and protected parent review. Never starts training or writes to Speediance. */
 public class FamilyActivity extends Activity {
   LinearLayout body;
   JSONObject bundle;
   boolean current;
+  ParentStore parents;
+  ParentMode parentMode;
   int dp(int n) { return (int)(n * getResources().getDisplayMetrics().density); }
   @Override public void onCreate(Bundle state) { super.onCreate(state); }
-  @Override public void onResume() { super.onResume(); render(); }
+  @Override public void onResume() {
+    super.onResume();
+    try {if(parents==null){parents=new ParentStore(this);parentMode=new ParentMode(this,parents);}parents.importInputs();}catch(Exception ignored){}
+    if(parentMode!=null)parentMode.resume();render();
+    if(getIntent().getBooleanExtra("open_parent_mode",false)) {
+      getIntent().removeExtra("open_parent_mode");body.post(()->{if(parentMode!=null&&!isFinishing())parentMode.open();});
+    }
+  }
+  @Override public void onPause(){if(parentMode!=null)parentMode.pause();super.onPause();}
+  @Override public void onUserInteraction(){super.onUserInteraction();if(parentMode!=null)parentMode.interaction();}
 
   TextView text(String value, int size, int color) {
     TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color);
@@ -34,6 +45,7 @@ public class FamilyActivity extends Activity {
     scroll.addView(body);setContentView(scroll);
     body.addView(text("Familientraining",28,Color.WHITE));
     button(body,"Zurück",() -> finish());
+    button(body,"Elternmodus · Gesperrt",() -> {if(parentMode!=null)parentMode.open();});
     try {
       File root = getExternalFilesDir(null);
       if(root == null) throw new IOException();
@@ -80,7 +92,19 @@ public class FamilyActivity extends Activity {
       if(!isCurrent() || !profile.optBoolean("context_ready",false)) {
         card.addView(text("Bitte die aktuellen Profilhinweise am verbundenen Rechner prüfen. Gespeicherte Pläne bleiben erhalten.",17,0xff675121));
       } else {
-        JSONArray plans=profile.getJSONArray("approved_plans");
+        JSONArray plans=new JSONArray(profile.getJSONArray("approved_plans").toString());
+        if(child && parents!=null) {
+          JSONArray local=new JSONArray();
+          try {local=parents.localPlans(profile.getString("profile_id"),profile.optString("constraints_hash",""));}
+          catch(Exception unavailable){card.addView(text("Lokale Gerätefreigaben bitte im Elternmodus prüfen.",16,0xff675121));}
+          for(int i=0;i<local.length();i++) {
+            JSONObject addition=local.getJSONObject(i);boolean present=false;
+            for(int j=0;j<plans.length();j++)if(plans.getJSONObject(j).getString("plan_id").equals(addition.getString("plan_id"))) {
+              if(plans.getJSONObject(j).getInt("version")<addition.getInt("version"))plans.put(j,addition);present=true;break;
+            }
+            if(!present)plans.put(addition);
+          }
+        }
         if(plans.length()==0) card.addView(text("Noch kein freigegebenes Training vorhanden.",18,0xff333d39));
         for(int i=0;i<plans.length();i++) {
           JSONObject plan=plans.getJSONObject(i);
@@ -94,7 +118,7 @@ public class FamilyActivity extends Activity {
         }
       }
       new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(profile.getString("display_name")).setView(scroll).setPositiveButton("Schließen",null).show();
-    } catch(JSONException error) { render(); }
+    } catch(Exception error) { render(); }
   }
   void showPlan(JSONObject plan) {
     if(!isCurrent()) { render();return; }
@@ -106,11 +130,12 @@ public class FamilyActivity extends Activity {
         if(row.has("sets")) details.append(" · ").append(row.getInt("sets")).append(" Sätze");
         if(row.has("repetitions")) details.append(" × ").append(row.getInt("repetitions"));
         if(row.has("duration_seconds")) details.append(" · ").append(row.getInt("duration_seconds")).append(" s");
+        if(row.has("rest_seconds")) details.append(" · Pause ").append(row.getInt("rest_seconds")).append(" s");
         if(row.has("weight_kg")) details.append(" · ").append(row.getDouble("weight_kg")).append(" kg");
         details.append("\n\n");
       }
       details.append("Planvorschau. Das Training wird am Gym Monster selbst geöffnet und gestartet.");
       new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(details.toString()).setPositiveButton("Schließen",null).show();
-    } catch(JSONException error) { render(); }
+    } catch(Exception error) { render(); }
   }
 }

@@ -5,6 +5,8 @@ No cloud generation, manufacturer writes, network listener or training execution
 Approval/review capability stays on the owner's computer and is never part of a plan.
 """
 import argparse
+import base64
+import time
 from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
@@ -116,6 +118,7 @@ def normalized_snapshot(context, profile):
     # The current API has no verified individual measurement time; never rank it as fresh.
     return {'fetched_at': fetched, 'blacklisted_movement_ids': blocked, 'excluded_muscle_ids': excluded,
             'complaint': complaint, 'catalog': clean, 'muscle_freshness_status': 'unknown',
+            'excluded_muscle_names': {str(x['muscle_config_id']): str(x.get('name') or '') for x in (body.get('excluded_muscles', []) if excluded is not None else [])},
             'muscle_freshness_source_updated_at': freshness.get('source_updated_at')}
 
 
@@ -465,12 +468,102 @@ class FamilyStore:
                      for x in choices['exercise_options']]
             profiles.append({'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
                              'parent_approval_required': choices['parent_approval_required'],
-                             'context_ready': not choices['blocking_reasons'],
+                             'context_ready': not choices['blocking_reasons'], 'constraints_hash':ctx['constraints_hash'],
                              'approved_plans': plans, 'exercise_ideas': ideas})
         owner = self.profile(self._setting('owner_profile_id'))
         return {'schema_version': 1, 'exported_at_epoch': int(datetime.now(timezone.utc).timestamp()),
                 'expires_at_epoch': min(deadlines) if deadlines else 0,
                 'owner_display_name': owner['display_name'], 'profiles': profiles}
+
+    def pair_parent_device(self, capability, setup_path, code_path):
+        """Owner-authorized first pairing; setup file is consumed into Android private storage."""
+        self._owner(capability)
+        if self._setting('parent_device'):
+            raise FamilyError('A parent device is already paired; no silent replacement')
+        if Path(setup_path).exists() or Path(code_path).exists():
+            raise FamilyError('Refusing to overwrite enrollment files')
+        device={'device_id':str(uuid.uuid4()),'secret':base64.b64encode(secrets.token_bytes(32)).decode()}
+        code=''.join(secrets.choice('0123456789') for _ in range(12))
+        setup={**device,'schema_version':1,'enrollment_hash':hashlib.sha256(code.encode()).hexdigest()}
+        private_file(setup_path,encoded(setup));private_file(code_path,code+'\n')
+        with self.db:
+            self.db.execute('INSERT INTO settings VALUES(?,?)',('parent_device',encoded(device)))
+        return {'paired':True,'setup_file_created':True,'code_file_created':True}
+
+    def _parent_device(self):
+        data=self._setting('parent_device')
+        if not data:raise FamilyError('Pair the parent device first')
+        return json.loads(data)
+
+    def _device_envelope(self, payload):
+        secret=base64.b64decode(self._parent_device()['secret'],validate=True)
+        raw=encoded(payload)
+        return {'payload':raw,'mac':hmac.new(secret,raw.encode(),hashlib.sha256).hexdigest()}
+
+    def parent_review(self, capability):
+        self._owner(capability)
+        device=self._parent_device();public=self.device_view();profiles=[]
+        for profile in self.profiles():
+            if profile['role']!='child':continue
+            ctx=self.context(profile['profile_id']);catalog={x['movement_id']:x for x in ctx['snapshot']['catalog']}
+            pending=[]
+            for plan in self.library(profile['profile_id']):
+                if plan['status']!='pending_parent':continue
+                pending.append({'plan_id':plan['plan_id'],'version':plan['version'],'content':plan['content'],
+                                'content_hash':plan['content_hash'],'constraints_hash':plan['constraints_hash'],
+                                'conflicts':plan['conflicts'],
+                                'titles':{str(x['movement_id']):catalog.get(x['movement_id'],{}).get('title','Unbekannte Übung') for x in plan['content']['exercises']}})
+            names=ctx['snapshot'].get('excluded_muscle_names',{})
+            profiles.append({'profile_id':profile['profile_id'],'display_name':profile['display_name'],'role':'child',
+                             'constraints_hash':ctx['constraints_hash'],'context_ready':not ctx['blocking_reasons'],
+                             'blocking_reasons':ctx['blocking_reasons'],
+                             'excluded_muscles':[names.get(str(x)) or 'Zusätzlicher Muskelausschluss' for x in ctx['excluded_muscle_ids']],
+                             'blocked_movements':[catalog.get(x,{}).get('title','Ausgeschlossene Übung') for x in ctx['blocked_movement_ids']],
+                             'complaint_text':(ctx['snapshot'].get('complaint') or {}).get('text',''),
+                             'plans':pending})
+        payload={'schema_version':1,'device_id':device['device_id'],'bundle_id':str(uuid.uuid4()),
+                 'exported_at_epoch':public['exported_at_epoch'],'expires_at_epoch':public['expires_at_epoch'],'profiles':profiles}
+        self.db.execute('CREATE TABLE IF NOT EXISTS parent_exports(bundle_id TEXT PRIMARY KEY,payload TEXT NOT NULL)')
+        with self.db:self.db.execute('INSERT INTO parent_exports VALUES(?,?)',(payload['bundle_id'],encoded(payload)))
+        return self._device_envelope(payload)
+
+    def import_parent_receipts(self, envelopes, capability):
+        self._owner(capability);device=self._parent_device()
+        if not isinstance(envelopes,list) or len(envelopes)>1000:raise FamilyError('Invalid receipt batch')
+        self.db.execute('CREATE TABLE IF NOT EXISTS parent_receipts(event_id TEXT PRIMARY KEY,receipt TEXT NOT NULL)')
+        imported=0
+        for envelope in envelopes:
+            if not isinstance(envelope,dict) or set(envelope)!={'payload','mac'} or not isinstance(envelope['payload'],str):
+                raise FamilyError('Invalid receipt envelope')
+            expected=hmac.new(base64.b64decode(device['secret']),envelope['payload'].encode(),hashlib.sha256).hexdigest()
+            if not isinstance(envelope['mac'],str) or not hmac.compare_digest(expected,envelope['mac']):
+                raise FamilyError('Receipt authentication failed')
+            data=json.loads(envelope['payload'])
+            required={'schema_version','device_id','bundle_id','event_id','profile_id','plan_id','version','content_hash','constraints_hash','approved_at_epoch'}
+            if not isinstance(data,dict) or set(data)!=required or data['schema_version']!=1 or data['device_id']!=device['device_id']:
+                raise FamilyError('Receipt device or schema mismatch')
+            if not isinstance(data['event_id'],str) or not data['event_id'] or type(data['version']) is not int:
+                raise FamilyError('Invalid receipt identity')
+            saved=self.db.execute('SELECT receipt FROM parent_receipts WHERE event_id=?',(data['event_id'],)).fetchone()
+            if saved:
+                if saved[0]!=encoded(envelope):raise FamilyError('Receipt identity reused')
+                continue
+            try:row=self.db.execute('SELECT payload FROM parent_exports WHERE bundle_id=?',(data['bundle_id'],)).fetchone()
+            except sqlite3.OperationalError:row=None
+            if not row:raise FamilyError('Unknown review bundle')
+            bundle=json.loads(row[0]);stamp=data['approved_at_epoch']
+            if (type(stamp) is not int or not bundle['exported_at_epoch']<=stamp<bundle['expires_at_epoch'] or stamp>time.time()+300):
+                raise FamilyError('Approval outside the review validity window')
+            candidates=[p for profile in bundle['profiles'] if profile['profile_id']==data['profile_id'] for p in profile['plans']
+                        if p['plan_id']==data['plan_id'] and p['version']==data['version']]
+            if (len(candidates)!=1 or candidates[0]['conflicts'] or candidates[0]['content_hash']!=data['content_hash']
+                    or candidates[0]['constraints_hash']!=data['constraints_hash'] or self.profile(data['profile_id'])['role']!='child'):
+                raise FamilyError('Receipt does not match an approvable child draft')
+            # Rechecks the current snapshot and exact immutable content, including stale data.
+            self.approve(data['profile_id'],data['plan_id'],data['version'],data['content_hash'],data['constraints_hash'],capability)
+            with self.db:self.db.execute('INSERT INTO parent_receipts VALUES(?,?)',(data['event_id'],encoded(envelope)))
+            imported+=1
+        return {'imported':imported,'received':len(envelopes)}
 
 
 def sync_device(store, adb, serial, day):
@@ -500,6 +593,9 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     boot = sub.add_parser('bootstrap');boot.add_argument('bindings', type=Path);boot.add_argument('--new-owner-key', type=Path, required=True)
     sub.add_parser('profiles')
+    pair=sub.add_parser('pair-parent-device');pair.add_argument('--owner-key',type=Path,required=True);pair.add_argument('--setup-output',type=Path,required=True);pair.add_argument('--code-output',type=Path,required=True)
+    review_export=sub.add_parser('export-parent-review');review_export.add_argument('output',type=Path);review_export.add_argument('--owner-key',type=Path,required=True)
+    receipts=sub.add_parser('import-parent-receipts');receipts.add_argument('input',type=Path);receipts.add_argument('--owner-key',type=Path,required=True)
     export = sub.add_parser('export-device');export.add_argument('output', type=Path)
     sync = sub.add_parser('sync');sync.add_argument('--serial', required=True);sync.add_argument('--date', required=True)
     sync.add_argument('--adb', default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
@@ -525,6 +621,10 @@ def main():
     try:
         if args.command == 'bootstrap':result = store.bootstrap(json.loads(args.bindings.read_text()), args.new_owner_key)
         elif args.command == 'profiles':result = store.profiles()
+        elif args.command == 'pair-parent-device':result=store.pair_parent_device(key(),args.setup_output,args.code_output)
+        elif args.command == 'export-parent-review':
+            private_file(args.output,encoded(store.parent_review(key())));result={'exported':True}
+        elif args.command == 'import-parent-receipts':result=store.import_parent_receipts(json.loads(args.input.read_text()),key())
         elif args.command == 'export-device':
             result = store.device_view();private_file(args.output, encoded(result))
             result = {'profiles': len(result['profiles']), 'exported': True,

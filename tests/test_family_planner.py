@@ -188,5 +188,78 @@ class FamilyTests(unittest.TestCase):
         row=next(p for p in exported['profiles'] if p['profile_id']==self.ids[201])
         self.assertFalse(row['context_ready'])
 
+class ParentReceiptTests(unittest.TestCase):
+    tearDown=FamilyTests.tearDown
+    draft=FamilyTests.draft
+    approve=FamilyTests.approve
+    # Reuse synthetic profiles only; no real family credentials or approvals.
+    def setUp(self):
+        FamilyTests.setUp(self)
+        self.setup_path=self.root/'setup.json';self.code_path=self.root/'code.txt'
+        self.store.pair_parent_device(self.cap,self.setup_path,self.code_path)
+        self.pair=json.loads(self.setup_path.read_text())
+
+    def receipt(self,bundle,plan,**changes):
+        import time,uuid
+        data={'schema_version':1,'device_id':self.pair['device_id'],'bundle_id':bundle['bundle_id'],
+              'event_id':str(uuid.uuid4()),'profile_id':plan['profile_id'],'plan_id':plan['plan_id'],
+              'version':plan['version'],'content_hash':plan['content_hash'],'constraints_hash':plan['constraints_hash'],
+              'approved_at_epoch':int(time.time()),**changes}
+        return self.store._device_envelope(data)
+
+    def test_pairing_requires_owner_and_cannot_be_replaced_silently(self):
+        with self.assertRaises(f.FamilyError):self.store.pair_parent_device('wrong',self.root/'x',self.root/'y')
+        with self.assertRaises(f.FamilyError):self.store.pair_parent_device(self.cap,self.root/'x',self.root/'y')
+        self.assertEqual(self.setup_path.stat().st_mode&0o777,0o600)
+        self.assertEqual(self.code_path.stat().st_mode&0o777,0o600)
+        self.assertEqual(len(self.code_path.read_text().strip()),12)
+        self.assertNotIn(self.cap,self.setup_path.read_text())
+
+    def test_authenticated_review_contains_exact_pending_versions_only_for_children(self):
+        p=self.draft();self.draft(202);self.draft(101)
+        with self.assertRaises(f.FamilyError):self.store.parent_review('wrong')
+        envelope=self.store.parent_review(self.cap);bundle=json.loads(envelope['payload'])
+        self.assertEqual(len(bundle['profiles']),2)
+        row=next(x for x in bundle['profiles'] if x['profile_id']==p['profile_id'])['plans'][0]
+        self.assertEqual(row['content_hash'],p['content_hash']);self.assertEqual(row['titles']['2'],'Row')
+        self.assertNotIn(self.cap,envelope['payload']);self.assertNotIn(self.pair['secret'],envelope['payload'])
+        self.assertNotIn('app_user_id',envelope['payload'])
+
+    def test_device_approval_round_trip_is_exact_and_idempotent(self):
+        p=self.draft();bundle=json.loads(self.store.parent_review(self.cap)['payload']);event=self.receipt(bundle,p)
+        self.assertEqual(self.store.import_parent_receipts([event],self.cap)['imported'],1)
+        self.assertTrue(self.store.plan(p['profile_id'],p['plan_id'],1)['selectable'])
+        self.assertEqual(self.store.import_parent_receipts([event],self.cap)['imported'],0)
+        self.assertEqual(self.store.suggestions(self.ids[202])['approved_plans'],[])
+        revised=self.store.draft(p['profile_id'],{**payload(),'duration_minutes':25},p['plan_id'])
+        self.assertFalse(revised['selectable'])
+        self.assertEqual(self.store.suggestions(p['profile_id'])['approved_plans'][0]['version'],1)
+
+    def test_receipt_rejects_tampering_wrong_device_profile_version_and_hash(self):
+        p=self.draft();bundle=json.loads(self.store.parent_review(self.cap)['payload'])
+        event=self.receipt(bundle,p);event['mac']='0'*64
+        with self.assertRaises(f.FamilyError):self.store.import_parent_receipts([event],self.cap)
+        for field,value in [('device_id','other'),('profile_id',self.ids[202]),('version',2),('content_hash','wrong'),('constraints_hash','wrong'),('bundle_id','unknown')]:
+            with self.subTest(field=field):
+                event=self.receipt(bundle,p,**{field:value})
+                with self.assertRaises(f.FamilyError):self.store.import_parent_receipts([event],self.cap)
+        self.assertFalse(self.store.plan(p['profile_id'],p['plan_id'],1)['selectable'])
+
+    def test_changed_constraints_and_expired_approval_window_are_not_bypassed(self):
+        p=self.draft();bundle=json.loads(self.store.parent_review(self.cap)['payload'])
+        for stamp in (bundle['exported_at_epoch']-1,bundle['expires_at_epoch']):
+            with self.assertRaises(f.FamilyError):self.store.import_parent_receipts([self.receipt(bundle,p,approved_at_epoch=stamp)],self.cap)
+        event=self.receipt(bundle,p);self.store.sync(p['profile_id'],snapshot(201,muscles=[1]))
+        with self.assertRaises(f.FamilyError):self.store.import_parent_receipts([event],self.cap)
+        self.assertFalse(self.store.plan(p['profile_id'],p['plan_id'],1)['selectable'])
+
+    def test_review_with_conflicts_cannot_be_approved_by_device_receipt(self):
+        p=self.draft(movement=4);bundle=json.loads(self.store.parent_review(self.cap)['payload'])
+        with self.assertRaises(f.FamilyError):self.store.import_parent_receipts([self.receipt(bundle,p)],self.cap)
+        self.store.sync(self.ids[201],snapshot(201,text='SYNTHETIC_PROTECTED_COMPLAINT'))
+        review=self.store.parent_review(self.cap)
+        self.assertIn('SYNTHETIC_PROTECTED_COMPLAINT',review['payload'])
+        self.assertNotIn('SYNTHETIC_PROTECTED_COMPLAINT',json.dumps(self.store.device_view()))
+
 
 if __name__=='__main__':unittest.main()
