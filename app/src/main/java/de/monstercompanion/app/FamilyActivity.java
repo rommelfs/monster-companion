@@ -44,7 +44,8 @@ public class FamilyActivity extends CompanionDialogActivity {
     body.setBackgroundColor(Color.rgb(17,23,29));scroll.setBackgroundColor(Color.rgb(17,23,29));
     scroll.addView(body);dialogContent("Familientraining",scroll);
 
-    button(body,"Elternmodus · Gesperrt",() -> {if(parentMode!=null)parentMode.open();});
+    button(body,"Elternmodus öffnen",() -> {if(parentMode!=null)parentMode.open();});
+    button(body,"PIN-Schutz einstellen",() -> {if(parentMode!=null)parentMode.settings();});
     try {
       File root = getExternalFilesDir(null);
       if(root == null) throw new IOException();

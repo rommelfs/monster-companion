@@ -1,11 +1,11 @@
-# Geschützter Elternmodus · 0.5.1
+# Elternmodus mit optionalem PIN-Schutz · 0.10.2
 
-Im Detailmenü des Overlays öffnet „Elternmodus entsperren“ direkt die PIN-Abfrage. Alternativ ist der Modus über „Familientraining“ erreichbar. Die Freigabe erfolgt am Gym Monster und macht genau diese Planversion unmittelbar in der Companion-Kinderansicht auswählbar. Trainingsstart und allgemeiner Speediance-Planimport bleiben getrennte, bislang nicht implementierte Schritte.
+Im Detailmenü des Overlays öffnet „Elternmodus öffnen“ die Elternprüfung, bei aktiviertem PIN-Schutz zunächst die PIN-Abfrage. Alternativ ist der Modus über „Familientraining“ erreichbar. Die Freigabe erfolgt am Gym Monster und macht genau diese Planversion unmittelbar in der Companion-Kinderansicht auswählbar. Trainingsstart und allgemeiner Speediance-Planimport bleiben getrennte, bislang nicht implementierte Schritte.
 
 ## Einrichtung und Bedienung
 
 1. Der Kontoinhaber koppelt einmalig den vorhandenen lokalen Familienplaner mit der App. Dafür ist der private Freigabeschlüssel auf seinem Rechner erforderlich.
-2. Auf dem Gerät werden der einmalige Einrichtungscode vom Rechner und eine selbst gewählte PIN mit 6 bis 12 Ziffern eingegeben. Es gibt keine Standard-PIN. Die PIN wird zur Bestätigung zweimal verlangt.
+2. Bei gewünschtem PIN-Schutz werden auf dem Gerät der einmalige Einrichtungscode vom Rechner und eine selbst gewählte PIN mit 6 bis 12 Ziffern eingegeben. Es gibt keine Standard-PIN. Die PIN wird zur Bestätigung zweimal verlangt.
 3. Nach dem Entsperren wählt der Elternteil das Kinderprofil. Die Ansicht zeigt ausgeschlossene Muskeln und Übungen sowie die vorhandene Beschwerdezusammenfassung. Ungeklärte Hinweise bleiben eine Sperre; sie werden nicht durch die PIN übergangen.
 4. Jeder neue Entwurf wird mit Name, Version, Dauer, sämtlichen Übungen, Sätzen, Wiederholungen, Zeit, Pausen und expliziten Gewichten angezeigt. Nicht festgelegte Sätze, Wiederholungen und Gewichte werden als solche kenntlich gemacht.
 5. Am Ende der Prüfung führt „Prüfung abschließen“ zu einer eigenen Bestätigung. Erst nach Ankreuzen der Prüfungserklärung wird „Für … freigeben“ bedienbar.
@@ -75,8 +75,18 @@ Speediance verwendet auch Übungskennungen außerhalb des 32-Bit-Bereichs. Elter
 
 ### Importvorschau 0.7.1
 
-In der Prüfung einer Planversion öffnet „Importvorschau“ die einzelnen Satzvorgaben in einer scrollbaren Ansicht. Bei Kinderentwürfen gehört auch dieser Dialog zur PIN-Sitzung, blockiert Screenshots und wird beim Sperren geschlossen. Die Vorschau verändert keine Freigabe. Die bisherige eigene Bestätigung mit Prüfungserklärung bleibt erforderlich. Die neuen Geräteprüfungen sind vorbereitet und kompiliert, aber wegen des derzeit nicht verfügbaren Gym Monster noch nicht ausgeführt. Details: [Importvorschau](speediance-import.md).
+In der Prüfung einer Planversion öffnet „Importvorschau“ die einzelnen Satzvorgaben in einer scrollbaren Ansicht. Bei Kinderentwürfen gehört auch dieser Dialog zur Prüfsitzung, blockiert Screenshots und wird beim Sperren geschlossen. Die Vorschau verändert keine Freigabe. Die bisherige eigene Bestätigung mit Prüfungserklärung bleibt erforderlich. Die neuen Geräteprüfungen sind vorbereitet und kompiliert, aber wegen des derzeit nicht verfügbaren Gym Monster noch nicht ausgeführt. Details: [Importvorschau](speediance-import.md).
 
 ### Native Flow 0.8.0
 
 Die private Importvorschau verwendet das gemeinsame dunkle Design mit aufklappbaren Satzdetails. Sie bleibt im selben geschützten Dialogverwalter und ändert keine Freigabe. Die erweiterte synthetische Geräteprüfung ist kompiliert, ihre Ausführung steht aus. [Details](native-flow.md).
+
+## Optionaler PIN-Schutz ab 0.10.2
+
+Unter „Familientraining → PIN-Schutz einstellen“ kann der Kontoinhaber „PIN-Schutz verwenden“ abschalten. Die Einstellung gilt gemeinsam für Entwurfsanfragen und den Zugang zur Elternprüfung, unabhängig vom Erwachsenen- oder Kinderprofil. Bestehende Installationen behalten zunächst den bisherigen Schutz. Ist bereits eine PIN eingerichtet, verlangt das Abschalten die aktuelle PIN; ohne eingerichtete PIN kann auf dem bereits gekoppelten Gerät direkt ohne PIN fortgefahren werden. Eine PIN wird nicht gelöscht. Beim Wiedereinschalten gilt sie sofort wieder; andernfalls bleibt die erstmalige PIN-Einrichtung erforderlich.
+
+Ohne PIN bleibt die Elternprüfung ein bewusster eigener Schritt. Kein Kinderplan wird dadurch automatisch freigegeben: vollständige Prüfung, Erklärung, explizite Bestätigung und Bindung an genau eine aktuelle Planversion bleiben erforderlich. Jede Person am Gerät kann bei ausgeschaltetem Schutz diese Prüfung öffnen und bestätigen. Die automatische Sperre beim Verlassen und nach Inaktivität beendet auch eine Prüfsitzung ohne PIN; ein erneutes Öffnen fragt dann keine PIN ab.
+
+Signaturen, Profilbindung, Ausschlüsse, Bestätigungslücken und bestehende Modell-Zielgruppenregeln bleiben erhalten. Die Einstellung aktiviert keine neue KI-Generierung für Kinderprofile und überträgt keine Kinderinformationen. Weder Freigabe noch PIN-Einstellung startet ein Training.
+
+Die Version 0.10.2 wurde installiert; 75 isolierte Geräteprüfungen bestehen. Zusätzliche Fälle prüfen den gespeicherten PIN-Verzicht, Abschalten nur nach PIN bei bestehendem Schutz, Wiederaktivierung, signierte Entwurfsanfragen ohne PIN sowie den vollständigen Kinderplan-Prüf-/Bestätigungsdialog ohne PIN. Es wurden ausschließlich künstliche Testpläne verwendet; keine echten Freigaben, Modellanfragen oder Trainingsaktionen ausgelöst. Alle 177 Python-Tests und die APK-Buildprüfungen bestehen.

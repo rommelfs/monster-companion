@@ -66,6 +66,16 @@ final class ParentStore {
   }
   boolean paired() throws Exception {return state().has("device_id");}
   boolean configured() throws Exception {return state().has("pin_hash");}
+  boolean pinRequired() throws Exception {return state().optBoolean("pin_required",true);}
+  void setPinRequired(boolean required) throws Exception {
+    if(!paired())throw new SecurityException("Bitte zuerst mit dem Rechner koppeln.");
+    if(pinRequired()&&configured())require();
+    JSONObject state=state();state.put("pin_required",required);save(state);lock();
+  }
+  void openWithoutPin() throws Exception {
+    if(!paired()||pinRequired())throw new SecurityException("PIN erforderlich.");
+    unlocked=true;touched=SystemClock.elapsedRealtime();
+  }
   void importInputs() throws Exception {
     File external=context.getExternalFilesDir(null);if(external==null)return;
     File setup=new File(external,"parent-setup.json");
@@ -178,7 +188,9 @@ final class ParentStore {
     write(new File(external,"parent-approvals.json"),receipts().toString());
   }
   JSONObject signGeneration(JSONObject request) throws Exception {
-    require();long now=System.currentTimeMillis()/1000;
+    if(pinRequired())require();
+    if(!paired())throw new SecurityException("Gerät nicht gekoppelt.");
+    long now=System.currentTimeMillis()/1000;
     JSONObject claim=new JSONObject().put("purpose","workout_generation").put("device_id",state().getString("device_id"))
         .put("request",new JSONObject(request.toString())).put("issued_at_epoch",now).put("expires_at_epoch",now+86400);
     String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));

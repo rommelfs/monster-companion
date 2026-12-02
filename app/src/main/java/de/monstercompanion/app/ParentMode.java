@@ -37,11 +37,15 @@ final class ParentMode {
     try {
       if(!foreground||busy)return;
       if(!store.paired()){show(builder().setTitle("Elternmodus einrichten").setMessage("Einmalig am verbundenen Rechner koppeln. Danach richtest du hier deine eigene Eltern-PIN ein.").setPositiveButton("Schließen",(d,w)->lock()));return;}
+      if(!store.pinRequired()){store.openWithoutPin();schedule();home();return;}
       if(store.active()){home();return;}
       credentials(!store.configured(),false);
     }catch(Exception e){error("Elternmodus konnte nicht geöffnet werden.");}
   }
   void credentials(boolean setup,boolean change){
+    credentials(setup,change,()->home());
+  }
+  void credentials(boolean setup,boolean change,Runnable after){
     LinearLayout card=card();
     if(setup)line(card,"Der einmalige Einrichtungscode liegt auf deinem Rechner. Danach wählst du eine eigene PIN mit 6 bis 12 Ziffern.");
     EditText code=setup?field(card,"Einrichtungscode vom Rechner"):null;
@@ -64,10 +68,25 @@ final class ParentMode {
           busy=false;
           if(!foreground||attemptGeneration!=generation||!dialog.isShowing()){store.lock();return;}
           if(result!=null){status.setText(result);dialog.getButton(-1).setEnabled(true);return;}
-          dialog.dismiss();schedule();home();
+          dialog.dismiss();schedule();after.run();
         });
       },"parent-pin").start();
     });
+  }
+  void settings(){
+    try {
+      if(!foreground||busy)return;
+      if(!store.paired()){error("Bitte zuerst am verbundenen Rechner koppeln.");return;}
+      if(store.pinRequired()&&store.configured()&&!store.active()){
+        credentials(false,false,()->settings());return;
+      }
+      LinearLayout card=card();
+      line(card,"Optionaler PIN-Schutz für Trainingsentwürfe und den Elternmodus – für Erwachsene und Kinder. Neue Kinderpläne benötigen weiterhin deine ausdrückliche Prüfung und Freigabe.");
+      CheckBox protect=new CheckBox(activity);protect.setText("PIN-Schutz verwenden");protect.setTextColor(0xff26332c);protect.setChecked(store.pinRequired());card.addView(protect);
+      AlertDialog dialog=show(builder().setTitle("PIN-Schutz").setView(scroll(card)).setNegativeButton("Abbrechen",(d,w)->lock()).setPositiveButton("Speichern",null));
+      dialog.setOnCancelListener(d->lock());
+      dialog.getButton(-1).setOnClickListener(v->{try{store.setPinRequired(protect.isChecked());lock();activity.render();}catch(Exception e){error("Einstellung nicht gespeichert. Bitte erneut öffnen.");}});
+    }catch(Exception e){lock();error("PIN-Einstellungen konnten nicht geöffnet werden.");}
   }
   void home(){
     try {
@@ -82,7 +101,9 @@ final class ParentMode {
         }
       }
       activity.button(card,"Freigaben zum Abgleich bereitstellen",()->{try{store.exportReceipts();error("Freigaben stehen für den Abgleich am verbundenen Rechner bereit.");}catch(Exception e){error("Abgleich nicht möglich. Gespeicherte Freigaben bleiben erhalten.");}});
-      activity.button(card,"Eltern-PIN ändern",()->credentials(false,true));
+      activity.button(card,"PIN-Schutz einstellen",()->settings());
+      boolean configured=store.configured();
+      activity.button(card,configured?"Eltern-PIN ändern":"Eltern-PIN einrichten",()->credentials(!configured,configured));
       AlertDialog home=show(builder().setTitle("Elternmodus").setView(scroll(card)).setNegativeButton("Elternmodus sperren",(d,w)->lock()));
       home.setOnCancelListener(d->lock());
     }catch(Exception e){lock();}

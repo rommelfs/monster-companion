@@ -6,10 +6,10 @@ Der Trainingsdialog ist über einen eigenen lokalen Helfer mit dem persönlichen
 
 1. „Training zusammenstellen“ im Overlay öffnen und das Erwachsenenprofil wählen.
 2. Dauer, Aufwärmen, Cool-down, Trainingsart, Umbaupräferenz, Pause und optionale Wünsche eingeben.
-3. „Mit ChatGPT Entwurf erstellen“ wählen und mit der Kontoinhaber-PIN aus dem Elternmodus bestätigen. Fehlt diese PIN noch, wird auf ihre einmalige Einrichtung mit dem privaten Einrichtungscode verwiesen.
+3. „Entwurf erstellen“ wählen. Bei aktiviertem PIN-Schutz mit der Kontoinhaber-PIN bestätigen. Unter „Familientraining → PIN-Schutz einstellen“ lässt sich der Schutz für Entwürfe und Elternmodus optional abschalten.
 4. Die Vorschau erscheint nach Generierung und lokaler Nachprüfung als „Entwurf ansehen“. Der Ablauf zeigt Aufwärmen, Hauptteil, Cool-down, Sätze, Wiederholungen bzw. Zeit und Pausen. Es werden keine Gewichte festgelegt.
 
-Die PIN autorisiert genau eine Modellanfrage unter dem verbundenen ChatGPT-Zugang. Sie ist **keine Trainingsfreigabe**. Ein Erwachsenen-Entwurf wird mit Status `draft` gespeichert, ein manueller Kinderentwurf weiterhin mit `pending_parent`. Es werden weder Trainingsstart, Lastaktivierung noch eine Freigabe durch Modellantworten ausgelöst.
+Jeder Tastendruck erzeugt eine signierte, genau an diese Anfrage gebundene Autorisierung unter dem verbundenen ChatGPT-Zugang. Bei aktiviertem PIN-Schutz ist vorher die PIN erforderlich. Sie ist **keine Trainingsfreigabe**. Ein Erwachsenen-Entwurf wird mit Status `draft` gespeichert, ein manueller Kinderentwurf weiterhin mit `pending_parent`. Es werden weder Trainingsstart, Lastaktivierung noch eine Freigabe durch Modellantworten ausgelöst.
 
 Ohne laufenden/verknüpften Helfer bleiben Eingaben lokale Wünsche. Ältere unsignierte Wünsche lösen nach der Anmeldung keine automatischen Modellanfragen aus. Die einmalige PIN-Einrichtung nimmt der Kontoinhaber selbst am Gym Monster vor; weder Standard-PIN noch Passwortabfrage im Chat sind vorgesehen.
 
@@ -61,7 +61,7 @@ Die Prüfung gilt für die ausdrücklich verfügbaren Katalogmetadaten und ist k
 
 ## Kinderprofile und Kontoinhaber
 
-Die aktuelle SIWC-Anbindung generiert ausschließlich für Erwachsenenprofile. Die [SIWC-Bedingungen](https://openai.com/policies/sign-in-with-chatgpt-terms/) schließen die Übermittlung personenbezogener Informationen von Kindern unter 13 aus und erlauben keine Nutzung eines Kontos durch Aktivitäten anderer Nutzer. Deshalb bleiben Kinderprofile und deren Beschwerden lokal; Hinweise auf bekannte Kinderprofile im Erwachsenen-Freitext werden zusätzlich zurückgewiesen. Der Text weist darauf hin, keine Kinderinformationen einzugeben. Eine bloße Profilwahl kann keine Modellanfrage auslösen; die ausdrückliche Kontoinhaber-PIN ist erforderlich.
+Die aktuelle SIWC-Anbindung generiert ausschließlich für Erwachsenenprofile. Die [SIWC-Bedingungen](https://openai.com/policies/sign-in-with-chatgpt-terms/) schließen die Übermittlung personenbezogener Informationen von Kindern unter 13 aus und erlauben keine Nutzung eines Kontos durch Aktivitäten anderer Nutzer. Deshalb bleiben Kinderprofile und deren Beschwerden lokal; Hinweise auf bekannte Kinderprofile im Erwachsenen-Freitext werden zusätzlich zurückgewiesen. Der Text weist darauf hin, keine Kinderinformationen einzugeben. Eine bloße Profilwahl kann keine Modellanfrage auslösen; die ausdrückliche Entwurfsanfrage ist erforderlich; bei aktiviertem Schutz zusätzlich die Kontoinhaber-PIN.
 
 Lokale Kinderentwürfe, deren Versionen und die vorhandene Elternfreigabe bleiben unverändert. Kein Generierungsweg kann `pending_parent` in `approved` umwandeln. Kinder sehen weiterhin nur passende ausdrücklich freigegebene Pläne. Ein etwaiger späterer datensparsamer Kinderplanungsweg ist eine eigene Umsetzung; diese Anbindung behauptet keinen Kinder-Cloudbetrieb.
 
@@ -72,7 +72,7 @@ Lokale Kinderentwürfe, deren Versionen und die vorhandene Elternfreigabe bleibe
 - Der normale Build prüft zusätzlich 60 Sprach-, 26 Trainings-/Kontext- und 18 Eingabefälle.
 - Live: bestätigte OAuth-Plan-Nutzung, tatsächlich verfügbare Modelle, vollständig abgeschlossene Inferenz, Erwachsenen-Entwurf mit sieben Katalogübungen, null Katalogausschluss-Konflikte, keine Gewichte und keine Freigabe. Vorschau mit allen Phasen am Gerät visuell geprüft.
 
-Eine eigene echte Anfrage direkt am Gerät benötigt noch die persönliche PIN-Einrichtung und Bestätigung des Kontoinhabers. Die lokale Sicherheitsprüfung und die Browseranmeldung ersetzen diesen menschlichen Schritt nicht. Trainingshistorie und allgemeiner Import in Speediance sind weiterhin offen; die Entwürfe liegen zunächst in der Companion-Ablage und Vorschau.
+Bei aktiviertem PIN-Schutz benötigt eine echte Anfrage direkt am Gerät die persönliche PIN-Einrichtung und Bestätigung des Kontoinhabers. Ohne PIN-Schutz genügt der ausdrückliche Tastendruck im Trainingsdialog. Die lokale Sicherheitsprüfung und die Browseranmeldung ersetzen diesen menschlichen Schritt nicht. Trainingshistorie und allgemeiner Import in Speediance sind weiterhin offen; die Entwürfe liegen zunächst in der Companion-Ablage und Vorschau.
 
 Die [Speediance-Importvorbereitung](speediance-import.md) erstellt inzwischen lokale Prüfbelege und Vorschauen. Der tatsächliche allgemeine Import bleibt vom späteren Gerätetest abhängig.
 

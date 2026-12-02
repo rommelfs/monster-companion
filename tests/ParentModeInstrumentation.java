@@ -40,6 +40,9 @@ public class ParentModeInstrumentation extends Instrumentation {
       ParentStore.write(new File(external,"parent-setup.json"),setup.toString());store.importInputs();
       ok(store.paired()&&!new File(external,"parent-setup.json").exists(),"one-time setup consumed");
       ok(!ParentStore.read(new File(store.root,"credentials.json")).contains(ParentStore.b64(secret)),"secret wrapped by Android Keystore");
+      store.setPinRequired(false);store.openWithoutPin();
+      ok(store.active()&&!store.configured(),"paired family can opt out before first PIN setup");
+      store.setPinRequired(true);
       denied(()->store.setup("000000000000",pin,pin),"wrong enrollment code rejected");
       store.setup(code,pin,pin);ok(store.active()&&store.configured(),"owner setup unlocks");
       ok(!store.state().has("enrollment_hash")&&!store.state().toString().contains(pin),"no plaintext PIN or reusable enrollment code");
@@ -76,6 +79,20 @@ public class ParentModeInstrumentation extends Instrumentation {
       ok(claim.getString("purpose").equals("workout_generation")&&claim.getJSONObject("request").getString("request_id").equals("synthetic-generation"),"generation authorization binds exact request and purpose");
       ok(!claim.has("plan_id")&&!claim.has("approved"),"generation authorization cannot act as plan approval");
       store.lock();denied(()->store.signGeneration(generationRequest),"locked owner cannot sign a model request");
+      ok(store.pinRequired(),"existing installation retains PIN protection by default");
+      denied(()->store.setPinRequired(false),"disabling configured PIN requires authentication");
+      denied(()->store.openWithoutPin(),"PIN-protected review cannot bypass authentication");
+      store.login(pin);store.setPinRequired(false);
+      ok(!store.active()&&!store.pinRequired(),"disabling PIN relocks existing session");
+      ParentStore optional=new ParentStore(context,namespace);
+      ok(!optional.pinRequired(),"optional PIN choice survives reopening");
+      ok(optional.verify(optional.signGeneration(generationRequest)).getString("purpose").equals("workout_generation"),"PIN-free generation retains signed request binding");
+      denied(()->optional.approve("bundle-v1","test-child","test-plan",1,"content-v1","constraints-v1"),"PIN-free generation does not open parent review");
+      int receiptsBeforeOptional=optional.receipts().length();optional.openWithoutPin();
+      ok(optional.active()&&optional.receipts().length()==receiptsBeforeOptional,"PIN-free parent review creates no automatic approval");
+      optional.lock();optional.setPinRequired(true);
+      denied(()->optional.signGeneration(generationRequest),"reenabling PIN protects generation immediately");
+      denied(()->optional.openWithoutPin(),"reenabling PIN protects child review immediately");
       store.login(pin);store.touched=SystemClock.elapsedRealtime()-ParentStore.SESSION_MS;
       denied(()->store.approve("bundle-v1","test-child","test-plan",1,"content-v1","constraints-v1"),"idle session expired");
       store.login(pin);store.changePin(newPin,newPin);store.lock();denied(()->store.login(pin),"old PIN invalid after change");store.login(newPin);
@@ -87,6 +104,14 @@ public class ParentModeInstrumentation extends Instrumentation {
       final Throwable[] uiFailure={null};
       runOnMainSync(()->{try{
         activity.parents=store;activity.parentMode=new ParentMode(activity,store);
+        activity.parentMode.settings();
+        android.app.AlertDialog settings=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
+        android.widget.CheckBox protect=findCheck(settings.getWindow().getDecorView());
+        ok(protect!=null&&protect.isChecked(),"PIN settings display current protection");
+        protect.setChecked(false);settings.getButton(-1).performClick();
+        ok(!store.pinRequired()&&!store.active(),"settings save explicit PIN opt-out and relock");
+        activity.parentMode.open();
+        ok(!store.pinRequired()&&store.active(),"child plan review opens without PIN when opted out");
         activity.parentMode.reviewPlan("test-child","ui-plan",1);
         android.app.AlertDialog reviewDialog=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
         android.widget.Button previewButton=findButton(reviewDialog.getWindow().getDecorView(),"Importvorschau");
@@ -113,6 +138,7 @@ public class ParentModeInstrumentation extends Instrumentation {
         callActivityOnPause(activity);ok(!store.active()&&activity.parentMode.dialogs.isEmpty(),"leaving locks and dismisses private views");activity.finish();
       }catch(Throwable failure){uiFailure[0]=failure;}});
       if(uiFailure[0]!=null)throw new AssertionError("Parent UI lifecycle",uiFailure[0]);
+      store.setPinRequired(true);
       store.login(newPin);
       JSONObject expired=review(device,System.currentTimeMillis()/1000-1);ParentStore.write(new File(store.root,"review.json"),envelope(store,expired).toString());
       denied(()->store.approve("bundle-v1","test-child","test-plan",1,"content-v1","constraints-v1"),"expired source cannot approve");

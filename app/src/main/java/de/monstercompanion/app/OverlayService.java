@@ -290,7 +290,7 @@ public class OverlayService extends Service {
       family.setOnClickListener(v -> startActivity(new android.content.Intent(this, FamilyActivity.class)
           .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
       details.addView(family);
-      TextView parent = text("Elternmodus entsperren", 12, 0xffb6ccc2);
+      TextView parent = text("Elternmodus öffnen", 12, 0xffb6ccc2);
       parent.setPadding(dp(7), dp(12), dp(7), dp(8));
       parent.setOnClickListener(v -> startActivity(new android.content.Intent(this, FamilyActivity.class)
           .putExtra("open_parent_mode", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));

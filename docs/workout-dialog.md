@@ -1,6 +1,6 @@
 # Trainingsdialog · Native Flow 0.9.0
 
-Seit 0.7.0 kann der Dialog per PIN autorisierte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Seit 0.8.0 verwendet die Ansicht [Native Flow](native-flow.md) mit direkter Fokusauswahl und ausklappbaren Zusatzwünschen. Die folgenden Eingabedaten bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
+Seit 0.7.0 kann der Dialog ausdrücklich angeforderte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Seit 0.8.0 verwendet die Ansicht [Native Flow](native-flow.md) mit direkter Fokusauswahl und ausklappbaren Zusatzwünschen. Die folgenden Eingabedaten bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
 
 Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der Einrichtung und im gewählten Erwachsenenprofil. Die Profilwahl steht oben ausdrücklich sichtbar; das zuletzt gewählte Profil bzw. anfangs der lokale Kontoinhaber wird vorgeschlagen. Das Speediance-Konto wird dadurch nicht gewechselt.
 
@@ -19,7 +19,7 @@ Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der E
 
 „Entwurf anfordern“ speichert diese Angaben vollständig und profilgebunden als lokalen Trainingswunsch. Die Auswahlwerte bleiben je Erwachsenenprofil für den nächsten Wunsch erhalten. Freitext gehört ausschließlich zur konkreten Anfrage und wird nicht als dauerhafte Profilvorgabe übernommen. Der Dialog setzt keine Trainingslast und startet kein Training.
 
-**ChatGPT-Planer angebunden:** Wenn der lokale Helfer verbunden ist, bestätigt der Kontoinhaber „Mit ChatGPT Entwurf erstellen“ mit seiner PIN. Geprüfte Erwachsenen-Entwürfe erscheinen anschließend als Vorschau. Ohne Verbindung werden weiterhin nur lokale Wünsche gespeichert. Zubehör-Kombinationen werden zur Umbaupräferenz mitgegeben, ohne mathematische Optimierung zu versprechen. Die Historienoption bleibt deaktiviert, weil noch kein verifizierter Trainingsverlaufsvertrag angebunden ist. Ein Muskel-Snapshot oder eine frühere Anfrage wird nicht als tatsächlich absolviertes Training ausgegeben.
+**ChatGPT-Planer angebunden:** Wenn der lokale Helfer verbunden ist, wählt der Kontoinhaber „Entwurf erstellen“. Der PIN-Schutz ist seit 0.10.2 optional; bei aktiviertem Schutz wird zusätzlich die PIN abgefragt. Geprüfte Erwachsenen-Entwürfe erscheinen anschließend als Vorschau. Ohne Verbindung werden weiterhin nur lokale Wünsche gespeichert. Zubehör-Kombinationen werden zur Umbaupräferenz mitgegeben, ohne mathematische Optimierung zu versprechen. Die Historienoption bleibt deaktiviert, weil noch kein verifizierter Trainingsverlaufsvertrag angebunden ist. Ein Muskel-Snapshot oder eine frühere Anfrage wird nicht als tatsächlich absolviertes Training ausgegeben.
 
 ## Ablage und Übernahme
 

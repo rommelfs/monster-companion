@@ -21,6 +21,10 @@ final class OwnerGate {
   void request(String purpose,Action action){
     if(busy||!foreground)return;
     try {
+      if(!parent.pinRequired()) {
+        try{action.run();}finally{parent.lock();}
+        return;
+      }
       if(!parent.configured()) {
         new AlertDialog.Builder(activity,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle("Kontoinhaber-PIN einrichten")
             .setMessage("Bestätige die Nutzung deines ChatGPT-Plans mit deiner PIN aus dem Elternmodus. Richte sie dort einmalig ein.")
@@ -45,6 +49,6 @@ final class OwnerGate {
           });
         },"owner-request-authorization").start();
       });
-    }catch(Exception unavailable){parent.lock();}
+    }catch(Exception unavailable){parent.lock();new AlertDialog.Builder(activity).setTitle("Anfrage nicht gespeichert").setMessage("Bitte die Verbindung und die PIN-Einstellungen prüfen und erneut versuchen.").setPositiveButton("Schließen",null).show();}
   }
 }
