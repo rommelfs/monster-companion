@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 from family_planner import FamilyStore,FamilyError,encoded,private_file,sync_device
 from chatgpt_auth import ChatGPT,ChatGPTError,atomic_private,DEFAULT_ROOT
 from chatgpt_planner import generate,request_status,verify_generation_authorization
+from speediance_api import ApiReadError
 REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
 
 
@@ -45,6 +46,9 @@ def fingerprint(store):
                   'SELECT plan_id,version,status,content_hash,approval_constraints_hash FROM plans ORDER BY plan_id,version',
                   'SELECT request_id,status FROM workout_requests ORDER BY request_id'):
         for row in store.db.execute(query):h.update(encoded(list(row)).encode())
+    from history_weights import table_exists
+    if table_exists(store):
+        for row in store.db.execute('SELECT profile_id,plan_id,version,data FROM plan_weight_history ORDER BY profile_id,plan_id,version'):h.update(encoded(list(row)).encode())
     return h.hexdigest()
 
 
@@ -66,11 +70,20 @@ def friendly(value):
 def job(db_path,adb_path,serial,key,request_id):
     store=FamilyStore(db_path);store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
     try:
-        request=store.db.execute('SELECT profile_id FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
+        request=store.db.execute('SELECT profile_id,payload FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
         if not request:raise FamilyError('unknown_workout_request')
         def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat(),profile_id=request['profile_id'])
         refresh()
+        from history_weights import device_reader,refresh_candidates,refresh as refresh_weights
+        history_reader=None
+        try:
+            history_reader=device_reader(store,request['profile_id'],adb_path,serial)
+            refresh_candidates(store,request['profile_id'],json.loads(request['payload'])['options'],history_reader)
+        except (ApiReadError,FamilyError,OSError,TimeoutError):pass
         plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh)
+        try:
+            if history_reader is not None:refresh_weights(store,plan['profile_id'],plan['plan_id'],plan['version'],history_reader)
+        except (ApiReadError,FamilyError,OSError,TimeoutError):pass  # Draft remains; preview explicitly leaves weights unresolved.
         return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises'])}
     except Exception as error:
         value=code(error)

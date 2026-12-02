@@ -17,11 +17,22 @@ from pathlib import Path
 import secrets
 import sqlite3
 import uuid
+import re
+import unicodedata
 
 MAX_SNAPSHOT_AGE = timedelta(hours=24)
 KINDS = {'push', 'pull', 'legs', 'upper_body', 'core', 'full_body', 'custom'}
 KIND_MUSCLES = {'push': {2, 3, 4, 7}, 'pull': {1, 5, 6, 12, 14, 17},
                 'legs': {8, 9, 10, 13, 15}}
+
+
+def core_or_unclear(exercise):
+    """Conservative draft exclusion, not a medical promise of zero stabilisation."""
+    muscles=set((exercise.get('main_muscle_ids') or [])+(exercise.get('auxiliary_muscle_ids') or []))
+    title=unicodedata.normalize('NFKC',exercise.get('title','')).casefold()
+    return (not exercise.get('metadata_complete') or bool(muscles&{11,16,17})
+            or exercise.get('training_part_id') in {17,18}
+            or bool(re.search(r'\b(?:bauch\w*|abdominal\w*|abs|core|rumpf\w*|crunch\w*|plank\w*|sit[ -]?ups?|dead[ -]?bug|tote[rn]?\s+käfer|russian\s+twist|pallof|holzfäller\w*|wood[ -]?chop|beinheben|knieheben|knee\s+raise|unterarmstütz|seitstütz|hüftheben|beckenheben|brücke\w*|hip[ -]?thrust|glute[ -]?bridge|hollow\w*|mountain\s+climber|bird[ -]?dog)\b',title)))
 
 
 class FamilyError(ValueError):
@@ -128,7 +139,7 @@ def normalized_snapshot(context, profile):
 
 
 def clean_plan(payload, role):
-    if not isinstance(payload, dict) or set(payload) - {'name', 'kind', 'duration_minutes', 'exercises'}:
+    if not isinstance(payload, dict) or set(payload) - {'name', 'kind', 'duration_minutes', 'exercises','avoid_core'}:
         raise FamilyError('Unsupported plan fields; approval metadata is never accepted from a draft')
     kind, duration = payload.get('kind'), payload.get('duration_minutes')
     if kind not in KINDS or type(duration) is not int or not 1 <= duration <= 180:
@@ -159,7 +170,9 @@ def clean_plan(payload, role):
                                    else f'{kind.replace("_", " ").title()} · {duration} Minuten')
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
         raise FamilyError('Invalid plan name')
-    return {'name': name.strip(), 'kind': kind, 'duration_minutes': duration, 'exercises': clean}
+    if 'avoid_core' in payload and type(payload['avoid_core']) is not bool:raise FamilyError('Explicit core exclusion required')
+    return {'name': name.strip(), 'kind': kind, 'duration_minutes': duration, 'exercises': clean,
+            **({'avoid_core':payload['avoid_core']} if 'avoid_core' in payload else {})}
 
 
 REQUEST_KINDS={'push','pull','legs','upper_body','core','full_body'}
@@ -167,12 +180,13 @@ REQUEST_KINDS={'push','pull','legs','upper_body','core','full_body'}
 
 def clean_workout_options(value):
     fields={'duration_minutes','warm_up','cool_down','kind','low_setup','rest_seconds','notes'}
-    if not isinstance(value,dict) or set(value)!=fields:
+    if not isinstance(value,dict) or not fields<=set(value) or set(value)-fields-{'avoid_core'}:
         raise FamilyError('Unsupported workout request options')
     if type(value['duration_minutes']) is not int or value['duration_minutes'] not in range(15,181,15):
         raise FamilyError('Duration must use 15-minute steps from 15 to 180')
     if any(type(value[k]) is not bool for k in ('warm_up','cool_down','low_setup')):
         raise FamilyError('Explicit warm-up, cool-down and setup choices required')
+    if 'avoid_core' in value and type(value['avoid_core']) is not bool:raise FamilyError('Explicit core exclusion required')
     if not isinstance(value['kind'],str) or value['kind'] not in REQUEST_KINDS:
         raise FamilyError('Training kind is unavailable; verified history is not connected yet')
     if type(value['rest_seconds']) is not int or value['rest_seconds'] not in (0,15,30,45,60,90,120):
@@ -375,6 +389,8 @@ class FamilyStore:
         for entry in content['exercises']:
             key = entry['movement_id']
             exercise = catalog.get(key)
+            if content.get('avoid_core') is True and (not exercise or core_or_unclear(exercise)):
+                issues.append({'code':'core_excluded','movement_id':key})
             if key in ctx['blocked_movement_ids']:
                 issues.append({'code': 'movement_excluded', 'movement_id': key})
             if not exercise or exercise['metadata_complete'] is not True:

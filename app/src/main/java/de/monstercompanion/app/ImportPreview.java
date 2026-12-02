@@ -38,6 +38,7 @@ final class ImportPreview {
     body.addView(NativeFlow.heading(a,preview.getString("name"),28));
     JSONArray rows=preview.getJSONArray("exercises");
     body.addView(line(a,preview.getInt("duration_minutes")+" Minuten · "+rows.length()+" Übungen · Version "+preview.getInt("version"),14,NativeFlow.MUTED));
+    if(preview.optBoolean("avoid_core"))body.addView(line(a,"Ohne Bauch-/Core-Übungen",14,NativeFlow.TEXT));
     boolean fresh=preview.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;
     boolean approved=fresh&&preview.optBoolean("approval_current");
     body.addView(line(a,ImportPreviewText.approval(preview.optBoolean("parent_approval_required"),preview.optBoolean("approved"),approved),14,approved?NativeFlow.MUTED:NativeFlow.WARNING));
@@ -45,9 +46,10 @@ final class ImportPreview {
     LinkedHashSet<String> notices=new LinkedHashSet<>();JSONArray issues=preview.optJSONArray("blockers");
     if(issues!=null)for(int i=0;i<issues.length();i++){
       JSONObject issue=issues.getJSONObject(i);String code=issue.optString("code");
-      if(code.equals("movement_excluded")||code.equals("muscle_excluded"))notices.add("Dieser Plan enthält eine ausgeschlossene Übung oder Muskelregion. Vor Verwendung überarbeiten.");
+      if(code.equals("movement_excluded")||code.equals("muscle_excluded")||code.equals("core_excluded"))notices.add("Dieser Plan enthält eine ausgeschlossene Übung oder Muskelregion. Vor Verwendung überarbeiten.");
       else if(code.equals("muscle_metadata_unknown"))notices.add("Bei mindestens einer Übung sind die Muskelangaben unvollständig.");
       else if(code.equals("restriction_coverage_unknown"))notices.add("Die Muskelangaben einer Übung sind zu ungenau, um deine Ausschlüsse zu prüfen. Plan vor Verwendung überarbeiten.");
+      else if(code.equals("weight_confirmation_required"))notices.add("Historische Gewichte prüfen; fehlende Gewichte vor einer Übernahme bestätigen.");
       else if(code.equals("exercise_field_unresolved"))notices.add("Einzelne Satz-, Phasen- oder Zubehörangaben müssen noch ergänzt bzw. bestätigt werden.");
       else if(code.equals("approval_constraints_changed"))notices.add("Die Profilhinweise haben sich seit der Freigabe geändert. Bitte erneut prüfen.");
       else if(code.equals("complaint_review_required")||code.equals("complaint_processing_state_unknown")||code.equals("restriction_source_unavailable")||code.equals("sync_required"))notices.add("Die Profilhinweise müssen aktualisiert bzw. geprüft werden.");
@@ -67,6 +69,9 @@ final class ImportPreview {
       LinearLayout exercise=NativeFlow.column(a),header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,NativeFlow.dp(a,10),0,NativeFlow.dp(a,10));header.setMinimumHeight(NativeFlow.dp(a,60));
       TextView index=line(a,String.format(java.util.Locale.ROOT,"%02d",i+1),12,NativeFlow.MUTED);header.addView(index,new LinearLayout.LayoutParams(NativeFlow.dp(a,32),-2));
       LinearLayout labels=NativeFlow.column(a);labels.addView(line(a,title,16,NativeFlow.TEXT));labels.addView(line(a,summary,13,NativeFlow.MUTED));header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+      JSONObject load=row.optJSONObject("load");
+      String loadText=ImportPreviewText.load(load==null?"":load.optString("status"),load==null||load.isNull("weight_kg")?null:load.optDouble("weight_kg",Double.NaN),load==null?null:load.optString("source_date",null));
+      labels.addView(line(a,loadText,13,load!=null&&"not_required".equals(load.optString("status"))?NativeFlow.MUTED:NativeFlow.WARNING));
       TextView chevron=line(a,"⌄",22,NativeFlow.MUTED);chevron.setGravity(Gravity.CENTER);header.addView(chevron,new LinearLayout.LayoutParams(NativeFlow.dp(a,32),-2));
       LinearLayout details=NativeFlow.column(a);details.setPadding(NativeFlow.dp(a,32),0,0,NativeFlow.dp(a,12));details.setVisibility(View.GONE);
       StringBuilder full=new StringBuilder();
@@ -75,6 +80,9 @@ final class ImportPreview {
         JSONObject set=sets.getJSONObject(n);if(n>0)full.append("\n\n");
         full.append(ImportPreviewText.set(n+1,number(set,"repetitions"),number(set,"duration_seconds"),number(set,"rest_seconds")));
       }
+      full.append("\n\n").append(loadText);
+      if(load!=null&&load.optInt("side_count")==2&&number(first,"duration_seconds")!=null)full.append("\nDie Satzzeit gilt für beide Seiten zusammen, hälftig je Seite.");
+      if(load!=null&&"history_reference".equals(load.optString("status"))){full.append("\nQuelle: letzter passender, vollständig absolvierter Satz");if(load.optBoolean("target_dosage_changed"))full.append("\nSatzvorgabe weicht vom Verlauf ab · Gewicht ist eine Referenz, keine neue Lastfreigabe.");}
       if(sets.length()>100)full.append("\nWeitere Sätze können hier nicht vollständig angezeigt werden. Bitte Plan prüfen.");
       details.addView(line(a,full.toString(),15,NativeFlow.TEXT));
       header.setClickable(true);header.setFocusable(true);header.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x20ffffff),null,null));
@@ -85,7 +93,7 @@ final class ImportPreview {
     }
     if(rows.length()>100)body.addView(line(a,"Die Übungsliste ist zu lang für eine vollständige Vorschau. Bitte Plan prüfen.",14,NativeFlow.WARNING));
     NativeFlow.gap(body,20);
-    TextView caveats=line(a,"Gewicht, Einheit, Seitenzuordnung und Widerstandsmodus sind noch nicht bestätigt. Es werden keine Standardgewichte übernommen. Speichern und vollständiges Rücklesen testen wir später am Gym Monster.",14,NativeFlow.WARNING);
+    TextView caveats=line(a,"Gewichtsreferenzen stammen aus vollständig absolvierten Speediance-Sätzen derselben Übung und Konfiguration. Datum und geänderte Satzvorgaben prüfen. Fehlende Werte bleiben offen; es werden keine Standardgewichte ergänzt. Die Vorschau aktiviert keine Last.",14,NativeFlow.WARNING);
     body.addView(disclosure(a,"Vor dem Import noch zu klären",caveats));
     NativeFlow.gap(body,10);body.addView(line(a,"Nur Vorschau · noch kein Import",14,NativeFlow.MUTED));body.addView(line(a,"Diese Ansicht erteilt keine Freigabe und startet kein Training.",13,NativeFlow.MUTED));
     LinearLayout frame=NativeFlow.column(a);frame.setBackground(NativeFlow.background(a,NativeFlow.PANEL,24));

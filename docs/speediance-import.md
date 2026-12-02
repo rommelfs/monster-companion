@@ -1,5 +1,7 @@
 # Speediance-Import vorbereiten
 
+**Ergänzung 0.10.1:** [Historische Gewichtsreferenzen](historical-weights.md) sind jetzt in der privaten Vorschau verfügbar. Passende Werte werden mit Quelldatum dargestellt; fehlende oder unklare Gewichte bleiben zur Bestätigung offen. Die allgemeine Importausführung bleibt gesperrt.
+
 **Aktueller Live-Stand:** Ein ausdrücklich beauftragter 60-Minuten-Erwachsenenentwurf wurde inzwischen als zwölfteilige persönliche Vorlage gespeichert und im bestätigten Konto reserviert. Vollständiges Rücklesen erfolgreich; Speediance schätzt dieselben Vorgaben auf 68 Minuten. Dieser enge Besitzer-Testweg ist noch kein allgemeiner Overlay-Importer. [Vertrag und Prüfergebnis](speediance-calendar.md).
 
 Der eigene Importvorbereiter `scripts/speediance_import.py` übersetzt eine genaue lokale Planversion in einen privaten Prüfbeleg samt lesbarer Vorschau. Er funktioniert ohne Gym Monster, ADB, Herstellerzugang oder Modellanfrage. Er verändert weder Pläne noch Freigaben. Der vorhandene echte Erwachsenen-Testentwurf wurde mit sieben Übungen vorbereitet; es erfolgte keine Übertragung.

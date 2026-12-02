@@ -64,6 +64,9 @@ def _prepare(store, profile_id, plan_id, version):
     if plan['status'] == 'approved' and plan['approval_constraints_hash'] != ctx['constraints_hash']:
         blockers.append({'code': 'approval_constraints_changed'})
     catalog = {x['movement_id']: x for x in ctx['snapshot']['catalog']}
+    from history_weights import current
+    historical=current(store,profile_id,plan)
+    loads={x['position']:x for x in historical['loads']} if historical else {}
     exercises = []
     # Unapproved child drafts never become transferable content, even in a dry run.
     if profile['role'] != 'child' or plan['status'] == 'approved':
@@ -80,21 +83,25 @@ def _prepare(store, profile_id, plan_id, version):
             for field in missing:
                 blockers.append({'code': 'exercise_field_unresolved', 'exercise': index, 'field': field})
             # Even explicit legacy weight_kg has no verified cable/total or mode meaning.
-            blockers.append({'code': 'load_configuration_unresolved', 'exercise': index})
+            load=loads.get(index)
+            if load is None:blockers.append({'code': 'load_configuration_unresolved', 'exercise': index})
+            elif load['requires_confirmation']:blockers.append({'code':'weight_confirmation_required','exercise':index})
             count = row.get('sets')
             sets = [{'number': n, 'repetitions': row.get('repetitions'),
                      'duration_seconds': row.get('duration_seconds'),
-                     'rest_seconds': row.get('rest_seconds'), 'load': None}
+                    'rest_seconds': row.get('rest_seconds'), 'load': copy.deepcopy(load)}
                     for n in range(1, count + 1)] if type(count) is int else []
             exercises.append({'position': index, 'movement_id': str(row['movement_id']),
                               'title': item.get('title'), 'phase': row.get('phase'),
                               'accessories': item.get('accessories') if item.get('accessories_known') is True else None,
                               'sets': sets,
+                              'load':copy.deepcopy(load),
                               'unmapped_explicit_weight_kg': row.get('weight_kg')})
     return seal({'format': FORMAT, 'schema_version': 1, 'target_version': VERSION,
                  'import_key': key, 'source': source, 'target_account': target,
                  'proposed_template_name': plan['content']['name'] + ' · MC ' + key[:10],
                  'duration_minutes': plan['content']['duration_minutes'],
+                 'avoid_core':plan['content'].get('avoid_core',False),
                  'exercises': exercises, 'blockers': blockers,
                  'execution_supported': False, 'ready_to_write': False,
                  'existing_template_policy': 'never_overwrite; reconcile import_key before retry',
@@ -120,7 +127,8 @@ def device_preview(store, profile_id, plan_id, version):
             'expires_at_epoch': int((parse_time(fetched) + MAX_SNAPSHOT_AGE).timestamp()) if fetched else 0,
             'name': plan['content']['name'], 'version': version,
             'duration_minutes': bundle['duration_minutes'],
-            'exercises': [{k: row[k] for k in ('position', 'title', 'phase', 'accessories', 'sets')}
+            'avoid_core':bundle['avoid_core'],
+            'exercises': [{k: row[k] for k in ('position', 'title', 'phase', 'accessories', 'sets','load')}
                           for row in bundle['exercises']],
             'blockers': copy.deepcopy(bundle['blockers']),
             'ready_to_write': False}
@@ -203,17 +211,22 @@ def render_preview(bundle):
              '**Freigabestatus:** ' + bundle['source']['status'], '',
              'Gewicht, Einheit, Seitenzuordnung und Widerstandsmodus sind noch nicht bestätigt. '
              'Hersteller-Standardgewichte werden nicht stillschweigend übernommen.', '',
-             '| Nr. | Phase | Übung | Kennung | Satzvorgabe | Pause | Zubehör-IDs |',
-             '| --- | --- | --- | --- | --- | --- | --- |']
+             '| Nr. | Phase | Übung | Kennung | Satzvorgabe | Pause | Zubehör-IDs | Gewichtsreferenz |',
+             '| --- | --- | --- | --- | --- | --- | --- | --- |']
     phases = {'warm_up': 'Aufwärmen', 'main': 'Hauptteil', 'cool_down': 'Cool-down'}
     for row in bundle['exercises']:
         sets = row['sets']; first = sets[0] if sets else {}
         dosage = (str(first['repetitions']) + ' Wdh.') if first.get('repetitions') is not None else (str(first['duration_seconds']) + ' s') if first.get('duration_seconds') is not None else 'offen'
         rest = str(first['rest_seconds']) + ' s' if first.get('rest_seconds') is not None else 'offen'
         accessories = ', '.join(map(str, row['accessories'])) if row['accessories'] is not None else 'offen'
+        load=row.get('load')
+        weight='offen · bestätigen'
+        if load and load['status']=='history_reference':
+            weight=f"{load['weight_kg']:g} kg · Verlauf {load['source_date']}, Satz {','.join(map(str,load['source_sets']))} · bestätigen"
+        elif load and load['status']=='not_required':weight='ohne Gerätegewicht'
         lines.append('| ' + ' | '.join(map(cell, [row['position'], phases.get(row['phase'], 'offen'),
                      row['title'] or 'unbekannt', row['movement_id'], str(len(sets)) + ' × ' + dosage,
-                     rest, accessories])) + ' |')
+                     rest, accessories,weight])) + ' |')
     if not bundle['exercises']:
         lines.extend(['', 'Keine Übungsdaten zur Übertragung bereitgestellt. Kinderentwürfe benötigen zuerst die Elternfreigabe.'])
     lines.extend(['', '## Noch zu klären', ''])

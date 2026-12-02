@@ -86,6 +86,29 @@ class GenerationTests(unittest.TestCase):
         plan=p.generate(self.store,self.put(r),client,self.cap,owner_initiated=True)
         titles=[m['title'] for m in client.infer.call_args.args[2]['catalog']]
         self.assertEqual(titles,['Raise']);self.assertEqual(plan['content']['exercises'][0]['movement_id'],5)
+
+    def test_explicit_no_core_is_preserved_in_generated_content_and_request_validation(self):
+        request=self.request();request['options']['avoid_core']=True
+        plan=p.generate(self.store,self.put(request),self.client(),self.cap,owner_initiated=True)
+        self.assertTrue(plan['content']['avoid_core']);self.assertFalse(plan['conflicts']);self.assertEqual(plan['status'],'draft')
+        bad=copy.deepcopy(request['options']);bad['avoid_core']='true'
+        with self.assertRaises(f.FamilyError):f.clean_workout_options(bad)
+
+    def test_variety_rotates_catalog_without_reintroducing_core_and_is_stable_per_request(self):
+        data=fixtures.snapshot(101)
+        data['exercise_catalog']=[{'movement_id':i,'title':'Synthetic '+str(i),'main_muscle_ids':[1],'auxiliary_muscle_ids':[],
+                                  'metadata_complete':True,'training_part_id':13,'accessories':[],'accessories_known':True} for i in range(100,160)]
+        data['exercise_catalog'].append({'movement_id':99,'title':'Dead Bug','main_muscle_ids':[2],'auxiliary_muscle_ids':[], 'metadata_complete':True})
+        self.store.sync(self.ids[101],data);ctx=self.store.context(self.ids[101]);options={'kind':'full_body','avoid_core':True}
+        first=p.candidate_pool(self.store,ctx,options,limit=10,seed='request-a')
+        again=p.candidate_pool(self.store,ctx,options,limit=10,seed='request-a')
+        other=p.candidate_pool(self.store,ctx,options,limit=10,seed='request-b')
+        self.assertEqual(first,again);self.assertNotEqual(first,other);self.assertNotIn(99,{x['movement_id'] for x in first+other})
+        plan=self.store.draft(self.ids[101],{'kind':'full_body','duration_minutes':60,'exercises':[{'movement_id':first[0]['movement_id'],'sets':2,'repetitions':10}]})
+        refreshed=p.candidate_pool(self.store,self.store.context(self.ids[101]),options,limit=10,seed='request-a')
+        self.assertNotIn(first[0]['movement_id'],{x['movement_id'] for x in refreshed})
+        self.assertIn(first[0]['movement_id'],p.recent_suggestion_ids(self.store,self.ids[101]))
+        self.assertFalse(p.recent_suggestion_ids(self.store,self.ids[102]))
     def test_constraint_change_during_inference_rejects_output_without_plan(self):
         client=self.client()
         def infer(*args):self.store.sync(self.ids[101],fixtures.snapshot(101,muscles=[1]));return self.reply()

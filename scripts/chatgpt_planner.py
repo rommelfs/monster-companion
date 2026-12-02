@@ -31,6 +31,12 @@ Nutze ausschließlich choice_id aus dem gegebenen, bereits lokal nach harten Aus
 Der Katalog ist keine medizinische Eignungsprüfung. Beachte zusätzlich excluded_muscle_names:
 Bei ausgeschlossenem Bauch/Abs keine Core- oder Bauchkräftigung auswählen. Bei widersprüchlichen
 Übungstiteln oder unklarer Beteiligung eines ausgeschlossenen Bereichs die Übung weglassen.
+Bei request.avoid_core=true keine Bauch-/Core-Übungen, Rumpfkräftigung oder Rumpfdehnungen auswählen;
+das gilt auch für Aufwärmen und Cool-down. Bevorzuge dann gestützte oder sitzende Kraftübungen.
+Nutze die Vielfalt der zulässigen Bibliothek. Stelle abwechslungsreiche Abfolgen zusammen und meide
+used_in_recent_suggestions=true nach Möglichkeit. Das sind frühere Vorschläge, keine absolvierten Trainings.
+Mische passende bekannte und neue Übungen; eine vorhandene Gewichtshistorie darf die Vielfalt nicht begrenzen.
+Beachte low_setup weiterhin. Verlaufsdaten sind keine medizinische Eignungsprüfung. Lege keine Gewichte fest.
 Jeder ausgewählte Eintrag muss zur gewünschten Trainingsart passen. Wähle eine kompakte, sinnvolle Abfolge.
 Beachte duration_minutes als Gesamtbudget inklusive gewünschtem Aufwärmen und Cool-down. Bei warm_up/cool_down
 true muss eine passende eigene Phase vorhanden sein; bei false darf sie nicht vorkommen.
@@ -64,11 +70,16 @@ def verify_generation_authorization(store,request):
         raise FamilyError('owner_authorization_expired')
 
 
-def candidate_pool(store,ctx,options,limit=180):
+def recent_suggestion_ids(store,profile_id):
+    rows=store.db.execute('SELECT content FROM plans p WHERE profile_id=? AND version=(SELECT MAX(version) FROM plans q WHERE q.profile_id=p.profile_id AND q.plan_id=p.plan_id) ORDER BY created_at DESC LIMIT 3',(profile_id,)).fetchall()
+    return {e['movement_id'] for row in rows for e in json.loads(row[0])['exercises']}
+
+
+def candidate_pool(store,ctx,options,limit=180,*,seed=None):
     kinds={'push':{2,3,4,7},'pull':{1,5,6,12,14,17}}
     groups=defaultdict(list)
     for item in ctx['snapshot']['catalog']:
-        if store._issues(ctx,{'exercises':[{'movement_id':item['movement_id']}]}):continue
+        if store._issues(ctx,{'exercises':[{'movement_id':item['movement_id']}],'avoid_core':options.get('avoid_core',False)}):continue
         part=item.get('training_part_id');kind=options['kind']
         if kind in kinds and not set(item['main_muscle_ids'])&kinds[kind]:continue
         if kind=='upper_body' and part not in {11,12,13,16}:continue
@@ -76,7 +87,10 @@ def candidate_pool(store,ctx,options,limit=180):
         if kind=='legs' and part not in {14,15}:continue
         groups[(part,tuple(item.get('accessories',[])))].append(item)
     # Round-robin metadata groups avoids an alphabetic truncation to the first body part/accessory.
-    queues=[deque(sorted(items,key=lambda x:(x['title'],x['movement_id']))) for _,items in sorted(groups.items(),key=lambda x:repr(x[0]))]
+    recent=recent_suggestion_ids(store,ctx['profile_id'])
+    seed=seed or ctx['profile_id']+':'+str(len(recent))
+    def rank(item):return (item['movement_id'] in recent,hashlib.sha256((seed+':'+str(item['movement_id'])).encode()).hexdigest())
+    queues=[deque(sorted(items,key=rank)) for _,items in sorted(groups.items(),key=lambda x:repr(x[0]))]
     result=[]
     while queues and len(result)<limit:
         for q in list(queues):
@@ -97,7 +111,13 @@ def model_input(store,ctx,options,pool):
     from training_context import recent_history
     recent=recent_history(history)
     kinds=[r['kind'] for r in history.get('records',[]) if r.get('kind')] if recent else []
+    from history_weights import known_groups
+    known=known_groups(store,ctx['profile_id'])
+    suggested=recent_suggestion_ids(store,ctx['profile_id'])
     return {'request':options,'catalog':[{'choice_id':i,'title':item['title'],
+                 'has_completed_history':item['movement_id'] in known,'last_trained_date':known.get(item['movement_id']),
+                 'history_lookup':'confirmed' if item['movement_id'] in known else 'unconfirmed',
+                 'used_in_recent_suggestions':item['movement_id'] in suggested,
                  'accessories':item.get('accessories',[]),'equipment_metadata_known':item.get('accessories_known',False)} for i,item in enumerate(pool)],
             'history_available':recent,
             'excluded_muscle_names':[ctx['snapshot'].get('excluded_muscle_names',{}).get(str(i),'Ausgeschlossener Muskel') for i in ctx['excluded_muscle_ids']],
@@ -134,7 +154,11 @@ def validated_content(reply,pool,options):
     if phases!=sorted(phases,key=order.get) or 'main' not in phases:raise FamilyError('invalid_phase_order')
     for option,phase in [('warm_up','warm_up'),('cool_down','cool_down')]:
         if options[option]!=(phase in phases):raise FamilyError('phase_choice_not_met')
-    return clean_plan({'name':reply['name'],'kind':options['kind'],'duration_minutes':options['duration_minutes'],'exercises':exercises},'adult')
+    if all('duration_seconds' in e for e in exercises):
+        specified=sum(e['sets']*e['duration_seconds']+(e['sets']-1)*e['rest_seconds'] for e in exercises)
+        if specified>options['duration_minutes']*60:raise FamilyError('duration_budget_not_met')
+    return clean_plan({'name':reply['name'],'kind':options['kind'],'duration_minutes':options['duration_minutes'],'exercises':exercises,
+                       **({'avoid_core':True} if options.get('avoid_core') is True else {})},'adult')
 
 
 def response_schema(options):
@@ -182,7 +206,7 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
     if existing:return store.plan(pid,existing[0],existing[1])
     if ctx['blocking_reasons']:raise FamilyError('profile_context_requires_review')
     if (ctx['complaint_review'] or {}).get('mode')=='manual_plans_only':raise FamilyError('manual_plans_only')
-    options=request['options'];pool=candidate_pool(store,ctx,options)
+    options=request['options'];pool=candidate_pool(store,ctx,options,seed=request_id)
     if not pool:raise FamilyError('no_eligible_catalog_movements')
     content_input=model_input(store,ctx,options,pool)
     model,effort=model_policy(client.models(),model)

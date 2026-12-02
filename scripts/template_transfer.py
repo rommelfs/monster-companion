@@ -31,11 +31,13 @@ def csv(value):
     return value.split(',')
 
 
-def timing_patch(content,native,owner_id):
+def timing_patch(content,native,owner_id,*,allow_editor_defaults=False):
     if native.get('createUserId')!=owner_id or not str(native.get('name','')).startswith('MC60 '):fail('Not the owner marked import template')
     if native.get('deviceType')!=1:fail('Unsupported device')
     source=native.get('actionLibraryList');requested=content.get('exercises')
     if not isinstance(source,list) or not isinstance(requested,list) or len(source)!=len(requested):fail('Exercise count changed')
+    if not allow_editor_defaults and any(row.get('isUseDevice')==1 for row in source):
+        fail('Editor defaults are not historical loads; confirm draft weights before template transfer')
     if [x.get('groupId') for x in source]!=[x.get('movement_id') for x in requested]:fail('Exercise order/group mismatch')
     result={k:native.get(k) for k in ROOT_FIELDS};result['totalCapacity']=0;rows=[];mapping=[]
     for index,(exercise,row) in enumerate(zip(requested,source),1):

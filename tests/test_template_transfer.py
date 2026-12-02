@@ -12,6 +12,11 @@ import template_transfer as t
 from speediance_api import ApiReadError
 import test_family_planner as fixtures
 
+def native_fixture_patch(content,native,owner):
+    # Explicit legacy native-editor contract fixtures, not the history workflow.
+    return t.timing_patch(content,native,owner,allow_editor_defaults=True)
+
+
 class TimingMappingTests(unittest.TestCase):
     def data(self):
         content={'exercises':[{'movement_id':7,'phase':'main','sets':2,'duration_seconds':80,'rest_seconds':30}]}
@@ -19,8 +24,12 @@ class TimingMappingTests(unittest.TestCase):
             {'groupId':7,'actionLibraryId':900,'isUseDevice':1,'leftRight':'1,2','weights':'8,9','level':'0,0','sportMode':'1,1',
              'counterweight2':'13,13','percent1rmStr':'65,65','setsAndReps':'12,12','breakTime2':'60,60'}]}
         return content,native
+    def test_editor_defaults_do_not_silently_replace_historical_loads(self):
+        content,native=self.data()
+        with self.assertRaises(ApiReadError):t.timing_patch(content,native,101)
+
     def test_splits_time_not_budget_and_copies_native_load_per_side(self):
-        c,n=self.data();body,mapping=t.timing_patch(c,n,101);r=body['actionLibraryList'][0]
+        c,n=self.data();body,mapping=native_fixture_patch(c,n,101);r=body['actionLibraryList'][0]
         self.assertEqual(r['setsAndReps'],'40,40,40,40');self.assertEqual(r['weights'],'8,9,8,9')
         self.assertEqual(r['leftRight'],'1,2,1,2');self.assertEqual(r['breakTime2'],'0,30,0,30')
         self.assertEqual(r['selectCompletionMethod'],'0,0,0,0');self.assertEqual(r['templatePresetId'],-1)
@@ -35,20 +44,20 @@ class TimingMappingTests(unittest.TestCase):
             elif change=='side':n['actionLibraryList'][0]['leftRight']='0,1'
             elif change=='odd':c['exercises'][0]['duration_seconds']=81
             else:n['actionLibraryList'][0]['weights']=''
-            with self.subTest(change=change),self.assertRaises(ApiReadError):t.timing_patch(c,n,101)
+            with self.subTest(change=change),self.assertRaises(ApiReadError):native_fixture_patch(c,n,101)
     def test_readback_requires_order_dosage_mode_and_personal_weights(self):
-        c,n=self.data();body,_=t.timing_patch(c,n,101);observed=copy.deepcopy(body)
+        c,n=self.data();body,_=native_fixture_patch(c,n,101);observed=copy.deepcopy(body)
         self.assertEqual(t.compare_template(body,observed),[])
         for key in ('setsAndReps','breakTime2','weights','leftRight','selectCompletionMethod'):
             changed=copy.deepcopy(observed);changed['actionLibraryList'][0][key]='wrong'
             self.assertTrue(t.compare_template(body,changed))
     def test_native_time_only_actions_can_omit_redundant_goal_mode(self):
         c,n=self.data();n['actionLibraryList'][0].update(isUseDevice=0,leftRight='0',weights='',level=None,sportMode='1',counterweight2='',percent1rmStr=None)
-        body,_=t.timing_patch(c,n,101);observed=copy.deepcopy(body);row=observed['actionLibraryList'][0];row.pop('selectCompletionMethod');row['completionMethod']=0
+        body,_=native_fixture_patch(c,n,101);observed=copy.deepcopy(body);row=observed['actionLibraryList'][0];row.pop('selectCompletionMethod');row['completionMethod']=0
         self.assertEqual(t.compare_template(body,observed),[])
 
     def test_editor_serializes_native_pounds_without_changing_reviewed_kilograms(self):
-        c,n=self.data();body,_=t.timing_patch(c,n,101);body['actionLibraryList'][0]['weights']='24,11,6,3.5'
+        c,n=self.data();body,_=native_fixture_patch(c,n,101);body['actionLibraryList'][0]['weights']='24,11,6,3.5'
         wire=t.editor_wire_body_kg(body)
         self.assertEqual(wire['actionLibraryList'][0]['weights'],'52.8,24.2,13.2,7.7')
         self.assertEqual(body['actionLibraryList'][0]['weights'],'24,11,6,3.5')
@@ -57,7 +66,7 @@ class TimingMappingTests(unittest.TestCase):
             with self.assertRaises(ApiReadError):t.editor_wire_body_kg(body)
 
     def test_versioned_readback_requires_same_code_and_exact_next_revision(self):
-        c,n=self.data();body,_=t.timing_patch(c,n,101);v=copy.deepcopy(body);v.update(id=6,version=2)
+        c,n=self.data();body,_=native_fixture_patch(c,n,101);v=copy.deepcopy(body);v.update(id=6,version=2)
         v['actionLibraryList'][0]['weights']='8.00,9.0,8,9'
         self.assertEqual(t.compare_template(body,v,previous_version=1),[])
         self.assertIn('id',t.compare_template(body,v))
@@ -93,7 +102,7 @@ class WriteBoundaryTests(unittest.TestCase):
         client.opener.open.assert_not_called();self.assertFalse((self.root/'receipt').exists())
 
     def test_write_signs_transmitted_body_and_receipt_blocks_replay_after_timeout(self):
-        content,native=TimingMappingTests().data();content['exercises'][0]['movement_id']=2;native['actionLibraryList'][0]['groupId']=2;body,_=t.timing_patch(content,native,101)
+        content,native=TimingMappingTests().data();content['exercises'][0]['movement_id']=2;native['actionLibraryList'][0]['groupId']=2;body,_=native_fixture_patch(content,native,101)
         client=Mock(verified=True);client.session.server_type=10;client.session.app_user_id=101
         client.session.token='SYNTHETIC_TOKEN';client.config=WebConfig('example','0','SYNTHETIC_KEY')
         client.get.return_value={'data':native};receipt=self.root/'attempt.json'
@@ -111,7 +120,7 @@ class WriteBoundaryTests(unittest.TestCase):
         marker=receipt.read_text();self.assertNotIn('SYNTHETIC_TOKEN',marker);self.assertNotIn('SYNTHETIC_KEY',marker)
 
     def test_foreign_or_stale_template_is_blocked_before_post(self):
-        c,n=TimingMappingTests().data();body,_=t.timing_patch(c,n,101)
+        c,n=TimingMappingTests().data();body,_=native_fixture_patch(c,n,101)
         client=Mock(verified=True);client.session.server_type=10;client.session.app_user_id=101
         for changed in ({**n,'createUserId':102},{**n,'id':6}):
             client.get.return_value={'data':changed}

@@ -26,6 +26,12 @@ public class ImportPreviewTextTest {
     check(ImportPreviewText.summary(3,8,50,30,true).contains("Angaben prüfen"));
     check(ImportPreviewText.summary(3,8,null,30,false).equals("3 Sätze · unterschiedliche Vorgaben"));
     check(!ImportPreviewText.summary(3,8,null,30,false).contains("8 Wiederholungen"));
+    check(ImportPreviewText.load("history_reference",11.5,"2026-01-01").equals("11,5 kg · Verlauf 2026-01-01 · bestätigen"));
+    check(ImportPreviewText.load("confirmation_required",null,null).equals("Gewicht offen · bitte bestätigen"));
+    check(ImportPreviewText.load("not_required",null,null).equals("Ohne Gerätegewicht"));
+    check(ImportPreviewText.load("history_reference",Double.NaN,"2026-01-01").startsWith("Gewicht offen"));
+    check(ImportPreviewText.load("history_reference",11.0,null).startsWith("Gewicht offen"));
+    check(!ImportPreviewText.load("confirmation_required",null,null).contains("0 kg"));
     System.out.println("PASS "+checks+" import-preview display cases");
   }
 }

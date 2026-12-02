@@ -95,6 +95,23 @@ class FamilyTests(unittest.TestCase):
         self.assertFalse({77,78}&{x['movement_id'] for x in pool})
         with self.assertRaises(f.FamilyError):self.approve(checked)
 
+    def test_explicit_no_core_survives_plan_storage_and_checks_titles_and_accessory_muscles(self):
+        pid=self.ids[101];data=snapshot(101)
+        data['exercise_catalog'].extend([
+            {'movement_id':91,'title':'Dead Bug','main_muscle_ids':[2],'auxiliary_muscle_ids':[], 'metadata_complete':True},
+            {'movement_id':92,'title':'Synthetic pull','main_muscle_ids':[1],'auxiliary_muscle_ids':[17], 'metadata_complete':True}])
+        self.store.sync(pid,data)
+        for key in (3,91,92):
+            plan=self.store.draft(pid,{**payload(key),'avoid_core':True})
+            self.assertTrue(plan['content']['avoid_core']);self.assertFalse(plan['selectable'])
+            self.assertIn('core_excluded',[x['code'] for x in plan['conflicts']])
+        normal=self.store.draft(pid,{**payload(2),'avoid_core':True});self.assertFalse(normal['conflicts'])
+        from chatgpt_planner import candidate_pool
+        self.assertFalse({3,91,92}&{x['movement_id'] for x in candidate_pool(self.store,self.store.context(pid),{'kind':'full_body','avoid_core':True})})
+        with self.assertRaises(f.FamilyError):self.store.draft(pid,{**payload(2),'avoid_core':'true'})
+        for title in ('Langhantel-Hüftheben','Glute Bridge','Unterarmstütz','Rumpfrotation'):
+            self.assertTrue(f.core_or_unclear({'title':title,'main_muscle_ids':[10],'auxiliary_muscle_ids':[],'metadata_complete':True}))
+
     def test_child_suggestions_never_expose_unapproved_drafts(self):
         for uid in (201,202):
             p=self.draft(uid)

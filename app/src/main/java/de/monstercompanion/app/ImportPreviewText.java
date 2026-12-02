@@ -2,6 +2,12 @@ package de.monstercompanion.app;
 
 /** Display missing and ambiguous dosage explicitly; never invent manufacturer defaults. */
 final class ImportPreviewText {
+  static String load(String status,Double weight,String date){
+    if("not_required".equals(status))return "Ohne Gerätegewicht";
+    if("history_reference".equals(status)&&weight!=null&&Double.isFinite(weight)&&weight>0&&date!=null&&date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+      return String.format(java.util.Locale.GERMAN,"%s kg · Verlauf %s · bestätigen",new java.math.BigDecimal(weight.toString()).stripTrailingZeros().toPlainString().replace('.',','),date);
+    return "Gewicht offen · bitte bestätigen";
+  }
   static String phase(String phase){
     if("warm_up".equals(phase))return "Aufwärmen";
     if("main".equals(phase))return "Hauptteil";
