@@ -31,7 +31,9 @@ READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
                         '/mobile/muscleLoad/detail', '/mobile/userHealth/recovery/detailByDate',
                         '/app/userInjuryMuscleLimit/list',
                         '/app/userInjuryMuscleLimit/getInjuryHistoryText',
-                        '/app/v3/report/userTrainingDataRecord'})
+                        '/app/v3/report/userTrainingDataRecord',
+                        '/app/v4/trainingCalendar/month',
+                        '/app/v4/trainingCalendar/dayDataWithTrainingGoal'})
 INJURY_READS = {
     'body_exclusions': '/app/userInjuryMuscleLimit/list',
     'other_discomfort': '/app/userInjuryMuscleLimit/getInjuryHistoryText',
@@ -130,6 +132,20 @@ def validate_read(path, params):
                 raise ValueError()
         except ValueError:
             raise ApiReadError('Invalid health-data date') from None
+    elif path == '/app/v4/trainingCalendar/month':
+        month=params.get('date')
+        if set(params)!={'date'} or not isinstance(month,str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}',month):
+            raise ApiReadError('An explicit calendar month YYYY-MM is required')
+        try:date.fromisoformat(month+'-01')
+        except ValueError:raise ApiReadError('Invalid calendar month') from None
+    elif path == '/app/v4/trainingCalendar/dayDataWithTrainingGoal':
+        day=params.get('dateStr')
+        # The installed Gym client hardcodes integer 1 (Smi 2), not a mobile enum guess.
+        if set(params)!={'dateStr','deviceType'} or type(params['deviceType']) is not int or params['deviceType']!=1 or not isinstance(day,str):
+            raise ApiReadError('Explicit calendar day and verified Gym deviceType required')
+        try:
+            if date.fromisoformat(day).isoformat()!=day:raise ValueError()
+        except ValueError:raise ApiReadError('Invalid calendar day') from None
     elif path == '/app/v3/report/userTrainingDataRecord':
         if set(params)!={'startDate','endDate','trainTypes'} or params['trainTypes']!='':
             raise ApiReadError('Explicit bounded history window and unfiltered trainTypes required')
@@ -139,6 +155,39 @@ def validate_read(path, params):
         except (ValueError,TypeError):raise ApiReadError('Invalid training history window') from None
     elif params:
         raise ApiReadError('Unexpected account query parameters')
+
+
+CALENDAR_ENTRY_FIELDS = frozenset({
+    'code','templateId','templateReservationId','courseReservationId','courseId','courseCode',
+    'deviceType','isTemporary','isReservation','isFinish','title','courseTitle','durationMinute',
+    'courseDurationMinute','trainingPlanType','trainingDayType','trainingId','trainingInfoType',
+    'type','sourceId','sourceType',
+})
+
+
+def project_calendar(data, *, month):
+    """Keep only reconstructed calendar fields; unknown shapes are not an empty calendar."""
+    days=data if month else [data]
+    if not isinstance(days,list) or (not month and not isinstance(data,dict)):
+        return {'status':'unsupported_shape'}
+    result=[]
+    for item in days:
+        date_key='date' if month else 'dateStr'
+        if not isinstance(item,dict) or not isinstance(item.get(date_key),str) or not isinstance(item.get('trainingPlanList'),list):
+            return {'status':'unsupported_shape'}
+        entries=[]
+        for entry in item['trainingPlanList']:
+            if not isinstance(entry,dict):return {'status':'unsupported_shape'}
+            selected={}
+            for key in CALENDAR_ENTRY_FIELDS & entry.keys():
+                value=entry[key]
+                if value is not None and type(value) not in (int,bool,str):return {'status':'unsupported_field_type'}
+                if isinstance(value,str) and len(value)>1024:return {'status':'unsupported_field_size'}
+                selected[key]=value
+            if not selected:return {'status':'unsupported_entry_shape'}
+            entries.append(selected)
+        result.append({date_key:item[date_key],'trainingPlanList':entries})
+    return {'status':'recognized_model_shape','days':result,'entry_semantics_verified':False}
 
 
 class ProfileApi:
@@ -190,6 +239,18 @@ class ProfileApi:
         if not isinstance(data, dict) or type(data.get('appUserId')) is not int or data['appUserId'] != self.session.app_user_id:
             raise ApiReadError('Returned account does not match the selected profile')
         self.verified = True
+
+    def calendar(self, day):
+        """Read both calendar views for the same freshly verified session; no booking claim."""
+        validate_read('/app/v4/trainingCalendar/dayDataWithTrainingGoal',{'dateStr':day,'deviceType':1})
+        self.verify_account()
+        month=self.get('/app/v4/trainingCalendar/month',{'date':day[:7]})
+        daily=self.get('/app/v4/trainingCalendar/dayDataWithTrainingGoal',{'dateStr':day,'deviceType':1})
+        return {'schema_version':1,'server_type':self.session.server_type,'app_user_id':self.session.app_user_id,
+                'account_verified':True,'requested_date':day,'timezone':'Europe/Berlin',
+                'month_data':project_calendar(month.get('data'),month=True),
+                'day_data':project_calendar(daily.get('data'),month=False),
+                'calendar_written':False,'reservation_verified':False,'response_semantics_live_verified':False}
 
     def catalog(self):
         records, expected_total, seen = [], None, set()

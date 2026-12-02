@@ -108,3 +108,6 @@ python3 scripts/workout_simulation.py PRIVATE_PREVIEW.json --output diagnostics/
 ```
 
 Er erzeugt einen privaten JSON-Prüfbeleg und eine lesbare Markdown-Vorschau. Überzogenes Zeitbudget wird ausgewiesen; fehlendes Wiederholungstempo führt zu unbekannter Dauer. Er verteilt einen Budgetrest nicht automatisch als Pausen und verändert keine Planvorgaben.
+
+
+Der [Kalender-Schreibweg ist inzwischen statisch rekonstruiert](speediance-calendar.md): Für Vorlagen führt der Reservierungsdialog zu `POST /app/templateReservation` mit vier konkreten Body-Feldern. Ein eigener kontogebundener GET-Probe ist implementiert und nach Wiederherstellung des Gerätezugangs für Monat und Tag erfolgreich live geprüft. Der vollständige Live-Schreib-/Rücklesetest und der allgemeine Vorlagenimport sind weiterhin offen; die Import- und Startbereitschaft bleiben unverändert gesperrt.

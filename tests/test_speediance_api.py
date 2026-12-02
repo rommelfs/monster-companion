@@ -22,6 +22,43 @@ def client(responses=()):
 
 
 class ApiTests(unittest.TestCase):
+    def test_calendar_projection_omits_unrelated_fields_without_assuming_unknown_is_empty(self):
+        data=[{'date':'2026-12-02','privateExtra':'SYNTHETIC_PRIVATE','trainingPlanList':[
+            {'templateId':9223372036854775806,'templateReservationId':'9223372036854775805','isFinish':False,'isReservation':1,'token':'SYNTHETIC_PRIVATE'}]}]
+        v=api.project_calendar(data,month=True)
+        self.assertEqual(v['status'],'recognized_model_shape');self.assertNotIn('SYNTHETIC_PRIVATE',json.dumps(v))
+        self.assertEqual(v['days'][0]['trainingPlanList'][0]['templateId'],9223372036854775806)
+        for bad in (None,{},[{'date':'2026-12-02'}],[{'date':'2026-12-02','trainingPlanList':[{}]}]):
+            self.assertNotEqual(api.project_calendar(bad,month=True)['status'],'recognized_model_shape')
+        self.assertEqual(api.project_calendar([],month=True)['days'],[])
+
+    def test_calendar_reads_verify_exact_account_and_use_only_reconstructed_gets(self):
+        c=client([{'code':0,'data':{'appUserId':123}},{'code':0,'data':[]},{'code':0,'data':{'dateStr':'2026-12-02','trainingPlanList':[]}}])
+        v=c.calendar('2026-12-02');self.assertTrue(v['account_verified']);self.assertFalse(v['calendar_written']);self.assertFalse(v['reservation_verified'])
+        requests=[x.args[0] for x in c.opener.open.call_args_list]
+        self.assertEqual(len(requests),3)
+        self.assertTrue(all(x.get_method()=='GET' and x.get_header('App_user_id')=='123' for x in requests))
+        self.assertTrue(requests[1].full_url.endswith('/app/v4/trainingCalendar/month?date=2026-12'))
+        self.assertTrue(requests[2].full_url.endswith('/app/v4/trainingCalendar/dayDataWithTrainingGoal?dateStr=2026-12-02&deviceType=1'))
+    def test_calendar_refuses_other_account_and_invalid_dates_before_calendar_request(self):
+        c=client([{'code':0,'data':{'appUserId':456}}])
+        with self.assertRaises(api.ApiReadError):c.calendar('2026-12-02')
+        self.assertEqual(c.opener.open.call_count,1)
+        for day in ('2026-02-30','2026-12-2','20261202',None):
+            c=client()
+            with self.assertRaises(api.ApiReadError):c.calendar(day)
+            c.opener.open.assert_not_called()
+    def test_calendar_mutation_and_cross_account_query_fields_stay_outside_read_contract(self):
+        c=client();c.verified=True
+        for path,params in [('/app/templateReservation',{'status':1}),('/app/planTrainingInfo/save',{}),
+                            ('/app/v4/trainingCalendar/month',{'date':'2026-12','appUserId':456}),
+                            ('/app/v4/trainingCalendar/month',{'date':'2026-13'}),
+                            ('/app/v4/trainingCalendar/dayDataWithTrainingGoal',{'dateStr':'2026-12-02','deviceType':True}),
+                            ('/app/v4/trainingCalendar/dayDataWithTrainingGoal',{'dateStr':'2026-12-02','deviceType':2})]:
+            with self.subTest(path=path,params=params):
+                with self.assertRaises(api.ApiReadError):c.get(path,params)
+        c.opener.open.assert_not_called()
+
     def test_planner_catalog_projects_only_required_metadata_and_fails_closed(self):
         rows=[{'id':1,'title':'Example','mainMuscleGroupList':[{'configId':'11'}],
                'auxiliaryMuscleGroupList':[],'weight':20,'token':'PRIVATE'},

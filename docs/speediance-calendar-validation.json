@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "investigated_on": "2026-12-02",
+  "source_version": "3.14.01",
+  "source_library_sha256": "413b2a8f54304d49ef7ef5c636cf77a435f62971c6499679115d4a87859b89cf",
+  "evidence": "static_call_path_and_object_pool",
+  "reservation": {
+    "method": "POST",
+    "path": "/app/templateReservation",
+    "body_fields": [
+      "status",
+      "templateCode",
+      "thatDay",
+      "deviceType"
+    ],
+    "create_branch_status": 1,
+    "date_format": "yyyy-MM-dd",
+    "body_contains_user_id": false,
+    "serializer_entry": "0x25f0a24",
+    "repository_entry": "0x3be0e2c",
+    "http_wrapper_entry": "0x3be0ef0",
+    "post_literal_site": "0x3be0fcc",
+    "path_literal_site": "0x3be1014"
+  },
+  "reads": [
+    {
+      "method": "GET",
+      "path": "/app/v4/trainingCalendar/month",
+      "query_fields": [
+        "date"
+      ],
+      "entry": "0x3b92274"
+    },
+    {
+      "method": "GET",
+      "path": "/app/v4/trainingCalendar/dayDataWithTrainingGoal",
+      "query_fields": [
+        "dateStr",
+        "deviceType"
+      ],
+      "gym_device_type": 1,
+      "entry": "0x3c761ac"
+    }
+  ],
+  "account_verification_path": "/app/userinfo/info",
+  "calendar_wire_semantics_live_verified": false,
+  "reservation_signing_and_permissions_verified": false,
+  "general_template_import_verified": false,
+  "calendar_written": false,
+  "training_started": false,
+  "root_used": false,
+  "parent_approval_changed": false,
+  "read_only_probe_prepared": true,
+  "python_tests_passed": 143,
+  "calendar_gets_live_successful": true,
+  "exact_bound_account_live_verified": true,
+  "month_and_day_empty_model_shapes_live_verified": true,
+  "existing_reservation_field_values_live_verified": false,
+  "device_debug_access_restored": true,
+  "touch_working_confirmed_by_user": true,
+  "touch_failure_cause_confirmed": false
+}

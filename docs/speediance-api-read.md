@@ -70,3 +70,8 @@ Die Tests prüfen unter anderem Kontoabgleich vor Datenabruf, GET-/Pfadbegrenzun
 ## Minimale Katalogprojektion für den Familienplaner
 
 `ProfileApi.context(day, include_catalog=True)` ergänzt die Übungskennung, den Titel und die `configId`-Listen für Haupt-/Nebenmuskeln. Fehlende oder ungültige Zuordnungen erhalten `metadata_complete=false`. Herstellergewichte, Trainingshistorie und weitere Katalogfelder werden nicht übernommen. Der Standardaufruf exportiert den Katalog weiterhin nicht.
+
+
+## Kalender-Leseprüfung vorbereitet
+
+Der strikt lesende Adapter kennt jetzt zusätzlich die statisch belegten v4-Monats- und Tageskalender-Aufrufe der installierten Gym-Version. Ein eigener Probe wählt ein explizit gebundenes Konto und bestätigt es vor beiden GETs. Monats- und Tages-GETs wurden unter einer exakt bestätigten Kontositzung erfolgreich live geprüft; die gelesenen Antworten enthalten keine Einträge. Reservierungs- und Abschlusswerte bleiben deshalb noch ungeprüft. Alle Schreibpfade bleiben außerhalb der Allowlist. Details und genaue Grenzen stehen in der [Kalenderuntersuchung](speediance-calendar.md).
