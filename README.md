@@ -6,6 +6,7 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 
 ## Aktuelle Version
 
+- [Speediance-Importvorbereitung](docs/speediance-import.md): lokale Importbelege und lesbare Vorschau mit exakten Übungs-/Satzdaten, Profilbindung und Elternfreigabeprüfung. Allgemeines Schreiben und Rücklesen werden später am Gerät geprüft.
 - [Offizielle ChatGPT-Anbindung](docs/chatgpt-integration.md) über den lokalen Rechner: per Kontoinhaber-PIN autorisierte Erwachsenen-Anfragen erzeugen ungeprüfte Entwürfe. Profil-Ausschlüsse werden vor und nach der Inferenz geprüft; Gewichte und automatische Freigaben werden nicht erzeugt. Kinderprofile bleiben lokal und benötigen weiterhin Elternfreigaben.
 
 - [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Wünsche und zeigt geprüfte ChatGPT-Entwürfe an. Der Rechner-Helfer muss laufen; die Trainingshistorie bleibt offen.

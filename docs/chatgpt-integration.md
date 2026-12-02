@@ -73,3 +73,5 @@ Lokale Kinderentwürfe, deren Versionen und die vorhandene Elternfreigabe bleibe
 - Live: bestätigte OAuth-Plan-Nutzung, tatsächlich verfügbare Modelle, vollständig abgeschlossene Inferenz, Erwachsenen-Entwurf mit sieben Katalogübungen, null Katalogausschluss-Konflikte, keine Gewichte und keine Freigabe. Vorschau mit allen Phasen am Gerät visuell geprüft.
 
 Eine eigene echte Anfrage direkt am Gerät benötigt noch die persönliche PIN-Einrichtung und Bestätigung des Kontoinhabers. Die lokale Sicherheitsprüfung und die Browseranmeldung ersetzen diesen menschlichen Schritt nicht. Trainingshistorie und allgemeiner Import in Speediance sind weiterhin offen; die Entwürfe liegen zunächst in der Companion-Ablage und Vorschau.
+
+Die [Speediance-Importvorbereitung](speediance-import.md) erstellt inzwischen lokale Prüfbelege und Vorschauen. Der tatsächliche allgemeine Import bleibt vom späteren Gerätetest abhängig.

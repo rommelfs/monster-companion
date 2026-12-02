@@ -46,6 +46,8 @@ Speediance beschreibt das Erstellen eigener Workouts und das Speichern bzw. Teil
 
 ## Ausbau zum allgemeinen Planimport
 
+Die [Offline-Importvorbereitung](speediance-import.md) ist inzwischen implementiert: exakte Planversionen, Kontozuordnung, geordnete Satzdaten, Freigabeprüfung und Rücklesevergleich. Der allgemeine Geräteschreibweg bleibt ausstehend.
+
 1. ChatGPT erstellt einen Planentwurf in einem von uns definierten JSON-Format. Benötigt werden mindestens Vorlagenname, eindeutige Speediance-Übungskennungen, Satzreihenfolge, Wiederholungen oder Zeit, Pause, Zubehör, Widerstandsmodus und ausdrücklich bezeichnete Gewichtseinheit und Seitenzuordnung.
 2. Unser Dienst prüft den Entwurf gegen den tatsächlichen Übungskatalog und unterstützt zunächst nur sicher rekonstruierte Felder. Mehrdeutige Übungsnamen und unbekannte Modi werden zurückgemeldet; es werden keine Übungskennungen erfunden.
 3. Ein eigener Adapter speichert nach Planprüfung eine neue persönliche Speediance-Vorlage. Den bevorzugten Ansatz bildet eine nachvollziehbare Vorlagen-/Synchronisationsschnittstelle mit eigener autorisierter Anmeldung, sofern der Vertrag rekonstruierbar und nutzbar ist. Als Alternative kann die vorhandene Herstelleroberfläche über unsere eigene Bedienungshilfe bedient werden, wenn der Editor die nötigen Felder zugänglich bereitstellt. Der oben dokumentierte Editorweg wurde für die einzelne Testvorlage praktisch bestätigt; ein allgemeiner Feldvertrag steht noch aus.
