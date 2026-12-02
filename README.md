@@ -7,7 +7,7 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 ## Aktuelle Version
 
 - [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Trainingswünsche; KI-Planung und Trainingshistorie sind noch nicht angebunden.
-- Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Das Overlay blendet sich während eigener Dialoge aus. Aus dem Overlay gestartete Dialoge kehren direkt zu Speediance zurück. Schließen per ×, Android-Zurück und Außentipp sind am Gerät per ADB geprüft; die physische Touch-Bestätigung wird separat erfasst.
+- Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Das Overlay blendet sich während eigener Dialoge aus. Aus dem Overlay gestartete Dialoge kehren direkt zu Speediance zurück. Schließen per ×, Android-Zurück und Außentipp sind am Gerät per ADB geprüft; der Nutzer bestätigt zusätzlich Öffnen/Schließen per Touch und anschließend normal bedienbares Speediance.
 
 - Elternprüfung und lokale Planvorschau verarbeiten Speediance-Übungskennungen durchgängig als 64-Bit-Werte. Der isolierte Gerätetest verwendet dafür eine große künstliche Kennung.
 

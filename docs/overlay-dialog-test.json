@@ -33,7 +33,10 @@
   "requests_saved_during_test": 0,
   "plans_approved_during_test": 0,
   "training_or_load_actions": false,
-  "physical_touch_confirmation": "pending_user",
-  "limitations": "ADB input injection and screenshots verify window behavior; they do not prove physical touch hardware operation.",
-  "manufacturer_reforegrounded_after_profile_menu_back": true
+  "physical_touch_confirmation": "confirmed_by_user",
+  "limitations": "ADB tests cover the recorded dismissal routes. The user separately confirmed physical opening/closing and normal Speediance operation afterward; long-term stability is not established by this short test.",
+  "manufacturer_reforegrounded_after_profile_menu_back": true,
+  "physical_touch_confirmed_on": "2026-12-02",
+  "user_confirmed_dialog_opens_and_closes_by_touch": true,
+  "user_confirmed_speediance_remains_normally_usable": true
 }

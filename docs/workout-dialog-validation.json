@@ -9,7 +9,7 @@
   "apk_built": true,
   "device_update_installed_without_launch": false,
   "device_companion_process_left_stopped": false,
-  "new_dialog_touch_validation_on_device": "ADB open/close passed; physical touch confirmation pending",
+  "new_dialog_touch_validation_on_device": "ADB open/close passed; physical opening/closing and subsequent Speediance operation confirmed by user",
   "history_suggestion_enabled": false,
   "chatgpt_generation_connected": false,
   "adult_request_import_requires_explicit_owner_action": true,
