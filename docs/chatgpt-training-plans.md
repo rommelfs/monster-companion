@@ -1,5 +1,7 @@
 # Eigene ChatGPT-Anbindung und Trainingspläne
 
+Seit 0.7.0 erstellt die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) Erwachsenen-Entwürfe im Overlay. Dieses Dokument beschreibt den getrennten früheren Speediance-Vorlagentest und den weiterhin offenen allgemeinen Import.
+
 ## Ergebnis des rootfreien Gerätetests
 
 **Eine persönliche Testvorlage wurde über unseren eigenen Adapter in Speediance gespeichert und nach Verlassen der Seite erneut geöffnet und strukturiert ausgelesen.** Monster Voice, GMVoice und Monster Remote wurden dafür nicht verwendet; Root wurde nicht aktiviert.
@@ -53,7 +55,7 @@ Die Verbindung zu ChatGPT kann über einen **eigenen MCP-Dienst** erfolgen; Mons
 
 Für diesen Codex-Desktop-Zugang kann ein lokaler Dienst den bestehenden autorisierten WLAN-ADB-Zugang verwenden. Für ChatGPT im Web ist die Erreichbarkeit separat einzurichten: OpenAI dokumentiert eigene entfernte MCP-Server und für private Netze einen Secure MCP Tunnel. Das Gym und sein ADB-Port werden dafür nicht öffentlich freigegeben. Konkrete Produkt-/Kontoverfügbarkeit und Authentifizierung sind beim Aufbau zu prüfen: [OpenAI: eigene MCP-Server](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
-Das jetzige Overlay bleibt offline und besitzt weiterhin keine Internetberechtigung. Es wurden weder ein MCP-Server noch ein Netzdienst im Overlay eingerichtet. Der allgemeine Planimport und die ChatGPT-Anbindung sind weiterhin nächste Ausbauschritte; der lokale UI-Speicher-/Lesetest ist bereits erfolgt.
+Das jetzige Overlay bleibt offline und besitzt weiterhin keine Internetberechtigung. Es wurden weder ein MCP-Server noch ein Netzdienst im Overlay eingerichtet. Der allgemeine Planimport bleibt offen; die ChatGPT-Generierung über den lokalen Rechner ist inzwischen angebunden. Der lokale UI-Speicher-/Lesetest ist bereits erfolgt.
 
 ## Nächste technische Schritte
 

@@ -1,6 +1,6 @@
 # Familienprofile und eingeschränkte Trainingsauswahl
 
-## Implementierter Stand: 0.6.0
+## Implementierter Stand: 0.7.0
 
 Der eigene Host-Adapter bindet Familienprofile dauerhaft an `(serverType, appUserId)`. Namen dienen nur der Anzeige. Die vier vorhandenen Konten wurden getrennt synchronisiert; persönliche Kennungen und Gesundheitsdaten bleiben außerhalb des Repositorys. Die Android-App zeigt über „Familientraining“ die Auswahl dieser Profile und einen [PIN-geschützten Elternmodus](parent-mode.md).
 
@@ -92,7 +92,7 @@ adb -s DEVICE:PORT shell mv \
 
 Danach „Familientraining“ in der Einrichtung oder im Detailmenü des Overlays öffnen. Die öffentliche Familienkopie enthält Anzeigenamen, lokale Profilkennungen, Einschränkungshashes, passende freigegebene Pläne und Übungsideen für Erwachsene. Kinder erhalten keine ungeprüften Entwürfe oder neuen Übungsvorschläge. Beschwerdetexte und Rohkennungen der Herstellerkonten fehlen. Der Ablaufzeitpunkt wird aus dem ursprünglichen Quellenabruf berechnet; erneutes Exportieren verlängert alte Quellen nicht.
 
-Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt das Herstellerkonto nicht. Die Kinderansicht zeigt Planvorschauen und startet kein Training. Ein [geschützter Eltern-Freigabedialog](parent-mode.md) ist inzwischen implementiert. Allgemeiner Import in Speediance, automatische Synchronisierung ohne Rechner und ChatGPT-/MCP-Anbindung sind weiterhin offen. Es werden keine Modellanfragen unter einem persönlichen ChatGPT-Konto ausgelöst. Die vorhandenen Speediance-Vorlagen werden nicht automatisch in die neue lokale Bibliothek importiert.
+Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt das Herstellerkonto nicht. Die Kinderansicht zeigt Planvorschauen und startet kein Training. Ein [geschützter Eltern-Freigabedialog](parent-mode.md) ist inzwischen implementiert. Allgemeiner Import in Speediance, automatische Synchronisierung ohne Rechner und ein eigener MCP-Dienst sind weiterhin offen. Die [ChatGPT-Anbindung](chatgpt-integration.md) erstellt inzwischen Erwachsenen-Entwürfe nach konkreter Kontoinhaber-Autorisierung; Kinderprofile bleiben lokal. Die vorhandenen Speediance-Vorlagen werden nicht automatisch in die neue lokale Bibliothek importiert.
 
 ## Prüfung
 
@@ -100,4 +100,4 @@ Die automatisierten Tests verwenden ausschließlich künstliche Profile und prü
 
 ## Lokale Trainingswünsche
 
-Der [einfache Trainingsdialog](workout-dialog.md) erfasst seit 0.6.0 profilgebundene Erwachsenenwünsche einschließlich Dauer, Aufwärmen, Cool-down, Split, Umbaupräferenz, Pausen und zusätzlichem Freitext. Sie liegen getrennt von Planversionen und benötigen eine spätere ausdrückliche Planung. Der bestehende Elternmodus und seine Freigaben werden dadurch nicht umgangen.
+Der [einfache Trainingsdialog](workout-dialog.md) erfasst seit 0.6.0 profilgebundene Erwachsenenwünsche einschließlich Dauer, Aufwärmen, Cool-down, Split, Umbaupräferenz, Pausen und zusätzlichem Freitext. Sie liegen getrennt von Planversionen. Per Kontoinhaber-PIN ausdrücklich autorisierte Erwachsenen-Anfragen können jetzt über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) in Entwürfe umgewandelt werden. Ältere unsignierte Wünsche starten keine Modellaufrufe. Der bestehende Elternmodus und seine Freigaben werden dadurch nicht umgangen.

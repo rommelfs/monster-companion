@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Local owner-controlled ADB worker. Only specifically owner-authorized adult requests use SIWC.
+
+No LAN listener, credential transfer to Android, model tools, training actions or automatic approval.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+from zoneinfo import ZoneInfo
+from family_planner import FamilyStore,FamilyError,encoded,private_file,sync_device
+from chatgpt_auth import ChatGPT,ChatGPTError,atomic_private,DEFAULT_ROOT
+from chatgpt_planner import generate,request_status,verify_generation_authorization
+REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
+
+
+def adb_read(adb,name):
+    p=subprocess.run(adb+['shell','cat',REMOTE+name],capture_output=True,timeout=15)
+    if p.returncode:
+        if b'No such file or directory' in p.stderr:return None
+        raise OSError('Device unavailable')
+    if len(p.stdout)>4000000:raise ValueError('Device file exceeds limit')
+    return json.loads(p.stdout)
+
+
+def publish(adb,name,value):
+    with tempfile.TemporaryDirectory(prefix='monster-planning-') as folder:
+        file=Path(folder)/name;private_file(file,encoded(value))
+        subprocess.run(adb+['push',str(file),REMOTE+name+'.incoming'],capture_output=True,check=True,timeout=20)
+        subprocess.run(adb+['shell','mv',REMOTE+name+'.incoming',REMOTE+name],capture_output=True,check=True,timeout=15)
+
+
+def fingerprint(store):
+    h=hashlib.sha256()
+    for query in ('SELECT profile_id,preferences FROM profiles ORDER BY profile_id',
+                  'SELECT profile_id,data FROM snapshots ORDER BY profile_id',
+                  'SELECT plan_id,version,status,content_hash,approval_constraints_hash FROM plans ORDER BY plan_id,version',
+                  'SELECT request_id,status FROM workout_requests ORDER BY request_id'):
+        for row in store.db.execute(query):h.update(encoded(list(row)).encode())
+    return h.hexdigest()
+
+
+def code(error):
+    value=error.code if isinstance(error,ChatGPTError) else str(error)
+    return value if re.fullmatch('[a-z0-9_]{1,80}',value or '') else 'planning_failed'
+
+
+def friendly(value):
+    if value.startswith('owner_authorization'):return 'Bitte eine neue Anfrage mit deiner PIN bestätigen.'
+    if value in ('sign_in_required','http_401','registration_mismatch'):return 'ChatGPT bitte am Rechner erneut anmelden.'
+    if 'usage' in value:return 'ChatGPT-Nutzungslimit erreicht. Bitte Nutzung verwalten.'
+    if value in ('profile_context_requires_review','profile_changed_during_generation','manual_plans_only'):return 'Die aktuellen Profilhinweise erfordern eine erneute Prüfung.'
+    if value=='child_information_in_notes':return 'Bitte Angaben über Kinder aus dem Freitext entfernen; Kinderprofile bleiben lokal.'
+    if value=='no_eligible_catalog_movements':return 'Für diese Auswahl sind nach den Ausschlüssen keine passenden Übungen verfügbar.'
+    return 'Kein geprüfter Entwurf erstellt. Bitte Auswahl oder Verbindung prüfen und bei Bedarf neu anfordern.'
+
+
+def job(db_path,adb_path,serial,key,request_id):
+    store=FamilyStore(db_path);store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
+    try:
+        def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat())
+        refresh()
+        plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh)
+        return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises'])}
+    except Exception as error:
+        value=code(error)
+        with store.db:
+            store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('blocked' if isinstance(error,FamilyError) else 'error',request_id))
+            store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(request_id,value))
+        return {'draft_ready':False,'error':value}
+    finally:store.close()
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',required=True);p.add_argument('--owner-key',type=Path,required=True)
+    p.add_argument('--db',type=Path,default=Path('diagnostics/family/family.sqlite'));p.add_argument('--adb',default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
+    p.add_argument('--poll-seconds',type=int,default=3);args=p.parse_args()
+    if not 2<=args.poll_seconds<=60:raise SystemExit('Polling interval must be between 2 and 60 seconds')
+    DEFAULT_ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
+    lock_fd=os.open(DEFAULT_ROOT/'bridge.lock',os.O_CREAT|os.O_RDWR,0o600);lock=os.fdopen(lock_fd,'w')
+    try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:raise SystemExit('A Monster Companion planning bridge is already running')
+    key=args.owner_key.read_text().strip();store=FamilyStore(args.db);store._owner(key);store._parent_device()
+    store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
+    # Interrupted paid calls are never automatically repeated after a worker restart.
+    with store.db:
+        interrupted=list(store.db.execute("SELECT request_id FROM workout_requests WHERE status='generating'"))
+        for row in interrupted:
+            store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('error',row[0]))
+            store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(row[0],'generation_interrupted'))
+    adb=[args.adb,'-s',args.serial];client=ChatGPT();last='';future=None
+    started_at=time.time()
+    atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
+    print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        try:
+            while True:
+                stop_file=DEFAULT_ROOT/'bridge-stop.json'
+                if stop_file.exists() and json.loads(stop_file.read_text()).get('at',0)>=started_at:break
+                try:
+                    if future is not None and future.done():print(json.dumps(future.result()),flush=True);future=None
+                    incoming=adb_read(adb,'workout-requests.json')
+                    if incoming is not None:store.import_workout_requests(incoming,key)
+                    # No plan-generation call can import or forge an approval. Only authenticated user receipts are accepted.
+                    approvals=adb_read(adb,'parent-approvals.json')
+                    if approvals is not None:store.import_parent_receipts(approvals,key)
+                    if future is None and client.status()['using_chatgpt_plan']:
+                        for row in store.db.execute("SELECT request_id,payload FROM workout_requests WHERE status IN ('awaiting_planning','awaiting_context') ORDER BY received_at"):
+                            request=json.loads(row['payload'])
+                            try:
+                                if store.profile(request['profile_id'])['role']!='adult':raise FamilyError('child_cloud_generation_disabled')
+                                verify_generation_authorization(store,request)
+                            except FamilyError:
+                                with store.db:store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('awaiting_owner_authorization',row['request_id']))
+                                continue
+                            with store.db:store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('generating',row['request_id']))
+                            future=executor.submit(job,args.db,args.adb,args.serial,key,row['request_id']);break
+                    state=request_status(store)
+                    errors={r[0]:r[1] for r in store.db.execute('SELECT request_id,code FROM planning_errors')}
+                    for row in state:
+                        if row['request_id'] in errors:row['message']=friendly(errors[row['request_id']])
+                    connection=client.status()
+                    publish(adb,'planning-status.json',{'schema_version':1,'updated_at_epoch':int(time.time()),'chatgpt':connection,'requests':state})
+                    current=fingerprint(store)
+                    if current!=last:
+                        publish(adb,'family-profiles.json',store.device_view());publish(adb,'parent-review.json',store.parent_review(key));last=current
+                    atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':True,'updated_at':int(time.time()),'connected':connection['connected']})
+                except Exception as error:
+                    atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':True,'updated_at':int(time.time()),'error':code(error)})
+                    print(json.dumps({'bridge_error':code(error)}),flush=True)
+                time.sleep(args.poll_seconds)
+        finally:
+            atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':False,'updated_at':int(time.time())})
+            store.close();lock.close()
+
+
+if __name__=='__main__':main()

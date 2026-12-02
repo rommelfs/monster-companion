@@ -370,7 +370,10 @@ def planner_catalog(rows):
         main, auxiliary = ids(row.get('mainMuscleGroupList')), ids(row.get('auxiliaryMuscleGroupList'))
         result.append({'movement_id': row['id'], 'title': row.get('title'),
                        'main_muscle_ids': main, 'auxiliary_muscle_ids': auxiliary,
-                       'metadata_complete': bool(main) and auxiliary is not None})
+                       'metadata_complete': bool(main) and auxiliary is not None,
+                       'training_part_id': row.get('trainingPartId2') if type(row.get('trainingPartId2')) is int else None,
+                       'accessories': [int(x) for x in row['accessories'].split(',')] if isinstance(row.get('accessories'),str) and all(x.isdecimal() and int(x)>0 for x in row['accessories'].split(',')) else [],
+                       'accessories_known': isinstance(row.get('accessories'),str) and (row['accessories']=='' or all(x.isdecimal() and int(x)>0 for x in row['accessories'].split(',')))})
     return result
 
 

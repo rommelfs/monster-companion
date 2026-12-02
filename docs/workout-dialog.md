@@ -1,4 +1,6 @@
-# Einfacher Trainingsdialog · 0.6.1
+# Einfacher Trainingsdialog · 0.7.0
+
+Seit 0.7.0 kann der Dialog per PIN autorisierte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Die folgenden Auswahlfelder bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
 
 Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der Einrichtung und im gewählten Erwachsenenprofil. Die Profilwahl steht oben ausdrücklich sichtbar; das zuletzt gewählte Profil bzw. anfangs der lokale Kontoinhaber wird vorgeschlagen. Das Speediance-Konto wird dadurch nicht gewechselt.
 
@@ -17,7 +19,7 @@ Erreichbar über „Training zusammenstellen“ im Overlay-Detailmenü, in der E
 
 „Entwurf anfordern“ speichert diese Angaben vollständig und profilgebunden als lokalen Trainingswunsch. Die Auswahlwerte bleiben je Erwachsenenprofil für den nächsten Wunsch erhalten. Freitext gehört ausschließlich zur konkreten Anfrage und wird nicht als dauerhafte Profilvorgabe übernommen. Der Dialog setzt keine Trainingslast und startet kein Training.
 
-**Noch kein angebundener KI-Planer:** Der Wunsch wartet nach dem Speichern auf Planung. Es entstehen durch diesen Dialog keine Übungsauswahl, Sätze, Gewichte, Freigaben oder ChatGPT-Aufrufe. „Wenig Umbau“ wird als Wunsch übergeben; ein Zubehörvergleich oder eine Umbauoptimierung ist noch nicht implementiert. Die Historienoption bleibt deaktiviert, weil der bestehende profilbezogene Reader keinen verifizierten Trainingsverlaufsvertrag anbietet. Ein Muskel-Snapshot oder eine frühere Anfrage wird nicht als tatsächlich absolviertes Training ausgegeben.
+**ChatGPT-Planer angebunden:** Wenn der lokale Helfer verbunden ist, bestätigt der Kontoinhaber „Mit ChatGPT Entwurf erstellen“ mit seiner PIN. Geprüfte Erwachsenen-Entwürfe erscheinen anschließend als Vorschau. Ohne Verbindung werden weiterhin nur lokale Wünsche gespeichert. Zubehör-Kombinationen werden zur Umbaupräferenz mitgegeben, ohne mathematische Optimierung zu versprechen. Die Historienoption bleibt deaktiviert, weil noch kein verifizierter Trainingsverlaufsvertrag angebunden ist. Ein Muskel-Snapshot oder eine frühere Anfrage wird nicht als tatsächlich absolviertes Training ausgegeben.
 
 ## Ablage und Übernahme
 
@@ -35,7 +37,7 @@ Alternativ kann die Ausgangsdatei in den privaten Diagnoseordner übernommen und
 
 Die lokale Datenbank hält Anfragen getrennt von Plänen und Freigaben. Bekannte vollständige Profilquellen ergeben `awaiting_planning`, noch zu prüfende Quellen `awaiting_context`. Beide Zustände erteilen keine Planfreigabe. Zusätzliche Freitexte ändern weder Herstellerverbote noch die Elternregeln und werden nicht als ausführbare Anweisungen interpretiert. Ein zukünftiger KI-Adapter muss vor der Planung den aktuellen Profilkontext erneut prüfen und darf Freitext nicht als Berechtigung behandeln.
 
-Der Dialog ist zunächst für Erwachsenenprofile vorgesehen. Kinderentwürfe und Freigaben bleiben im bestehenden geschützten Elternablauf. Diese Umsetzung verbindet kein persönliches ChatGPT-Konto und verwendet keine API-Schlüssel.
+Der Dialog ist zunächst für Erwachsenenprofile vorgesehen. Kinderentwürfe und Freigaben bleiben im bestehenden geschützten Elternablauf. Die neue ChatGPT-Verbindung verwendet die offizielle Anmeldung und keine API-Schlüssel. Kinder-Cloudgenerierung ist nicht aktiviert; der Elternmodus bleibt verbindlich.
 
 ## Fenster und Touch-Befund
 

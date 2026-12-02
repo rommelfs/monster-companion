@@ -177,6 +177,12 @@ final class ParentStore {
     require();File external=context.getExternalFilesDir(null);if(external==null)throw new IOException("Abgleichordner fehlt");
     write(new File(external,"parent-approvals.json"),receipts().toString());
   }
+  JSONObject signGeneration(JSONObject request) throws Exception {
+    require();long now=System.currentTimeMillis()/1000;
+    JSONObject claim=new JSONObject().put("purpose","workout_generation").put("device_id",state().getString("device_id"))
+        .put("request",new JSONObject(request.toString())).put("issued_at_epoch",now).put("expires_at_epoch",now+86400);
+    String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));
+  }
   boolean locallyApproved(String profileId,String planId,int version,String constraintsHash) throws Exception {
     JSONArray plans=localPlans(profileId,constraintsHash);
     for(int i=0;i<plans.length();i++){JSONObject p=plans.getJSONObject(i);if(planId.equals(p.getString("plan_id"))&&version==p.getInt("version"))return true;}

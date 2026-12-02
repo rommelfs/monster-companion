@@ -2,11 +2,13 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.6.1.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.7.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
-- [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Trainingswünsche; KI-Planung und Trainingshistorie sind noch nicht angebunden.
+- [Offizielle ChatGPT-Anbindung](docs/chatgpt-integration.md) über den lokalen Rechner: per Kontoinhaber-PIN autorisierte Erwachsenen-Anfragen erzeugen ungeprüfte Entwürfe. Profil-Ausschlüsse werden vor und nach der Inferenz geprüft; Gewichte und automatische Freigaben werden nicht erzeugt. Kinderprofile bleiben lokal und benötigen weiterhin Elternfreigaben.
+
+- [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Wünsche und zeigt geprüfte ChatGPT-Entwürfe an. Der Rechner-Helfer muss laufen; die Trainingshistorie bleibt offen.
 - Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Das Overlay blendet sich während eigener Dialoge aus. Aus dem Overlay gestartete Dialoge kehren direkt zu Speediance zurück. Schließen per ×, Android-Zurück und Außentipp sind am Gerät per ADB geprüft; der Nutzer bestätigt zusätzlich Öffnen/Schließen per Touch und anschließend normal bedienbares Speediance.
 
 - Elternprüfung und lokale Planvorschau verarbeiten Speediance-Übungskennungen durchgängig als 64-Bit-Werte. Der isolierte Gerätetest verwendet dafür eine große künstliche Kennung.
@@ -62,7 +64,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.6.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.7.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
@@ -74,13 +76,15 @@ Der erste durchgängige Test mit BOYA-USB-Mikrofon, deutschen Start-/Pause-Befeh
 
 ## Datenschutz und Umfang
 
-Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-Spracherkennung und speichert keine Audioaufnahmen. Sie verwendet keine GMVoice- oder Monster-Remote-Komponenten. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen.
+Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-Spracherkennung und speichert keine Audioaufnahmen. Sie verwendet keine GMVoice- oder Monster-Remote-Komponenten. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen. Die optionale ChatGPT-Planung läuft auf dem Rechner: Sie sendet zulässige allgemeine Übungsdaten und ausdrücklich bestätigte Erwachsenenwünsche an OpenAI; Credentials, Kinderprofile und rohe Beschwerdetexte bleiben lokal.
 
 Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
-Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Ein eigener lokaler Familienplaner verarbeitet diese Daten inzwischen mit Elternfreigaben und einer Android-Ansicht samt geschützter Elternprüfung. Allgemeiner Speediance-Planimport, automatische Bindung an das aktive Gerätekonto und ChatGPT-Anbindung bleiben offen.
+Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Ein eigener lokaler Familienplaner verarbeitet diese Daten inzwischen mit Elternfreigaben und einer Android-Ansicht samt geschützter Elternprüfung. Die offizielle ChatGPT-Anbindung erzeugt inzwischen Erwachsenen-Entwürfe über den lokalen Helfer. Allgemeiner Speediance-Planimport und automatische Bindung an das aktive Gerätekonto bleiben offen.
 
 ## Weitere Dokumentation
+
+- [ChatGPT: Anmeldung, lokale Verbindung, Ausschlüsse und geschützte Generierung](docs/chatgpt-integration.md)
 
 - [Trainingsdialog: Auswahl, Freitext, lokale Wünsche und Touch-Befund](docs/workout-dialog.md)
 

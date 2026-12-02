@@ -69,6 +69,12 @@ public class ParentModeInstrumentation extends Instrumentation {
       JSONObject forged=envelope(store,review);forged.put("mac","0000");ParentStore.write(new File(external,"parent-review.json"),forged.toString());
       denied(()->store.importInputs(),"tampered review rejected");new File(external,"parent-review.json").delete();
       ok(store.review().getString("bundle_id").equals("bundle-v1"),"valid review preserved on tamper");
+      store.login(pin);
+      JSONObject generationRequest=new JSONObject().put("request_id","synthetic-generation").put("profile_id","synthetic-adult");
+      JSONObject signed=store.signGeneration(generationRequest),claim=store.verify(signed);
+      ok(claim.getString("purpose").equals("workout_generation")&&claim.getJSONObject("request").getString("request_id").equals("synthetic-generation"),"generation authorization binds exact request and purpose");
+      ok(!claim.has("plan_id")&&!claim.has("approved"),"generation authorization cannot act as plan approval");
+      store.lock();denied(()->store.signGeneration(generationRequest),"locked owner cannot sign a model request");
       store.login(pin);store.touched=SystemClock.elapsedRealtime()-ParentStore.SESSION_MS;
       denied(()->store.approve("bundle-v1","test-child","test-plan",1,"content-v1","constraints-v1"),"idle session expired");
       store.login(pin);store.changePin(newPin,newPin);store.lock();denied(()->store.login(pin),"old PIN invalid after change");store.login(newPin);

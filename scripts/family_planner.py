@@ -19,7 +19,7 @@ import sqlite3
 import uuid
 
 MAX_SNAPSHOT_AGE = timedelta(hours=24)
-KINDS = {'push', 'pull', 'legs', 'full_body', 'custom'}
+KINDS = {'push', 'pull', 'legs', 'upper_body', 'core', 'full_body', 'custom'}
 KIND_MUSCLES = {'push': {2, 3, 4, 7}, 'pull': {1, 5, 6, 12, 14, 17},
                 'legs': {8, 9, 10, 13, 15}}
 
@@ -113,7 +113,9 @@ def normalized_snapshot(context, profile):
             except (FamilyError, KeyError):
                 pass
         clean.append({'movement_id': key, 'title': str(item.get('title') or ''),
-                      'main_muscle_ids': main, 'auxiliary_muscle_ids': auxiliary, 'metadata_complete': complete})
+                      'main_muscle_ids': main, 'auxiliary_muscle_ids': auxiliary, 'metadata_complete': complete,
+                      'training_part_id':item.get('training_part_id') if type(item.get('training_part_id')) is int else None,
+                      'accessories':id_list(item.get('accessories',[])), 'accessories_known':item.get('accessories_known') is True})
     freshness = context.get('muscle_freshness', {})
     # The current API has no verified individual measurement time; never rank it as fresh.
     return {'fetched_at': fetched, 'blacklisted_movement_ids': blocked, 'excluded_muscle_ids': excluded,
@@ -133,9 +135,12 @@ def clean_plan(payload, role):
         raise FamilyError('A draft needs explicit catalog exercises')
     clean = []
     for item in exercises:
-        if not isinstance(item, dict) or set(item) - {'movement_id', 'sets', 'repetitions', 'duration_seconds', 'rest_seconds', 'weight_kg'}:
+        if not isinstance(item, dict) or set(item) - {'movement_id', 'sets', 'repetitions', 'duration_seconds', 'rest_seconds', 'weight_kg', 'phase'}:
             raise FamilyError('Unsupported exercise fields')
         row = {'movement_id': positive(item.get('movement_id'))}
+        if 'phase' in item:
+            if item['phase'] not in ('warm_up','main','cool_down'):raise FamilyError('Invalid plan phase')
+            row['phase']=item['phase']
         for key, limit in [('sets', 100), ('repetitions', 1000), ('duration_seconds', 3600), ('rest_seconds', 3600)]:
             if key in item:
                 if type(item[key]) is not int or not (0 if key == 'rest_seconds' else 1) <= item[key] <= limit:
@@ -393,6 +398,8 @@ class FamilyStore:
             content = {'exercises': [{'movement_id': item['movement_id']}]}
             if self._issues(ctx, content):
                 continue
+            if kind=='upper_body' and item.get('training_part_id') not in {11,12,13,16}:continue
+            if kind=='core' and item.get('training_part_id')!=17:continue
             if kind in KIND_MUSCLES and not set(item['main_muscle_ids']) & KIND_MUSCLES[kind]:
                 continue
             result.append({**item, 'use': 'draft_candidate', 'muscle_freshness_status': 'unknown'})
@@ -506,7 +513,7 @@ class FamilyStore:
             raise FamilyError('Invalid workout request batch')
         imported=0
         for request in requests:
-            if not isinstance(request,dict) or set(request)!={'schema_version','request_id','profile_id','created_at_epoch','options'}:
+            if not isinstance(request,dict) or set(request)-{'authorization'}!={'schema_version','request_id','profile_id','created_at_epoch','options'}:
                 raise FamilyError('Invalid workout request fields')
             if type(request['schema_version']) is not int or request['schema_version']!=1:
                 raise FamilyError('Unsupported workout request schema')
@@ -525,6 +532,9 @@ class FamilyStore:
                 if existing:
                     if existing[0]!=key:raise FamilyError('Request identity reused with different content')
                     continue
+                if 'authorization' in clean:
+                    from chatgpt_planner import verify_generation_authorization
+                    verify_generation_authorization(self,clean)
                 status='awaiting_context' if self.context(profile['profile_id'])['blocking_reasons'] else 'awaiting_planning'
                 self.db.execute('INSERT INTO workout_requests VALUES(?,?,?,?,?,?)',
                                 (request['request_id'],profile['profile_id'],key,encoded(clean),status,now_iso()))

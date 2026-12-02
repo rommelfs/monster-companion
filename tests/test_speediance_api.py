@@ -29,7 +29,7 @@ class ApiTests(unittest.TestCase):
               {'id':3,'mainMuscleGroupList':[{'configId':True}],'auxiliaryMuscleGroupList':[]}]
         result=api.planner_catalog(rows)
         self.assertEqual(result[0],{'movement_id':1,'title':'Example','main_muscle_ids':[11],
-                                   'auxiliary_muscle_ids':[],'metadata_complete':True})
+                                   'auxiliary_muscle_ids':[],'metadata_complete':True,'training_part_id':None,'accessories':[],'accessories_known':False})
         self.assertFalse(result[1]['metadata_complete']);self.assertFalse(result[2]['metadata_complete'])
         self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('weight',json.dumps(result))
 

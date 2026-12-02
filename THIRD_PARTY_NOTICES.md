@@ -9,3 +9,14 @@ The build downloads the following components from their publishers. Library bina
 | JNA | 5.13.0 | [JNA](https://github.com/java-native-access/jna), Maven Central | Apache-2.0 OR LGPL-2.1; this prototype uses the Apache-2.0 option |
 
 Android SDK components and D8 are build tools obtained from Google and are not shipped in the APK. Their licenses remain with their publishers. Spotify is installed separately, is not bundled or modified, and remains proprietary software of Spotify.
+
+## Optional local ChatGPT host dependencies
+
+These packages are installed only in the private project Python environment; they are not shipped in the Android APK. Their license files are distributed with their packages.
+
+| Component | Version | Source | License |
+| --- | --- | --- | --- |
+| PyJWT | 2.15.1 | [PyPI](https://pypi.org/project/PyJWT/) | MIT |
+| cryptography | 51.0.0 | [PyPI](https://pypi.org/project/cryptography/) | Apache-2.0 OR BSD-3-Clause |
+| cffi | 2.1.1 | [PyPI](https://pypi.org/project/cffi/) | MIT-0 |
+| pycparser | 3.12 | [PyPI](https://pypi.org/project/pycparser/) | BSD-3-Clause |
