@@ -6,7 +6,7 @@
 
 Die aktive Profilzuordnung wurde praktisch verglichen: Beim normalen Wechsel zwischen zwei gespeicherten Erwachsenenkonten wechselte auch `HealthUserInfo.appUserId` passend zum sichtbaren Benutzer. Anschließend wurde das Ausgangskonto wiederhergestellt und dessen ursprüngliche Kennung erneut gelesen. Für das erste Konto stimmt außerdem die vollständig sichtbare E-Mail-Adresse der Kontoverwaltung mit dem Gesundheitsprofilcache überein. Kinderkonten wurden für diesen Vergleich nicht aktiviert.
 
-**Aktualisierung: `Invalid appid` ist behoben.** Der [eigene API-Reader](speediance-api-read.md) hat inzwischen alle vier Konten serverseitig anhand passender IDs bestätigt, den vollständigen zurückgegebenen Übungskatalog samt Blacklist-Flags und die Rohzustände von jeweils 16 Muskelgruppen gelesen. Verletzungsbezogene Einschränkungen und die Aktualität der Muskelzustände bleiben offen; die Code-Bedeutung ist inzwischen [rekonstruiert](muscle-status-semantics.md). Fehlende Daten dürfen weder als leere Ausschlussliste noch als vollständig erholte Muskeln an die Planung weitergegeben werden. Die folgenden älteren API-Proben sind als Untersuchungsgeschichte dokumentiert.
+**Aktualisierung: `Invalid appid` ist behoben.** Der [eigene API-Reader](speediance-api-read.md) hat inzwischen alle vier Konten serverseitig anhand passender IDs bestätigt, den vollständigen zurückgegebenen Übungskatalog samt Blacklist-Flags und die Rohzustände von jeweils 16 Muskelgruppen gelesen. Die Verletzungsquellen sind inzwischen [je Konto gelesen](injury-management-api-investigation.md). Die Aktualität der Muskelzustände bleibt offen; ihre Code-Bedeutung ist [rekonstruiert](muscle-status-semantics.md). Fehlende Daten dürfen weder als leere Ausschlussliste noch als vollständig erholte Muskeln an die Planung weitergegeben werden. Die folgenden älteren API-Proben sind als Untersuchungsgeschichte dokumentiert.
 
 | Bereich | Tatsächlich bestätigt | Grenze |
 |---|---|---|
@@ -14,7 +14,7 @@ Die aktive Profilzuordnung wurde praktisch verglichen: Beim normalen Wechsel zwi
 | Aktiver Benutzer | ID folgt dem getesteten Erwachsenen-Profilwechsel und dem Rückwechsel | Cache ist kein atomarer Live-Kontext für spätere Schreibaktionen |
 | Kontoverwaltung | Vollständige E-Mail-Adresse des ersten aktiven Kontos lesbar | E-Mail kann sich ändern; nicht unser dauerhafter Primärschlüssel |
 | Blacklist | Alle Seiten des aktuellen Katalogs samt `isPreferenceBlacklist` für alle vier Konten gelesen | Verborgene/entfernte Übungen und positiver UI-Abgleich nicht geprüft |
-| Einschränkungen | Herstellerkennungen für verletzungsbezogene Bewegungssperren vorhanden | Kein vollständiger profilbezogener Datensatz gelesen |
+| Einschränkungen | Muskel-/Körperausschlüsse und Beschwerdezusammenfassung für vier Konten gelesen | Kein vollständiges medizinisches Profil; Verarbeitungsflags noch nicht vollständig zugeordnet |
 | Muskelfrische | Je Konto 16 Muskelzustände mit Katalog-Namen als undatierter Snapshot gelesen | Codedeutung rekonstruiert; Messaktualität ungeklärt, Zusammenfassung kann fehlen |
 | Konten-API | EU-Host mit korrektem Clientvertrag: `code=0`, ID-Abgleich für alle vier Konten | Noch Host-Prototyp mit bestehendem ADB-/JDWP-Sitzungsstart |
 
@@ -75,7 +75,7 @@ Auf dem Gym wurden zusätzlich diese Ansichten rein lesend geprüft:
 - Erholung → „Mehr anzeigen“: QR-Verweis auf die mobile Speediance-App ab Version 4.18.00, keine Einzelmuskelwerte in der Accessibility-Ansicht.
 - Übungssammlung → Übungsdetail → Bizeps-/Verbotssymbol: nach Nutzerklärung die Bestätigungsabfrage gelesen. Der Text beschreibt, dass blockierte Übungen bei zukünftigen Planvorschlägen nicht empfohlen werden. Mit „Später“ geschlossen; **keine Blockierung bestätigt**. Eine vollständige Präferenzliste bietet dieser Dialog nicht.
 
-Damit ist ein pauschales Auslesen aller Daten nur aus den bisher geprüften Gym-Bedienelementen nicht nachgewiesen. Der anschließend rekonstruierte API-Lesevertrag ergänzt diese UI-Befunde; der Verletzungsdatenzugang bleibt zu prüfen. Zusätzliche Kontopasswörter allein erklären oder beheben den Fehler `Invalid appid` nicht.
+Damit ist ein pauschales Auslesen aller Daten nur aus den bisher geprüften Gym-Bedienelementen nicht nachgewiesen. Der anschließend rekonstruierte API-Lesevertrag ergänzt diese UI-Befunde; der mobile Verletzungsdatenzugang ist inzwischen gesondert bestätigt. Zusätzliche Kontopasswörter allein erklären oder beheben den Fehler `Invalid appid` nicht.
 
 ## Reproduzieren und nächste Schritte
 
@@ -92,7 +92,7 @@ Für die weitere Umsetzung:
 
 1. Companion-Profile dauerhaft an `(serverType, appUserId)` binden; Anzeigenamen nur für die Oberfläche verwenden. Eine Namensänderung darf keine neue Planbibliothek erzeugen. Das Verhalten bei Kontolöschung, Servermigration oder E-Mail-Änderung ist noch nicht praktisch geprüft.
 2. Vor künftigen schreibenden Planaktionen den aktiven Gerätekontext frisch prüfen. `HealthUserInfo` ist ein Cache und darf nicht still als aktueller Benutzer einer beliebigen Oberfläche angenommen werden. Der Reader meldet deshalb ausdrücklich `live_ui_verified_by_probe=false`.
-3. Den nun bestätigten API-Reader mit regulärem Sitzungsmanagement weiterentwickeln; Verletzungsdatenquelle und Aktualität verifizieren; die Muskelcode-Bedeutung ist rekonstruiert. Blacklist-Flags und Muskel-Rohzustände sind inzwischen lesbar, automatische Planungsfreigabe bleibt geschlossen.
+3. Den nun bestätigten API-Reader mit regulärem Sitzungsmanagement weiterentwickeln; Aktualität der Muskelzustände und übrige Beschwerde-Verarbeitungszustände verifizieren; Muskelcodes und die zwei Verletzungsquellen sind rekonstruiert. Blacklist-Flags und Muskel-Rohzustände sind inzwischen lesbar, automatische Planungsfreigabe bleibt geschlossen.
 4. Jede Datenquelle getrennt mit `available`, `unknown` oder `error` behandeln. Fehlende Daten nicht durch leere Listen ersetzen und persönliche Beschränkungen nicht zwischen Familienprofilen übernehmen.
 
 Kein Training, keine Last und keine Blockierung wurde durch die Untersuchung betätigt. Das Ausgangskonto wurde nach dem Vergleich wiederhergestellt. Der neue API-Reader exportiert optional lokale Profilkontexte. Eine produktive Befüllung der Familien-/MCP-Profile mit verifizierten Einschränkungs- und interpretierten Muskelwerten ist noch nicht erfolgt.

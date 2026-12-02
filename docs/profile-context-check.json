@@ -14,7 +14,7 @@
   "original_account_restored": true,
   "initial_account_email_matched_observed_ui": true,
   "full_blacklist_read": true,
-  "full_injury_restrictions_read": false,
+  "full_injury_restrictions_read": true,
   "individual_muscle_states_read": true,
   "http_probe": {
     "verified_host": "euapi.speediance.com",
@@ -31,7 +31,7 @@
   "tests": {
     "profile_reader": 9,
     "existing_jdwp": 5,
-    "api_reader": 26
+    "api_reader": 39
   },
   "blacklist_scope": "complete returned catalog; hidden/removed movements not independently enumerated",
   "blacklist_positive_ui_crosscheck": false,
@@ -41,11 +41,12 @@
     "catalog_pagination": "pageNo/pageSize",
     "catalog_coverage_verified_for_all_profiles": true,
     "individual_muscle_names_resolved_for_all_profiles": true,
-    "injury_restrictions_status": "unknown",
+    "injury_restrictions_status": "available",
     "summary_may_be_absent": true,
     "tokens_saved": false,
     "root_used": false
   },
   "muscle_state_updated_at_available": false,
-  "muscle_detail_historical_date_supported": false
+  "muscle_detail_historical_date_supported": false,
+  "injury_read_scope": "returned muscle selection catalog and Other Discomfort summary; not a complete medical profile"
 }

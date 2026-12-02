@@ -165,13 +165,14 @@ class ApiTests(unittest.TestCase):
         c = client([{'code': 0, 'data': {'appUserId': 123}},
                     {'code': 0, 'page': 1, 'total': 1,
                      'data': [{'id': 1, 'isPreferenceBlacklist': 0}]},
+                    {'code': 401}, {'code': 401},
                     {'code': 0, 'data': [{'muscleDetailList': [
                         {'muscleGroupConfigId': 3, 'muscleLoadStatus': 0}]}]},
                     {'code': 0, 'data': {'muscleLoadResp': {}}}])
         result = c.context('2026-12-01')
         self.assertEqual(result['blacklist']['status'], 'available')
         self.assertEqual(result['muscle_freshness']['status'], 'available')
-        self.assertEqual(result['injury_restrictions']['status'], 'unknown')
+        self.assertEqual(result['injury_restrictions']['status'], 'error')
         self.assertFalse(result['planning_ready'])
         self.assertNotIn('date', result)
         self.assertEqual(result['requested_summary_date'], '2026-12-01')
@@ -206,6 +207,146 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(value['as_of'])
         self.assertIsNone(value['source_updated_at'])
         self.assertFalse(value['planning_usable'])
+
+    def test_injury_probe_is_get_only_and_excludes_all_mutations(self):
+        c = client()
+        c.verified = True
+        for suffix in ['batchAdd', 'batchRemove', 'markInjuryHistoryUpdatePending']:
+            with self.assertRaises(api.ApiReadError):
+                c.get('/app/userInjuryMuscleLimit/' + suffix)
+        for path in api.INJURY_READS.values():
+            api.validate_read(path, {})
+            with self.assertRaises(api.ApiReadError):
+                api.validate_read(path, {'appUserId': 456})
+        c.opener.open.assert_not_called()
+
+    def test_injury_schema_does_not_export_text_credentials_or_dynamic_ids(self):
+        value = {'injuryHistory': 'PRIVATE_CLINICAL_TEXT', 'token': 'SECRET_TOKEN',
+                 'appUserId': 987654321, '987654321': {'private clinical text': 'SECRET'}}
+        output = json.dumps(api.value_free_schema(value))
+        for secret in ['PRIVATE_CLINICAL_TEXT', 'SECRET_TOKEN', '987654321', 'private clinical text']:
+            self.assertNotIn(secret, output)
+        self.assertIn('<dynamic-key>', output)
+
+    def test_injury_owner_check_checks_nested_records_and_unknown_ownership(self):
+        self.assertEqual(api.check_response_owners([{'appUserId': 123}, {'userId': '123'}], 123), 'matches')
+        self.assertEqual(api.check_response_owners({'injuryHistory': ''}, 123), 'not_supplied')
+        for value in [[{'userId': 123}, {'userId': 456}], {'appUserId': True}]:
+            with self.assertRaises(api.ApiReadError):
+                api.check_response_owners(value, 123)
+
+    def test_injury_probe_checks_identity_first_and_does_not_enable_planning(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}},
+                    {'code': 0, 'data': [{'muscleConfigId': 42}]},
+                    {'code': 0, 'data': {'injuryHistory': 'PRIVATE_CLINICAL_TEXT'}}])
+        result = c.probe_injuries()
+        self.assertEqual(c.requests, 3)
+        requests = [x.args[0] for x in c.opener.open.call_args_list]
+        self.assertEqual([x.get_method() for x in requests], ['GET'] * 3)
+        self.assertEqual([api.urllib.parse.urlsplit(x.full_url).path for x in requests],
+                         ['/api/app/userinfo/info'] + ['/api' + p for p in api.INJURY_READS.values()])
+        self.assertNotIn('PRIVATE_CLINICAL_TEXT', json.dumps(result))
+        self.assertEqual(result['contract_status'], 'pending_response_validation')
+        self.assertFalse(result['planning_ready'])
+
+    def test_injury_probe_rejects_mismatched_response_and_reports_missing_source(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}},
+                    {'code': 0, 'data': [{'userId': 456}]},
+                    {'code': 401, 'message': 'SECRET_TOKEN'}])
+        result = c.probe_injuries()
+        self.assertTrue(result['account_verified'])
+        self.assertTrue(all(x['status'] == 'error' for x in result['sources'].values()))
+        self.assertNotIn('SECRET_TOKEN', json.dumps(result))
+
+    def test_selected_flags_and_muscle_identity_control_exclusions(self):
+        data = [{'muscleConfigId': 6, 'name': 'source biceps', 'selected': True},
+                {'muscleConfigId': 7, 'name': 'source triceps', 'selected': False},
+                {'muscleConfigId': 11, 'name': 'source abs', 'selected': True}]
+        index = {6: {'name': 'Bizeps', 'training_part_id': 16},
+                 7: {'name': 'Trizeps', 'training_part_id': 16},
+                 11: {'name': 'Abs', 'training_part_id': 17}}
+        result = api.project_body_exclusions(data, index)
+        self.assertEqual([x['muscle_config_id'] for x in result['excluded_muscles']], [6, 11])
+        self.assertEqual(result['catalog_muscles'], 3)
+        self.assertFalse(result['body_regions'][0]['all_returned_region_muscles_selected'])
+        self.assertTrue(result['body_regions'][1]['all_returned_region_muscles_selected'])
+        self.assertEqual(result['body_regions'][1]['name_de'], 'Bauch')
+        self.assertIsNone(result['source_updated_at'])
+
+    def test_missing_empty_duplicate_or_non_boolean_injury_catalog_is_not_no_exclusions(self):
+        cases = [[], None, [{'muscleConfigId': 1}], [{'muscleConfigId': 1, 'selected': 1}],
+                 [{'muscleConfigId': 1, 'selected': False}] * 2]
+        for data in cases:
+            with self.assertRaises(api.ApiReadError):
+                api.project_body_exclusions(data, {})
+        value = api.project_body_exclusions([{'muscleConfigId': 1, 'selected': False}], {})
+        self.assertEqual(value['excluded_muscles'], [])
+        self.assertEqual(value['status'], 'available')
+
+    def test_unmapped_exclusion_is_preserved_instead_of_dropped(self):
+        result = api.project_body_exclusions([{'muscleConfigId': 999, 'selected': True}], {})
+        self.assertEqual(result['unmapped_selected_muscle_ids'], [999])
+        self.assertEqual(result['excluded_muscles'][0]['muscle_config_id'], 999)
+        self.assertEqual(result['body_regions'], [])
+
+    def test_complaint_text_timestamp_and_flags_stay_separate(self):
+        result = api.project_injury_history({'injuryHistory': 'Synthetic constraint', 'showInjury': 1,
+                                             'timestamp': 1700000000, 'updateSuccess': True,
+                                             'token': 'SECRET_TOKEN', 'unrelatedHealth': 12345})
+        self.assertEqual(result['source_updated_at'], '2023-11-14T22:13:20+00:00')
+        self.assertEqual(result['text'], 'Synthetic constraint')
+        self.assertTrue(result['requires_review'])
+        self.assertNotIn('SECRET_TOKEN', json.dumps(result))
+        self.assertNotIn('unrelatedHealth', result)
+        pending = api.project_injury_history({'injuryHistory': 'Older text', 'showInjury': 99,
+                                              'timestamp': 0, 'updateSuccess': False})
+        self.assertEqual(pending['text'], 'Older text')
+        self.assertFalse(pending['raw_update_success'])
+        self.assertIsNone(pending['source_updated_at'])
+
+    def test_missing_complaint_or_unknown_timestamp_units_are_not_silently_normalized(self):
+        base = {'injuryHistory': '', 'showInjury': 1, 'timestamp': 1700000000, 'updateSuccess': True}
+        for override in [{'injuryHistory': None}, {'updateSuccess': None},
+                         {'showInjury': True}, {'timestamp': 1700000000000}]:
+            with self.assertRaises(api.ApiReadError):
+                api.project_injury_history({**base, **override})
+        result = api.project_injury_history(base)
+        self.assertFalse(result['text_present'])
+        self.assertEqual(result['status'], 'available')
+
+    def test_catalog_region_identity_conflicts_fail(self):
+        row = lambda part: {'mainMuscleGroupList': [{'configId': '6', 'trainingPartId2': part,
+                                                    'muscleGroupName': 'Bizeps'}]}
+        self.assertEqual(api.catalog_muscles([row(16)])[6]['training_part_id'], 16)
+        with self.assertRaises(api.ApiReadError):
+            api.catalog_muscles([row(16), row(17)])
+
+    def test_partial_injury_source_failure_preserves_successful_exclusions(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}},
+                    {'code': 0, 'data': [{'muscleConfigId': 11, 'selected': True}]}, {'code': 401}])
+        c.verify_account()
+        result = c.read_injuries()
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['body_exclusions']['excluded_muscles'][0]['muscle_config_id'], 11)
+        self.assertEqual(result['other_discomfort']['status'], 'error')
+        self.assertFalse(result['planning_usable'])
+
+    def test_available_injury_sources_do_not_enable_planning_or_date_body_exclusions(self):
+        c = client([{'code': 0, 'data': {'appUserId': 123}},
+                    {'code': 0, 'page': 1, 'total': 1,
+                     'data': [{'id': 1, 'isPreferenceBlacklist': 0}]},
+                    {'code': 0, 'data': [{'muscleConfigId': 11, 'selected': True}]},
+                    {'code': 0, 'data': {'injuryHistory': '', 'showInjury': 1,
+                                       'timestamp': 1700000000, 'updateSuccess': True}},
+                    {'code': 0, 'data': [{'muscleDetailList': [
+                        {'muscleGroupConfigId': 11, 'muscleLoadStatus': 3}]}]},
+                    {'code': 0, 'data': {'muscleLoadResp': {}}}])
+        result = c.context('2026-12-02')
+        injuries = result['injury_restrictions']
+        self.assertEqual(injuries['status'], 'available')
+        self.assertIsNone(injuries['body_exclusions']['source_updated_at'])
+        self.assertIsNotNone(injuries['other_discomfort']['source_updated_at'])
+        self.assertFalse(result['planning_ready'])
 
 
 if __name__ == '__main__':

@@ -28,7 +28,13 @@ from zoneinfo import ZoneInfo
 ASSET_URL = 'https://eurvip.speediance.com/memberWeb/static/js/0.a4d10f71337af6c5ee4e.js'
 ASSET_SHA256 = '73802b51d956b64a39c0c4802e71544fb346c85ef3247241a1d57bfb76bf1c74'
 READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
-                        '/mobile/muscleLoad/detail', '/mobile/userHealth/recovery/detailByDate'})
+                        '/mobile/muscleLoad/detail', '/mobile/userHealth/recovery/detailByDate',
+                        '/app/userInjuryMuscleLimit/list',
+                        '/app/userInjuryMuscleLimit/getInjuryHistoryText'})
+INJURY_READS = {
+    'body_exclusions': '/app/userInjuryMuscleLimit/list',
+    'other_discomfort': '/app/userInjuryMuscleLimit/getInjuryHistoryText',
+}
 # Reconstructed from 3.14.01 getStatus branches, enum objects and DE/EN labels.
 # Wire values differ from enum ordinals; "optimal" is labelled "Recovering".
 MUSCLE_STATES = {
@@ -38,6 +44,8 @@ MUSCLE_STATES = {
     4: ('optimal', 'recovering', 'Erholung'),
     5: ('overload', 'overload', 'Überlastung'),
 }
+BODY_REGION_NAMES = {11: 'Brust', 12: 'Schultern', 13: 'Rücken', 14: 'Gesäß',
+                     15: 'Beine', 16: 'Arme', 17: 'Bauch', 18: 'Ganzkörper'}
 
 
 class ApiReadError(RuntimeError):
@@ -203,19 +211,23 @@ class ProfileApi:
         self.verify_account()
         context = {'server_type': self.session.server_type, 'app_user_id': self.session.app_user_id,
                    'requested_summary_date': day,
-                   'account_verified': True, 'planning_ready': False,
-                   'injury_restrictions': {'status': 'unknown', 'reason': 'No verified injury-specific read contract'}}
-        names = {}
+                   'account_verified': True, 'planning_ready': False}
+        names, muscle_index = {}, {}
         try:
             rows = self.catalog()
-            context['blacklist'] = project_blacklist(rows)
-            for row in rows:
-                for field_name in ('mainMuscleGroupList', 'auxiliaryMuscleGroupList'):
-                    for group in row.get(field_name) or []:
-                        if isinstance(group, dict) and group.get('configId') is not None:
-                            names[str(group['configId'])] = group.get('muscleGroupName')
         except ApiReadError as error:
             context['blacklist'] = unavailable(error)
+        else:
+            try:
+                context['blacklist'] = project_blacklist(rows)
+            except ApiReadError as error:
+                context['blacklist'] = unavailable(error)
+            try:
+                muscle_index = catalog_muscles(rows)
+                names = {str(key): meta['name'] for key, meta in muscle_index.items()}
+            except ApiReadError as error:
+                context['muscle_mapping'] = unavailable(error)
+        context['injury_restrictions'] = self.read_injuries(muscle_index)
         try:
             # Native client sends no date here; dateStr (even invalid) is ignored.
             detail = self.get('/mobile/muscleLoad/detail').get('data')
@@ -226,6 +238,172 @@ class ProfileApi:
             context['muscle_freshness'] = unavailable(error)
         context['fetched_at'] = datetime.now(timezone.utc).isoformat()
         return context
+
+    def read_injuries(self, muscle_index=None):
+        if not self.verified:
+            raise ApiReadError('Verify the account before reading profile data')
+        sources = {}
+        for name, path in INJURY_READS.items():
+            try:
+                data = self.get(path).get('data')
+                owner_check = check_response_owners(data, self.session.app_user_id)
+                value = (project_body_exclusions(data, muscle_index or {}) if name == 'body_exclusions'
+                         else project_injury_history(data))
+                value.update(source=path, response_owner_check=owner_check)
+                sources[name] = value
+            except ApiReadError as error:
+                sources[name] = unavailable(error)
+        ok = sum(v['status'] == 'available' for v in sources.values())
+        return {'status': 'available' if ok == 2 else 'partial' if ok else 'error', **sources,
+                'binding': 'verified_session; response owner IDs checked when supplied',
+                'fetched_at': datetime.now(timezone.utc).isoformat(), 'planning_usable': False}
+
+    def probe_injuries(self):
+        """Explicit diagnostic only: response shapes, never personal field values.
+
+        Paths recovered from the signed mobile 4.25.01 package. Do not treat
+        an HTTP success or an empty response as a verified absence of injury.
+        """
+        self.verify_account()
+        sources = {}
+        for name, path in INJURY_READS.items():
+            try:
+                document = self.get(path)
+                data = document.get('data')
+                owner_check = check_response_owners(data, self.session.app_user_id)
+                sources[name] = {'status': 'response_received', 'path': path,
+                                 'response_owner_check': owner_check,
+                                 'schema': value_free_schema(data)}
+            except ApiReadError as error:
+                sources[name] = unavailable(error)
+        return {'account_verified': True, 'sources': sources,
+                'contract_status': 'pending_response_validation',
+                'planning_ready': False}
+
+
+def check_response_owners(data, expected):
+    """Check explicit owner fields, keeping session binding distinct from response proof."""
+    pending, count, visited = [(data, 0)], 0, 0
+    while pending:
+        value, depth = pending.pop()
+        visited += 1
+        if depth > 12 or visited > 10000:
+            raise ApiReadError('Injury response exceeds owner-check limits')
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in ('appUserId', 'app_user_id', 'userId') and child is not None:
+                    if not (type(child) is int or isinstance(child, str) and child.isdecimal()):
+                        raise ApiReadError('Unsupported response owner identity')
+                    if int(child) != expected:
+                        raise ApiReadError('Injury response belongs to a different account')
+                    count += 1
+                pending.append((child, depth + 1))
+        elif isinstance(value, list):
+            pending.extend((child, depth + 1) for child in value)
+    return 'matches' if count else 'not_supplied'
+
+
+def value_free_schema(value, depth=0):
+    """Bounded schema; discard clinical text, IDs and credentials, including dynamic keys."""
+    if depth > 6:
+        return 'depth_limit'
+    if isinstance(value, dict):
+        result = {}
+        for key, child in list(value.items())[:50]:
+            label = key if isinstance(key, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}', key) else '<dynamic-key>'
+            result[label] = value_free_schema(child, depth + 1)
+        return result
+    if isinstance(value, list):
+        samples = []
+        for child in value[:20]:
+            shape = value_free_schema(child, depth + 1)
+            if shape not in samples:
+                samples.append(shape)
+            if len(samples) >= 5:
+                break
+        return {'type': 'list', 'length': len(value), 'sample_schemas': samples}
+    return type(value).__name__
+
+
+def catalog_muscles(rows):
+    result = {}
+    for row in rows:
+        for field_name in ('mainMuscleGroupList', 'auxiliaryMuscleGroupList'):
+            groups = row.get(field_name) or []
+            if not isinstance(groups, list):
+                raise ApiReadError('Unsupported catalog muscle metadata')
+            for group in groups:
+                if not isinstance(group, dict):
+                    raise ApiReadError('Unsupported catalog muscle metadata')
+                key, part = group.get('configId'), group.get('trainingPartId2')
+                if key is None:
+                    continue
+                if not (type(key) is int or isinstance(key, str) and key.isdecimal()) or int(key) <= 0:
+                    raise ApiReadError('Invalid catalog muscle configuration ID')
+                if type(part) is not int:
+                    raise ApiReadError('Missing catalog body-region identity')
+                if group.get('muscleGroupName') is not None and not isinstance(group['muscleGroupName'], str):
+                    raise ApiReadError('Unsupported catalog muscle name')
+                key = int(key)
+                if key in result and result[key]['training_part_id'] != part:
+                    raise ApiReadError('Conflicting muscle-to-region mapping')
+                result[key] = {'name': group.get('muscleGroupName'), 'training_part_id': part}
+    return result
+
+
+def project_body_exclusions(data, muscle_index):
+    if not isinstance(data, list) or not data:
+        raise ApiReadError('No injury selection catalog returned; do not assume no exclusions')
+    seen, selected, groups, unmapped = set(), [], {}, []
+    for item in data:
+        if not isinstance(item, dict):
+            raise ApiReadError('Unsupported injury selection record')
+        key, chosen = item.get('muscleConfigId'), item.get('selected')
+        if type(key) is not int or key <= 0 or key in seen or type(chosen) is not bool:
+            raise ApiReadError('Invalid, duplicate or missing injury selection flag')
+        if item.get('name') is not None and not isinstance(item['name'], str):
+            raise ApiReadError('Unsupported injury selection name')
+        seen.add(key)
+        meta = muscle_index.get(key, {})
+        part = meta.get('training_part_id')
+        if type(part) is int:
+            groups.setdefault(part, {'all': [], 'selected': []})['all'].append(key)
+            if chosen:
+                groups[part]['selected'].append(key)
+        if chosen:
+            selected.append({'muscle_config_id': key, 'name': meta.get('name') or item.get('name'),
+                             'source_name': item.get('name'), 'training_part_id': part})
+            if type(part) is not int:
+                unmapped.append(key)
+    regions = [{'training_part_id': part, 'name_de': BODY_REGION_NAMES.get(part),
+                'excluded_muscle_ids': sorted(group['selected']),
+                'all_returned_region_muscles_selected': len(group['selected']) == len(group['all'])}
+               for part, group in sorted(groups.items()) if group['selected']]
+    return {'status': 'available', 'catalog_muscles': len(seen),
+            'complete_for_returned_selection_catalog': True,
+            'excluded_muscles': selected, 'body_regions': regions,
+            'unmapped_selected_muscle_ids': unmapped,
+            'source_updated_at': None,
+            'scope': 'explicit selected muscle IDs; partial regions are not expanded'}
+
+
+def project_injury_history(data):
+    if not isinstance(data, dict) or not isinstance(data.get('injuryHistory'), str):
+        raise ApiReadError('Missing complaint text; do not assume an empty history')
+    show, updated, timestamp = data.get('showInjury'), data.get('updateSuccess'), data.get('timestamp')
+    if type(show) is not int or type(updated) is not bool:
+        raise ApiReadError('Missing or unsupported injury history status flags')
+    updated_at = None
+    if timestamp is not None and not (type(timestamp) is int and timestamp == 0):
+        if type(timestamp) is not int or not 946684800 <= timestamp <= 4102444800:
+            raise ApiReadError('Unsupported injury history timestamp; expected epoch seconds')
+        updated_at = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+    return {'status': 'available', 'text': data['injuryHistory'],
+            'text_present': bool(data['injuryHistory'].strip()),
+            'source_updated_at': updated_at, 'raw_timestamp': timestamp,
+            'raw_show_injury': show, 'raw_update_success': updated,
+            'status_flag_mapping': 'preserved; processing and visibility states not fully mapped',
+            'requires_review': True, 'scope': 'manufacturer Other Discomfort summary; not medical clearance'}
 
 
 def unavailable(error):
@@ -341,10 +519,21 @@ def main():
     parser.add_argument('--use-device-sessions', action='store_true', required=True,
                         help='Explicitly authorize RAM-only use of stored sessions for manufacturer GET reads')
     parser.add_argument('--all-profiles', action='store_true')
-    parser.add_argument('--date', required=True, help='Explicit local date, YYYY-MM-DD')
+    parser.add_argument('--date', help='Explicit date for the muscle summary, YYYY-MM-DD')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--probe-injuries', action='store_true',
+                      help='Probe the two mobile injury read paths; export schemas only, no clinical values')
+    mode.add_argument('--injuries-only', action='store_true',
+                      help='Read injury restrictions and complaint summary, without muscle-load requests')
     parser.add_argument('--output-dir', type=Path, help='Optional private per-profile context files, never credentials')
     args = parser.parse_args()
-    validate_read('/mobile/userHealth/recovery/detailByDate', {'dateStr': args.date})
+    if args.probe_injuries or args.injuries_only:
+        if args.date:
+            parser.error('Injury reads have no date parameter; omit --date')
+    else:
+        if not args.date:
+            parser.error('--date is required for the muscle summary')
+        validate_read('/mobile/userHealth/recovery/detailByDate', {'dateStr': args.date})
     config = WebConfig.download()  # Validate the public protocol before loading credentials.
     sessions, active = load_device_sessions(args.adb, args.serial)
     reports = []
@@ -353,6 +542,35 @@ def main():
             continue
         client = ProfileApi(config, session)
         try:
+            if args.probe_injuries:
+                report = client.probe_injuries()
+                if args.output_dir:
+                    key = hashlib.sha256(f'{session.server_type}:{session.app_user_id}'.encode()).hexdigest()[:16]
+                    write_private(args.output_dir / ('injury-probe-' + key + '.json'), report)
+                reports.append({'slot': slot, **report})
+                continue
+            if args.injuries_only:
+                client.verify_account()
+                mapping_error = None
+                try:
+                    index = catalog_muscles(client.catalog())
+                except ApiReadError as error:
+                    index, mapping_error = {}, unavailable(error)
+                injuries = client.read_injuries(index)
+                if mapping_error:
+                    injuries['muscle_mapping'] = mapping_error
+                if args.output_dir:
+                    key = hashlib.sha256(f'{session.server_type}:{session.app_user_id}'.encode()).hexdigest()[:16]
+                    write_private(args.output_dir / ('injuries-' + key + '.json'),
+                                  {'server_type': session.server_type, 'app_user_id': session.app_user_id,
+                                   'account_verified': True, 'injury_restrictions': injuries,
+                                   'planning_ready': False})
+                reports.append({'slot': slot, 'account_verified': True, 'requests': client.requests,
+                                'injury_restrictions_status': injuries['status'],
+                                'body_exclusions_status': injuries['body_exclusions']['status'],
+                                'other_discomfort_status': injuries['other_discomfort']['status'],
+                                'planning_ready': False})
+                continue
             context = client.context(args.date)
             if args.output_dir:
                 key = hashlib.sha256(f'{session.server_type}:{session.app_user_id}'.encode()).hexdigest()[:16]

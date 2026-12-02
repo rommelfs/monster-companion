@@ -69,7 +69,9 @@ Die Erholungszusammenfassung `/mobile/userHealth/recovery/detailByDate` bleibt e
 
 Der korrigierte Adapter hat erneut alle vier Konten bestätigt und jeweils den Katalog und 16 Muskelzustände gelesen. Seine Rückgaben enthalten jetzt zusätzlich die interpretierte Bedeutung, behalten aber Rohcodes und die unbekannte Aktualität bei.
 
-## Verletzungsbezogene Einschränkungen
+## Verletzungsbezogene Einschränkungen – erste Untersuchung
+
+**Nachtrag 02.12.2026:** Die [beiden mobilen Verletzungs-Lesepfade](injury-management-api-investigation.md) sind inzwischen aus dem signaturgeprüften Client 4.25.01 rekonstruiert und für alle vier Konten bestätigt. Die folgenden Befunde beschreiben die davor begrenzte Untersuchung des Gym-Clients. Die Aktualitätsgrenzen der Muskelstatusdaten gelten weiterhin.
 
 Der Nutzer hat den mobilen Menüpfad `More → My Library → Injury Management` bestätigt. Die gezeigte Oberfläche trennt `Motions Banned List`, `Avoid The Body Parts` und `Other Discomfort`. Eine dort sichtbare Aktualisierungszeit bezieht sich auf den Bereich `Other Discomfort`, nicht automatisch auf alle ausgeschlossenen Körperregionen. Ein Screenshot dieser Ansicht allein bestätigt nicht die zugehörige Kontokennung. Im installierten Gym-Client ist der boolesche Schlüssel `isInjuryLimit` konkret nachweisbar: Er wird zusammen mit `isPreferenceFavorite` und `isPreferenceBlacklist` vom gemeinsamen Übungsmodell verarbeitet. Das ist mehr als ein bloßes UI-Label, aber noch kein vollständiges Verletzungsprofil oder belegter Abruf sämtlicher ausgeschlossener Körperregionen.
 
@@ -83,7 +85,7 @@ Zusätzlich geprüft:
 - Öffentliche API-Schema-Adressen am bekannten Herstellerhost: keine verwendbare JSON-Spezifikation erhalten; keine Kontotokens dafür übermittelt.
 - Reguläre mobile Downloadinformation des Herstellers: verweist auf die Android-App im Play Store. Die vom Herstellerclient ebenfalls referenzierte öffentliche Verteilseite bietet mobile Builds an. Der dort verlinkte Hersteller-Dateihost war hier nicht erreichbar; der normale öffentliche Download wurde auch mit normaler öffentlicher Seitensitzung mit HTTP 403 abgelehnt; anschließend abgebrochen. Keine mobile APK wurde installiert oder ausgeführt, keine Anmeldung oder Sperrumgehung versucht.
 
-**Ergebnis: Ein vollständiger, pro Benutzer verifizierter Verletzungs-Lesevertrag bleibt offen.** Root würde diese fehlende API-Zuordnung nicht automatisch lösen. Der nächste gezielte Ansatz ist der nun bekannte Menüpfad und die genaue Version der mobilen App und die Analyse des dazugehörigen mobilen Clients oder eines autorisierten lesenden Requests dieser Ansicht. Die bereits bestätigte Konto-ID-Zuordnung kann dann vor jeder Datenübernahme wiederverwendet werden. Es werden bis dahin keine Verletzungsdaten aus anderen Profilen übernommen und keine automatische Planungsfreigabe erteilt.
+**Ergebnis dieser ersten Probe: Der Verletzungs-Lesevertrag war noch offen.** Root würde diese fehlende API-Zuordnung nicht automatisch lösen. Der nächste gezielte Ansatz ist der nun bekannte Menüpfad und die genaue Version der mobilen App und die Analyse des dazugehörigen mobilen Clients oder eines autorisierten lesenden Requests dieser Ansicht. Die bereits bestätigte Konto-ID-Zuordnung kann dann vor jeder Datenübernahme wiederverwendet werden. Es werden bis dahin keine Verletzungsdaten aus anderen Profilen übernommen und keine automatische Planungsfreigabe erteilt.
 
 ## Validierung
 

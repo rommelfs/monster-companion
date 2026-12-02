@@ -6,7 +6,7 @@
 
 Die Kombination `(serverType, appUserId)` trennt die Daten. Andere Sitzungen werden nicht als Ersatz verwendet. Die Untersuchung verwendete ausschließlich GET-Anfragen nach ausdrücklicher Freigabe der vorhandenen Sitzungen für alle vier Konten. Keine zusätzliche Anmeldung, Root-Aktivierung, Firmwareänderung, Präferenzänderung oder Trainingsaktion war erforderlich.
 
-**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Der [mobile Leseweg wird gesondert untersucht](injury-management-api-investigation.md); im direkt verfügbaren mobilen Client 4.22.00 wurde der gesuchte Lesevertrag nicht identifiziert. Die Bedeutung der numerischen Muskelzustände ist inzwischen [aus der installierten App rekonstruiert](muscle-status-semantics.md); ihre Aktualität bleibt unbekannt. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
+**Körperausschlüsse und Beschwerdezusammenfassung sind inzwischen ebenfalls je Konto lesbar.** Der [mobile Leseweg](injury-management-api-investigation.md) ist aus dem signaturgeprüften Client 4.25.01 rekonstruiert und für alle vier Konten erfolgreich getestet. Die Muskelcode-Bedeutung ist [rekonstruiert](muscle-status-semantics.md), ihre Aktualität bleibt unbekannt. Verarbeitungssignale des Beschwerdebereichs sind noch nicht vollständig zugeordnet. `planning_ready` bleibt `false`; die Daten werden noch nicht automatisch zur Trainingsplanung freigegeben.
 
 ## Ursache und behobener Clientvertrag
 
@@ -30,8 +30,10 @@ Für die beobachtete Region `serverType=10` ist `https://euapi.speediance.com/ap
 | `/app/actionLibraryGroup/page` | `pageNo`, `pageSize` | Übungs-ID, Titel, `isPreferenceBlacklist`, Muskelkonfigurationen |
 | `/mobile/muscleLoad/detail` | keine; undatierter Snapshot | `trainingPartId2`, `muscleGroupConfigId`, `muscleLoadStatus` |
 | `/mobile/userHealth/recovery/detailByDate` | `dateStr=YYYY-MM-DD` | Ausschließlich `muscleLoadResp`; HRV-, Schlaf- und andere Daten werden verworfen |
+| `/app/userInjuryMuscleLimit/list` | keine | Muskelkonfigurations-IDs, Namen und explizite `selected`-Flags |
+| `/app/userInjuryMuscleLimit/getInjuryHistoryText` | keine | Beschwerdezusammenfassung, Statusfelder und deren Aktualisierungszeitpunkt |
 
-Die Katalogpaginierung benötigt tatsächlich **`pageNo`**, nicht `page`, `pageNum`, `current` oder `pageIndex`. Falsche Schlüssel können still die erste Seite erneut liefern. Der Adapter fordert Seiten von maximal 200 Einträgen an und kontrolliert zurückgegebene Seitennummer, konstante Gesamtzahl, eindeutige IDs und vollständige Abdeckung. Der erfolgreiche Lauf benötigte neun Anfragen pro Konto: Identität, sechs Katalogseiten, zwei Muskelabfragen.
+Die Katalogpaginierung benötigt tatsächlich **`pageNo`**, nicht `page`, `pageNum`, `current` oder `pageIndex`. Falsche Schlüssel können still die erste Seite erneut liefern. Der Adapter fordert Seiten von maximal 200 Einträgen an und kontrolliert zurückgegebene Seitennummer, konstante Gesamtzahl, eindeutige IDs und vollständige Abdeckung. Der ursprüngliche Lauf ohne Verletzungsquellen benötigte neun Anfragen pro Konto. Der vollständige Kontext benötigt jetzt elf: Identität, sechs Katalogseiten, zwei Verletzungsquellen und zwei Muskelabfragen. Der reine Verletzungsmodus benötigt neun.
 
 Blacklist-Flags sind im beobachteten Vertrag numerische Werte `0`/`1`. Der Adapter akzeptiert außerdem echte boolesche Werte, verweigert aber fehlende oder unbekannte Werte. „Vollständig“ gilt ausschließlich für den vom Server zurückgegebenen Katalog. Verborgene oder entfernte Übungen werden damit nicht unabhängig erfasst. Eine absichtlich neu blockierte Übung wurde für den Vergleich nicht angelegt; ein positiver UI-/API-Abgleich steht deshalb aus.
 
@@ -41,11 +43,11 @@ Die Erholungszusammenfassung kann ein leeres Objekt sein. Das wird als `summary_
 
 ## Einschränkungen und Grenzen
 
-Die installierte App enthält unter anderem `isInjuryLimit`, `CourseActionRestrictionTags` und Beschriftungen zur Verletzungsverwaltung. Diese Symbole belegen noch keinen externen Datenvertrag. Die untersuchten Konten-, Übungs-, Körperdaten- und Einstellungsantworten liefern keinen eindeutig identifizierten vollständigen Datensatz hierfür. `isViolation` wird ausdrücklich nicht als Verletzungssperre interpretiert; seine fachliche Bedeutung ist ungeklärt.
+Die installierte App enthält unter anderem `isInjuryLimit`, `CourseActionRestrictionTags` und Beschriftungen zur Verletzungsverwaltung. Diese Symbole belegen noch keinen externen Datenvertrag. Die früher untersuchten Konten-, Übungs-, Körperdaten- und Einstellungsantworten waren hierfür nicht ausreichend. Die neu belegten mobilen Verletzungsrouten ergänzen nun den Auswahlkatalog und die Beschwerdezusammenfassung, kein vollständiges medizinisches Profil. `isViolation` wird ausdrücklich nicht als Verletzungssperre interpretiert; seine fachliche Bedeutung ist ungeklärt.
 
 `/app/userPreference` liefert allgemeine Gerätevoreinstellungen, keine vollständigen Bewegungsausschlüsse. GET auf `/app/actionPreference/preference` und `/app/userActionLibraryGroupConfig` wurde als nicht unterstützte Methode abgelehnt. Es wurden dort keine schreibenden Methoden ausprobiert. Diese Pfade gehören nicht zur Allowlist des veröffentlichten Readers.
 
-Der Adapter ist ein **Host-Prototyp**, kein bereits eingebauter Familienmodus der Android-App. Der Sitzungsstart nutzt den vorhandenen rootfreien ADB-/JDWP-Zugang dieser Firmware. Ohne diesen Zugang oder nach einer Herstelleränderung kann dieser Startweg entfallen. Eine reguläre, dauerhaft unterstützte Anmeldung und Aktualisierung von Sitzungen ist noch offen. Die normale Overlay-App wurde nicht geändert und hat weiterhin keine Internetberechtigung.
+Der Adapter ist ein **Host-Prototyp**, kein bereits eingebauter Familienmodus der Android-App. Der Sitzungsstart nutzt den vorhandenen rootfreien ADB-/JDWP-Zugang dieser Firmware. Ohne diesen Zugang oder nach einer Herstelleränderung kann dieser Startweg entfallen. Eine reguläre, dauerhaft unterstützte Anmeldung und Aktualisierung von Sitzungen ist noch offen. Die normale Overlay-App wurde nicht geändert und hat weiterhin keine Internetberechtigung. Der neue Modus `--injuries-only` liest ausschließlich die Verletzungsquellen samt Katalogzuordnung; `--probe-injuries` exportiert nur wertfreie Antwortschemata. Für beide wird kein `--date` verwendet.
 
 ## Datenschutz und Nutzung
 

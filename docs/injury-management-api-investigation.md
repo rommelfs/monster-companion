@@ -1,65 +1,89 @@
-# Mobiler Leseweg: Injury Management
+# Eigener API-Leseweg: Injury Management
 
-## Stand und fehlender Nachweis
+## Ergebnis am 02.12.2026
 
-Untersucht wird `More → My Library → Injury Management` der mobilen Speediance-App. Die Ansicht trennt Bewegungsblacklist, ausgeschlossene Körperregionen und weitere Beschwerden. Diese drei Quellen dürfen nicht miteinander gleichgesetzt werden. Ein Aktualisierungsdatum im Beschwerdebereich gilt nicht automatisch für Körperausschlüsse. Persönliche Screenshot-Inhalte werden hier nicht veröffentlicht.
+Der Leseweg hinter `More → My Library → Injury Management` ist jetzt gefunden und auf unserem Gym Monster ohne Root praktisch geprüft. Beide Quellen antworten für alle vier bestehenden Familienkonten erfolgreich. Der eigene Adapter liest sie getrennt und prüft vorab die Konten-ID über `/app/userinfo/info`.
 
-**Für Körperausschlüsse und weitere Beschwerden ist weiterhin kein verifizierter API-Lesevertrag gefunden.** Es wurden keine Endpunkte geraten und keine unbekannten Schreibmethoden mit Familienkonten ausprobiert. Der bestehende Adapter belässt diese Quellen auf `unknown` und die Planungsfreigabe auf `false`.
+Ein vom Nutzer gezeigter Körperausschluss und der Aktualisierungszeitpunkt des Beschwerdebereichs wurden positiv mit dem zugehörigen Konto verglichen. Persönliche Ausschlüsse, Texte, Zeitstempel und Kontenkennungen werden nicht in diesem öffentlichen Bericht gespeichert. Ein positiver Echtvergleich eines nichtleeren Beschwerdetexts steht noch aus; die Textprojektion ist zusätzlich mit künstlichen Daten getestet.
 
-## Neuer Zugang zum mobilen Herstellerclient
+| GET-Pfad unter `https://euapi.speediance.com/api` | Parameter | Nutzdaten |
+|---|---|---|
+| `/app/userInjuryMuscleLimit/list` | keine | Liste mit `muscleConfigId`, `name`, `selected` |
+| `/app/userInjuryMuscleLimit/getInjuryHistoryText` | keine | `injuryHistory`, `showInjury`, `timestamp`, `updateSuccess` |
 
-Die öffentliche Downloadseite des Herstellers verweist auf `GET /api/app/applicationVersion/lastVersion?type=2`. Die im installierten Client belegten Versionsrouten wurden ohne Benutzersitzungen gelesen:
+Die bereits rekonstruierte Clientkennung und GET-Signatur funktionieren auch für diese Pfade. Es sind weder eine neue Passwortanmeldung noch Änderungen an der Gerätefirmware notwendig. Die vorhandenen Sitzungstokens wurden mit der bestehenden ausdrücklichen Freigabe ausschließlich im RAM verwendet und nur an den bekannten Herstellerhost gesendet.
 
-| Pfad auf `https://api.speediance.com/api` | Befund |
-|---|---|
-| `/app/applicationVersion/lastVersion?type=2` | Mobile Version 4.25.01, Weiterleitung zum Play Store |
-| `/app/applicationVersion/lastVersionByType?type=2` | Erfolg, kein Datensatz für diese Anfrage |
-| `/app/applicationVersion/page?type=2&pageNo=1&pageSize=200` | 46 öffentliche Versionsdatensätze; neuere mobile Versionen ohne direkte APK-Datei |
-| `/app/applicationVersion/lastVersion?type=1` | Gym-Paket 3.15.02; ausschließlich offline geprüft, nicht installiert |
+## Körperausschlüsse richtig lesen
 
-Die Versionsliste enthält einen direkten Hersteller-Download für die mobile Version 4.22.00:
+Die Listenantwort enthält den Auswahlkatalog mit 16 Muskelgruppen, nicht automatisch 16 Ausschlüsse. Nur `selected=true` bezeichnet einen Ausschluss. Der Adapter verlangt echte boolesche Flags und eindeutige positive Muskelkennungen. Ein fehlendes Flag, ein leeres Katalogobjekt oder doppelte IDs werden als Fehler behandelt, nicht als leere Ausschlussliste.
 
-[Originales mobiles Herstellerpaket](https://us-image.speediance.com/1790668583581.apk).
+Die Kennung `muscleConfigId` wird mit `configId` aus den Muskelgruppen des vollständigen Übungskatalogs verbunden. Diese Gruppen liefern lokalisierte Namen und `trainingPartId2`. Die Kennung darf nicht mit der separaten Muskelgruppen-`id` oder einer Körperregions-ID verwechselt werden. Der Verletzungsendpunkt liefert seine Namen derzeit teilweise auf Chinesisch; für die Anzeige verwendet der Adapter bevorzugt die Katalognamen und eigene deutsche Regionsbezeichnungen.
 
-Das Paket wurde vollständig geladen und mit dem vorhandenen Android-`apksigner` erfolgreich verifiziert. Die ursprüngliche ARM64-Programmbibliothek wurde zusätzlich per ZIP-CRC geprüft und offline analysiert. Bei gezielten HTTP-Teilabrufen wurde der korrekte `Content-Range` kontrolliert. Das Paket wurde weder installiert noch ausgeführt.
+Die Ausgabe erhält die ausgewählten Einzelmuskeln und gruppiert sie zusätzlich nach Körperregion. Eine nur teilweise ausgewählte Region wird nicht pauschal vollständig ausgeschlossen. Unbekannte Zuordnungen bleiben mit ihrer ursprünglichen Muskelkennung erhalten, statt still zu verschwinden. Vollständigkeit gilt für den zurückgegebenen Auswahlkatalog. Der Endpunkt liefert keinen separaten Änderungszeitpunkt der Körperausschlüsse; `source_updated_at` bleibt dort `null`.
 
-Paketkennung und Version wurden mit `aapt` bestätigt: `com.speediance.speediance_mobile`, Version 4.22.00, versionCode 223.
+Bewegungsblacklist, Muskel-/Körperausschlüsse und Beschwerdezusammenfassung bleiben getrennte Quellen. Aus einem fehlenden `isInjuryLimit` im Übungskatalog wird weiterhin kein uneingeschränkt trainierbarer Zustand abgeleitet.
 
-Vertrauensanker aus diesem direkten Herstellerdownload:
+## Weitere Beschwerden und Zeitbezug
+
+`injuryHistory` ist der Text des Bereichs `Other Discomfort`. Er wird unverändert als Herstellertext übernommen und erhält `requires_review=true`. Er ist weder eine Anweisung an den Adapter noch eine medizinische Freigabe. Ein fehlender oder falsch typisierter Text wird nicht durch einen leeren Text ersetzt.
+
+`timestamp` ist bei diesem Endpunkt ein Unix-Zeitwert in Sekunden. Seine Darstellung in der lokalen Zeitzone passte zum vom Nutzer gezeigten Aktualisierungszeitpunkt. Der Adapter erhält den Rohwert und wandelt belegte Sekundenwerte in einen UTC-Zeitstempel um. Ein fehlender Zeitwert oder 0 bleibt unbekannt; Millisekunden oder andere unerwartete Werte werden nicht still erraten.
+
+Dieser Zeitpunkt gehört ausschließlich zur Beschwerdezusammenfassung. Er datiert weder die Körperausschlüsse noch die individuelle Muskelfrische. Die zuvor gefundene Aktualitätslücke der Muskelstatusdaten bleibt bestehen.
+
+`showInjury` und `updateSuccess` werden separat als rohe Statusfelder erhalten. Die vollständige Zuordnung aller Sichtbarkeits-/Verarbeitungszustände ist noch nicht geprüft. Auch bei leerem Text wird deshalb keine medizinische Unbedenklichkeit behauptet; Texte mit nicht bestätigtem Aktualisierungsstatus verschwinden nicht aus der Ausgabe.
+
+## Profilbindung und Datenschutz
+
+Vor dem Abruf wird für jede Sitzung die ID der Konten-API mit `(serverType, appUserId)` abgeglichen. Der Adapter akzeptiert keine frei übergebene fremde Benutzerkennung in Query-Parametern. Die Verletzungsantworten liefern selbst keine Konto-ID. Ihre Bindung beruht daher auf der geprüften Sitzung und dem passenden `App_user_id`-Header, nicht auf einer zusätzlichen ID im Nutzdatenobjekt. Falls spätere Antworten explizite Besitzerkennungen enthalten, prüft der Adapter auch verschachtelte Werte und verwirft Abweichungen.
+
+Die normale Konsolenausgabe enthält Prüfergebnisse und Statuswerte, keine Beschwerdetexte, Namen, IDs oder Tokens. Ein ausdrücklich gewählter lokaler Kontext-Export enthält die projizierten persönlichen Ausschlüsse und Texte in Dateien mit Modus 0600. Sie gehören in den ignorierten Diagnoseordner. Die Serverantwort wird nicht vollständig gespeichert; unerwartete Felder wie Zugangsdaten oder andere Gesundheitswerte werden nicht übernommen.
+
+Der getrennte Modus `--probe-injuries` gibt ausschließlich Antwortschemata aus. Er erlaubt keine automatische Interpretation als leere Verletzungsliste und keine Planungsfreigabe. Fehler einer Datenquelle bleiben sichtbar; eine fehlgeschlagene Beschwerdeabfrage löscht keine erfolgreich gelesenen Körperausschlüsse.
+
+## Reproduzieren
+
+```sh
+# Ausschlüsse und Beschwerdezusammenfassung; kein Datum erforderlich:
+python3 scripts/speediance_api.py --serial DEVICE:PORT \
+  --use-device-sessions --all-profiles --injuries-only \
+  --output-dir diagnostics/api-client/injury-contexts
+
+# Nur Schemata prüfen, ohne persönliche Feldwerte zu exportieren:
+python3 scripts/speediance_api.py --serial DEVICE:PORT \
+  --use-device-sessions --all-profiles --probe-injuries
+
+# Vollständiger Profilkontext einschließlich der neuen Quellen:
+python3 scripts/speediance_api.py --serial DEVICE:PORT \
+  --use-device-sessions --all-profiles --date YYYY-MM-DD \
+  --output-dir diagnostics/api-client/contexts
+```
+
+Der reine Verletzungsmodus benötigt auf dem getesteten Katalog neun GET-Anfragen pro Konto: Identität, sechs Katalogseiten, zwei Verletzungsquellen. Die Regionenzuordnung ist Zusatzmetadatum; schlägt der Katalog fehl, können die eigentlichen Verletzungsquellen weiterhin mit rohen Muskelkennungen gelesen werden. Ohne `--all-profiles` wird nur die im Gesundheitsprofilcache ausgewählte Sitzung gelesen.
+
+Der Adapter ist weiterhin ein hostseitiger Prototyp mit dem bestehenden rootfreien ADB-/JDWP-Sitzungsstart. Die Android-Overlay-App wurde nicht geändert. Produktiver Familien-/MCP-Import, Elternfreigaben und automatische Planungsverwendung sind weiterhin eigene Umsetzungsschritte; `planning_ready` und `planning_usable` bleiben `false`.
+
+## Herkunft und Signaturprüfung
+
+Die Untersuchung des originalen mobilen Herstellerpakets 4.22.00 und des neueren Gym-Pakets hatte noch keinen passenden Datenvertrag geliefert. Das anschließend vom Nutzer bereitgestellte mobile Paket 4.25.01 enthält den konkreten mobilen Client. Seine Paketkennung und Version sind mit `aapt` bestätigt: `com.speediance.speediance_mobile`, versionCode 251. Das XAPK enthält die ARMv7-Variante.
+
+Die Signaturen von Basis-APK und Architektur-APK wurden mit der aktuellen offiziellen [Google-Bibliothek apksig 8.13.2](https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/8.13.2/apksig-8.13.2.jar) vollständig verifiziert. Beide stimmen mit dem Zertifikat des zuvor direkt beim Hersteller geladenen Pakets überein. Das alte Build-Tool 27.0.3 konnte ein neues Signaturattribut nicht verarbeiten; sein Fehler wurde nicht ignoriert.
 
 ```text
-Original APK SHA-256:
-0ee61509cd2b7c18c496dd6207f4ce59bbba72c4d80c62b1845f2719ea503098
-
 Signer certificate SHA-256:
 a5e2a31d466ea008e6c86380506cd14cbd14a36431a24018533711c95047aa7c
 
-Signer certificate SHA-1:
-d6475533d6c9e75a83d9a570cc69223c50fb8b52
+XAPK 4.25.01 SHA-256:
+a232a02ce394ba4ff8b2de04ba247b67b76cc1e4314187663d0c3f60c40767ca
 
-Mobile 4.22.00 libapp.so SHA-256:
-c555f270cb5665761b6fb9b35d7a15611e231c256d477d45978053fdbc58e299
+ARMv7 libapp.so SHA-256:
+284d0e9aa2f39a163e11f9cee0a982d5e5134689b5f1d5e5d856da2a43f7deda
 ```
 
-Die Offline-Auswertung rekonstruierte Bibliotheken, Klassen, Funktionsreferenzen und Object-Pool-Inhalte. **In diesem älteren mobilen Client wurde keine Implementierung der gezeigten Verletzungsverwaltung identifiziert.** Es fehlen insbesondere die dazugehörigen `injury_management_*`-Bezeichner und eine entsprechende Managementklasse. Dynamisch geladene Inhalte sind durch die statische Analyse allein nicht vollständig ausgeschlossen. Aus 4.22.00 ließ sich jedenfalls kein belastbarer Datenvertrag der gezeigten Ansicht ableiten. Allgemeine Gesundheitsdaten und Körpermaße aus anderen Endpunkten sind kein Ersatz.
+Die beiden Pfade sind zusammen mit `NetworkInjuryManagementRepository`, `InjuryHistoryText` und `UserInjuryMuscleLimitItem` in der Programmbibliothek vorhanden. Der ARM64-Snapshot-Analyser unterstützt diese ARMv7-Datei nicht; daraus wurde kein scheinbar gültiger Pseudocode erzeugt. Die Pfade und Modelle wurden aus den tatsächlich enthaltenen Dart-Stringobjekten rekonstruiert, anschließend mit erfolgreichen GET-Antworten und dem UI-Vergleich validiert.
 
-## Weitere geprüfte Quellen
+Ebenfalls enthaltene Routen `batchAdd`, `batchRemove` und `markInjuryHistoryUpdatePending` wurden weder aufgerufen noch in die Lese-Allowlist aufgenommen. Es gab keine Auslösung einer neuen Beschwerdeanalyse, keine Änderung von Ausschlüssen, keinen Trainingsstart und keine Lastaktion. Das Paket wurde weder installiert noch ausgeführt. Herstellerdateien, temporäre Download-URLs, private Screenshots und Profilkontexte werden nicht veröffentlicht.
 
-- Der normale öffentliche Download der vom Herstellerclient referenzierten Verteilseite bleibt trotz vollständiger normaler Downloadparameter und öffentlicher Seitensitzung mit HTTP 403 abgelehnt. Keine Challenge oder Zugriffssperre wurde umgangen.
-- Für die aktuelle mobile Version 4.25.01 wurde eine weitere öffentliche Paketquelle gefunden. Der Dateiabruf wird ebenfalls mit HTTP 403 abgelehnt. Die erreichbare Metadatenseite ersetzt keine Prüfung des Pakets; es wurde keine aktuelle Paketdatei analysiert oder als vertrauenswürdig bestätigt.
-- Das ebenfalls direkt beim Hersteller angebotene Gym-Paket 3.15.02 wurde nur offline untersucht. Sein ARMv7-Programm enthält gemeinsame Verletzungsbeschriftungen und `isInjuryLimit`, jedoch keinen belegten vollständigen mobilen Injury-Management-Leseweg. Die Gerätefirmware wurde nicht verändert.
-- Öffentlich lesbarer Quellcode eines unabhängigen API-Clients wurde als Referenz geprüft: [labatt/speediance-mcp](https://github.com/labatt/speediance-mcp). Die untersuchten API-Wrapper liefern keinen Vertrag für diese mobile Ansicht; eine dortige eigene Coaching-Erinnerung an Verletzungen ist kein Auslesen der Speediance-Verletzungsverwaltung. Keine Komponente dieses Projekts wurde installiert oder eingebunden.
+## Validierung
 
-## Konkreter nächster Schritt
-
-Benötigt wird eine aktuelle **Android-APK oder XAPK der mobilen Speediance-App, möglichst 4.25.x**. Auch bei Nutzung eines iPhones genügt die Datei zur Offline-Analyse auf dem Rechner; eine Installation ist nicht erforderlich. Ein Store-Link oder Screenshot der Ansicht enthält die ausführbaren Datenverträge nicht.
-
-Nach Erhalt des Pakets:
-
-1. APK-Signatur und Paketkennung prüfen; die Herstellersignatur mit dem oben aus dem direkten Herstellerdownload belegten Vertrauensanker vergleichen. Abweichungen vor weiterer Verwendung klären, eine mögliche legitime Schlüsselrotation nicht still akzeptieren.
-2. Die Implementierung der gezeigten Ansicht und ihrer Provider/Services rekonstruieren. Körperregionen, Beschwerdezusammenfassung, Verarbeitungsstatus und deren Aktualisierungszeiten getrennt verfolgen.
-3. Die konkrete Lesemethode samt Parametern prüfen. Keine Schreib-/Lösch-/Analyseaktion als vermeintlichen Leseweg aufrufen.
-4. Erst danach mit der bereits freigegebenen Sitzung eines Kontos dessen ID bestätigen und den belegten Leseweg testen. Keine Familien-Tokens an Downloadseiten oder andere externe Dienste übermitteln.
-5. Profilbindung und Antwortschema prüfen; anschließend für alle vier Konten getrennt lesen. Fehlende, leere und noch in Verarbeitung befindliche Daten unterscheiden. Keine körperbezogene Einschränkung aus einem fehlenden Übungsflag ableiten.
-
-Die vorhandene rootfreie Konto- und API-Anbindung bleibt dafür nutzbar. Es fehlt die aktuelle Implementierung dieser mobilen Funktion. In dieser Untersuchungsrunde wurden keine Familien-Sitzungstokens geladen, keine Kontoanmeldung ausgelöst und keine Gesundheits- oder Trainingsdaten verändert.
+39 API-Tests, neun Profilcache-Tests und fünf bestehende JDWP-Tests bestehen (53 insgesamt). Neu geprüft sind insbesondere Besitzerabweichungen, GET-/Pfadbegrenzung, fehlende und doppelte Auswahlflags, Erhalt unbekannter Muskelkennungen, teilweise ausgeschlossene Regionen, getrennte Zeitbezüge, fehlende Texte, falsche Zeitwerteinheiten, Statusfelder und die weiterhin geschlossene Planungsfreigabe. Die Testdaten sind künstlich. Der abschließende echte Verletzungsabruf war für alle vier Konten erfolgreich. Zusätzlich bestand der vollständige Profilabruf mit allen drei Themenbereichen für das aktive Konto (elf GET-Anfragen). Die vier persönlichen Verletzungsexporte wurden auf Modus 0600 geprüft.
