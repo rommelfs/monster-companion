@@ -6,7 +6,7 @@
 
 Die Kombination `(serverType, appUserId)` trennt die Daten. Andere Sitzungen werden nicht als Ersatz verwendet. Die Untersuchung verwendete ausschließlich GET-Anfragen nach ausdrücklicher Freigabe der vorhandenen Sitzungen für alle vier Konten. Keine zusätzliche Anmeldung, Root-Aktivierung, Firmwareänderung, Präferenzänderung oder Trainingsaktion war erforderlich.
 
-**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Die Bedeutung der numerischen Muskelzustände ist inzwischen [aus der installierten App rekonstruiert](muscle-status-semantics.md); ihre Aktualität bleibt unbekannt. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
+**Verletzungsbezogene Einschränkungen sind weiterhin unbekannt.** Der [mobile Leseweg wird gesondert untersucht](injury-management-api-investigation.md); im direkt verfügbaren mobilen Client 4.22.00 wurde der gesuchte Lesevertrag nicht identifiziert. Die Bedeutung der numerischen Muskelzustände ist inzwischen [aus der installierten App rekonstruiert](muscle-status-semantics.md); ihre Aktualität bleibt unbekannt. `planning_ready` bleibt deshalb ausdrücklich `false`. Erfolgreicher Datenabruf bedeutet hier noch keine Freigabe für automatische Trainingsentscheidungen.
 
 ## Ursache und behobener Clientvertrag
 

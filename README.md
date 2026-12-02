@@ -66,6 +66,7 @@ Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offe
 
 ## Weitere Dokumentation
 
+- [Mobile Verletzungsverwaltung: Herstellerpakete geprüft, aktueller API-Vertrag noch offen](docs/injury-management-api-investigation.md)
 - [Muskelcodes: belegte Bedeutung, undatierte Snapshots und Verletzungsdaten](docs/muscle-status-semantics.md)
 - [Speediance-API: behobenes Invalid appid, vier Konten, Blacklist und Muskel-Rohzustände](docs/speediance-api-read.md)
 - [Profile: vier rootfrei gelesene Hersteller-IDs und Wechseltest](docs/profile-context-investigation.md)
