@@ -32,6 +32,7 @@ public class ParentModeInstrumentation extends Instrumentation {
     Context context=new ContextWrapper(getTargetContext()){@Override public File getExternalFilesDir(String type){return external;}};
     try {
       checks+=MuscleGraphicsChecks.run();
+      checks+=WorkoutProgressChecks.run(this,context,namespace+"-progress");
       ParentStore store=new ParentStore(context,namespace);
       ok(!store.paired()&&!store.configured()&&!store.active(),"initial locked");
       byte[] secret=new byte[32];java.util.Arrays.fill(secret,(byte)7);String device=java.util.UUID.randomUUID().toString();

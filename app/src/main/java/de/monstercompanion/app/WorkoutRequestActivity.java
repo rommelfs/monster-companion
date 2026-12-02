@@ -26,6 +26,10 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   JSONObject lastMuscles;
   int rotationIndex=-1;
   Button submit;
+  ProgressBar progress;
+  JSONObject pendingRequest;
+  boolean progressUnreadable;
+  String progressProfile="";
   Button[] kindButtons=new Button[6],presets=new Button[4];
   int duration=30,kindIndex=5;
   boolean saving,foreground,connected;
@@ -107,6 +111,8 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       body.addView(label("Deine Profil-Ausschlüsse werden berücksichtigt."));
       previews=NativeFlow.column(this);body.addView(previews);NativeFlow.gap(body,8);
       status=label("");status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);status.setVisibility(View.GONE);status.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int a,int c,int f){}public void onTextChanged(CharSequence t,int start,int before,int count){status.setVisibility(t.length()==0?View.GONE:View.VISIBLE);status.setContentDescription(t);}public void afterTextChanged(android.text.Editable t){}});footer.addView(status);
+      status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xff68c6aa));progress.setVisibility(View.GONE);footer.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));
       submit=NativeFlow.button(this,"Entwurf erstellen  →",true,()->save());footer.addView(submit,new LinearLayout.LayoutParams(-1,dp(52)));
       LinearLayout footnote=new LinearLayout(this);footnote.setGravity(Gravity.CENTER_VERTICAL);
       connection=NativeFlow.text(this,"Verbindung prüfen …",12,NativeFlow.MUTED);footnote.addView(connection,new LinearLayout.LayoutParams(0,-2,1));
@@ -185,12 +191,12 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   void refreshPlanning(){
     if(connection==null||previews==null)return;
     try {
-      JSONObject state=new JSONObject(ParentStore.read(new File(getExternalFilesDir(null),"planning-status.json")));
+      JSONObject state=store.planningState();
       boolean fresh=Math.abs(System.currentTimeMillis()/1000-state.getLong("updated_at_epoch"))<45;
       connected=fresh&&state.getJSONObject("chatgpt").optBoolean("using_chatgpt_plan",false);
-      connection.setText(connected?"ChatGPT-Plan · PIN-Bestätigung":"Offline · Wunsch bleibt lokal");
-      submit.setText(connected?"Entwurf erstellen  →":"Wunsch lokal speichern");
+      connection.setText(connected?(parent!=null&&parent.pinRequired()?"ChatGPT-Plan · PIN-Bestätigung":"ChatGPT-Plan · verbunden"):"Offline · Wunsch bleibt lokal");
       String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
+      refreshProgress(state.optJSONArray("requests"));
       String signature=selected+String.valueOf(state.optJSONArray("requests"));if(signature.equals(lastStatusContent))return;lastStatusContent=signature;previews.removeAllViews();
       JSONArray requests=state.optJSONArray("requests");if(requests==null)return;
       int shown=0;
@@ -201,7 +207,33 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
           JSONObject preview=request.getJSONObject("preview");Button open=button(preview.getJSONObject("content").getString("name")+" · Entwurf ansehen",()->preview(preview));previews.addView(open,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(previews,8);
         }else previews.addView(label(stage.equals("generating")?"ChatGPT erstellt deinen Entwurf …":stage.equals("awaiting_owner_authorization")?"Ein älterer Wunsch wartet auf deine ausdrückliche Autorisierung.":stage.equals("error")||stage.equals("blocked")?"Planung nicht abgeschlossen: "+request.optString("message","Bitte aktuelle Profilhinweise oder die Anmeldung prüfen."):"Anfrage wartet auf Planung."));
       }
-    }catch(Exception unavailable){connected=false;connection.setText("Offline · Wunsch bleibt lokal");submit.setText("Wunsch lokal speichern");}
+    }catch(Exception unavailable){connected=false;connection.setText("Offline · Wunsch bleibt lokal");refreshProgress(new JSONArray());}
+  }
+  void refreshProgress(JSONArray requests){
+    try{
+      String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
+      if(!selected.equals(progressProfile)){status.setText("");progressProfile=selected;}
+      JSONObject previous=pendingRequest;pendingRequest=store.pending(selected,requests==null?new JSONArray():requests);progressUnreadable=false;
+      if(pendingRequest!=null){
+        lastRequestId=pendingRequest.getString("request_id");
+        String text=PlanningProgress.label(pendingRequest.optString("status"),connected);
+        if(!text.contentEquals(status.getText()))status.setText(text);
+        if(connected)store.export();
+      }else if(previous!=null&&selected.equals(previous.optString("profile_id"))&&requests!=null){
+        for(int i=0;i<requests.length();i++){JSONObject row=requests.getJSONObject(i);if(!previous.optString("request_id").equals(row.optString("request_id"))||!selected.equals(row.optString("profile_id")))continue;
+          String stage=row.optString("status");
+          if("draft_ready".equals(stage))status.setText("Dein Entwurf ist bereit · über „Entwurf ansehen“ prüfen.");
+          else if(PlanningProgress.finished(stage))status.setText("Erstellung nicht abgeschlossen: "+row.optString("message","Bitte Auswahl oder Anmeldung prüfen und bei Bedarf neu anfordern."));
+        }
+      }else if(previous!=null)status.setText("");
+    }catch(Exception failure){progressUnreadable=true;status.setText("Anfragestatus nicht lesbar · bitte Ansicht erneut öffnen. Keine weitere Anfrage gesendet.");}
+    boolean authorizing=ownerGate!=null&&(ownerGate.busy||(ownerGate.dialog!=null&&ownerGate.dialog.isShowing()));
+    boolean waiting=pendingRequest!=null;
+    submit.setEnabled(!saving&&!waiting&&!authorizing&&!progressUnreadable);
+    submit.setAlpha(submit.isEnabled()?1f:.55f);
+    submit.setText(waiting?"Entwurf wird erstellt …":authorizing?"Anfrage bestätigen …":connected?"Entwurf erstellen  →":"Wunsch lokal speichern");
+    progress.setVisibility(waiting?View.VISIBLE:View.GONE);progress.setContentDescription(waiting?PlanningProgress.label(pendingRequest.optString("status"),connected):"");
+    if(waiting&&!connected)connection.setText("Verbindung unterbrochen · Anfrage bleibt erhalten");
   }
   void preview(JSONObject preview){
     try {
@@ -211,12 +243,14 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     }catch(Exception unavailable){status.setText("Entwurf bitte nach dem nächsten Abgleich erneut öffnen.");}
   }
   void save(){
-    if(saving)return;
+    refreshProgress(store.planningRequests());
+    if(saving||pendingRequest!=null||progressUnreadable)return;
     try {
       JSONObject target=adults.getJSONObject(profile.getSelectedItemPosition()),options=options();
       if(connected){
         if(ownerGate==null){status.setText("Kontoinhaber-PIN bitte zuerst im Elternmodus einrichten.");return;}
         ownerGate.request("Trainingsentwurf für "+target.getString("display_name")+" erstellen",()->persist(target,options,true));
+        refreshProgress(store.planningRequests());
       }else persist(target,options,false);
     }catch(Exception error){status.setText(error instanceof IllegalArgumentException?error.getMessage():"Speichern nicht abgeschlossen. Bitte erneut versuchen.");}
   }
@@ -227,6 +261,6 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       try{store.remember(target.getString("profile_id"),options);}catch(Exception defaultsUnavailable){}
       boolean exported=store.export();notes.setText("");
       status.setText(exported?(authorize?"Anfrage bestätigt. Dein Entwurf erscheint hier, sobald ChatGPT ihn erstellt und Companion die Ausschlüsse erneut geprüft hat.":"Trainingswunsch lokal gespeichert. Er löst keinen Modellaufruf aus."):"Lokal gespeichert; Übertragungskopie noch nicht bereit.");
-    }finally{saving=false;submit.setEnabled(true);}
+    }finally{saving=false;refreshProgress(store.planningRequests());}
   }
 }

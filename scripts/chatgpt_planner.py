@@ -194,7 +194,7 @@ def model_policy(catalog,requested=None):
     return selected,'low' if low else None
 
 
-def generate(store,request_id,client,capability,*,model=None,owner_initiated=False,refresh_after_inference=None):
+def generate(store,request_id,client,capability,*,model=None,owner_initiated=False,refresh_after_inference=None,defer_ready=False):
     store._owner(capability)
     row=store.db.execute('SELECT * FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
     if not row:raise FamilyError('unknown_workout_request')
@@ -222,7 +222,7 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
         plan_id=str(uuid.uuid4())
         store.db.execute('INSERT INTO plans VALUES(?,?,?,?,?,?,?,?,?)',(plan_id,1,pid,encoded(content),digest(content),'draft',now_iso(),None,None))
         store.db.execute('INSERT INTO ai_drafts VALUES(?,?,?,?,?)',(request_id,plan_id,1,model,now_iso()))
-        store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('draft_ready',request_id))
+        store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('generating' if defer_ready else 'draft_ready',request_id))
     return store.plan(pid,plan_id,1)
 
 

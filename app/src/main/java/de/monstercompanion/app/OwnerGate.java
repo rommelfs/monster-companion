@@ -19,7 +19,7 @@ final class OwnerGate {
   void resume(){foreground=true;}
   void pause(){foreground=false;generation++;parent.lock();if(dialog!=null)dialog.dismiss();dialog=null;}
   void request(String purpose,Action action){
-    if(busy||!foreground)return;
+    if(busy||!foreground||(dialog!=null&&dialog.isShowing()))return;
     try {
       if(!parent.pinRequired()) {
         try{action.run();}finally{parent.lock();}

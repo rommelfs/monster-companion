@@ -66,3 +66,5 @@ Dunkle gemeinsame Gestaltung, große Zeitwahl, Fokusflächen und helle Haupttast
 ### Kompakter Planer 0.9.0
 
 Die Haupttaste bleibt jetzt unter den scrollenden Feldern sichtbar. Der profilgebundene Trainingskontext zeigt bis zu drei gelesene Trainingseinträge und die Original-Muskelgrafik aus Speediance. Verlaufstypen sind ausdrücklich Namenshinweise; der neue Live-Lesevertrag und die Messaktualität bleiben offen. [Umsetzung, Grenzen und Prüfstand](training-context.md).
+
+Ab 0.10.4 zeigt der feste Fußbereich einen [Erstellungsfortschritt](workout-progress.md). Während einer ausstehenden signierten Anfrage bleibt „Entwurf erstellen“ gesperrt; Wiederöffnen und Verbindungsabbruch ermöglichen keine doppelte Anfrage.

@@ -21,10 +21,29 @@ final class WorkoutRequestStore {
     JSONObject result=new JSONObject(options.toString());result.put("notes",result.getString("notes").trim());return result;
   }
   JSONArray requests()throws Exception {File file=new File(root,"outbox.json");return file.exists()?new JSONArray(ParentStore.read(file)):new JSONArray();}
+  JSONObject planningState()throws Exception {return new JSONObject(ParentStore.read(new File(context.getExternalFilesDir(null),"planning-status.json")));}
+  JSONArray planningRequests(){try{JSONArray rows=planningState().optJSONArray("requests");return rows==null?new JSONArray():rows;}catch(Exception missing){return new JSONArray();}}
+  JSONObject pending(String profileId,JSONArray remote)throws Exception {
+    File file=new File(root,"completed.json");JSONObject completed=file.exists()?new JSONObject(ParentStore.read(file)):new JSONObject();
+    boolean changed=false;JSONObject pending=null;JSONArray queue=requests();
+    for(int i=0;i<queue.length();i++){
+      JSONObject request=queue.getJSONObject(i);if(!profileId.equals(request.optString("profile_id"))||!request.has("authorization"))continue;
+      String id=request.getString("request_id");if(completed.has(id))continue;
+      String stage="awaiting_delivery";String message="";
+      for(int j=0;j<remote.length();j++){
+        JSONObject row=remote.getJSONObject(j);if(id.equals(row.optString("request_id"))&&profileId.equals(row.optString("profile_id"))){stage=row.optString("status");message=row.optString("message");break;}
+      }
+      if(PlanningProgress.finished(stage)){completed.put(id,stage);changed=true;continue;}
+      pending=new JSONObject(request.toString()).put("status",stage).put("message",message);
+    }
+    if(changed)ParentStore.write(file,completed.toString());
+    return pending;
+  }
   JSONObject enqueue(JSONObject profile,JSONObject options)throws Exception {return enqueue(profile,options,null);}
   JSONObject enqueue(JSONObject profile,JSONObject options,ParentStore owner)throws Exception {
     if(!profile.getString("role").equals("adult"))throw new SecurityException("Neue Trainingswünsche hier nur für Erwachsenenprofile.");
     String id=profile.getString("profile_id");UUID.fromString(id);
+    if(pending(id,planningRequests())!=null)throw new IllegalStateException("Für dieses Profil wird bereits ein Entwurf erstellt.");
     JSONArray queue=requests();if(queue.length()>=500)throw new IllegalStateException("Bitte offene Wünsche zunächst mit dem Rechner abgleichen.");
     JSONObject request=new JSONObject().put("schema_version",1).put("request_id",UUID.randomUUID().toString()).put("profile_id",id)
         .put("created_at_epoch",System.currentTimeMillis()/1000).put("options",clean(options));

@@ -11,7 +11,7 @@ manifest.write_text('''<manifest xmlns:android="http://schemas.android.com/apk/r
 <instrumentation android:name="de.monstercompanion.app.ParentModeInstrumentation" android:targetPackage="de.monstercompanion.app"/>
 </manifest>''')
 classes=out/'classes';classes.mkdir(exist_ok=True);android=app.CACHE/'android.jar'
-app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-classpath',str(android)+os.pathsep+str(app.CACHE/'classes'),'-d',classes,app.ROOT/'tests/ParentModeInstrumentation.java',app.ROOT/'tests/MuscleGraphicsChecks.java')
+app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-classpath',str(android)+os.pathsep+str(app.CACHE/'classes'),'-d',classes,app.ROOT/'tests/ParentModeInstrumentation.java',app.ROOT/'tests/MuscleGraphicsChecks.java',app.ROOT/'tests/WorkoutProgressChecks.java')
 app.run(app.JAVA/'bin/jar','cf',out/'test.jar','-C',classes,'.')
 app.run(app.JAVA11/'bin/java','-cp',app.CACHE/'r8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',out,out/'test.jar')
 app.run(app.BT/'aapt','package','-f','-M',manifest,'-I',android,'-F',out/'unsigned.apk')

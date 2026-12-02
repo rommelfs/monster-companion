@@ -5,7 +5,7 @@ import sys
 import time
 import unittest
 import uuid
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import family_planner as f
 import chatgpt_planner as p
@@ -56,6 +56,24 @@ class GenerationTests(unittest.TestCase):
         self.assertFalse(preview['parent_approval_required']);self.assertFalse(preview['ready_to_write'])
         again=p.generate(self.store,r['request_id'],client,self.cap,owner_initiated=True)
         self.assertEqual(again['plan_id'],result['plan_id']);self.assertEqual(client.infer.call_count,1)
+    def test_bridge_reports_completion_only_after_historical_load_check(self):
+        import chatgpt_bridge as bridge
+        from speediance_api import ApiReadError
+        self.store.pair_parent_device(self.cap,self.root/'pair.json',self.root/'code')
+        for unavailable in (False,True):
+            signed=self.request();now=int(time.time())
+            claim={'purpose':'workout_generation','device_id':self.store._parent_device()['device_id'],'request':copy.deepcopy(signed),'issued_at_epoch':now,'expires_at_epoch':now+600}
+            signed['authorization']=self.store._device_envelope(claim);rid=self.put(signed);client=self.client()
+            observed=[]
+            def weights(*args):
+                observed.append(self.store.db.execute('SELECT status FROM workout_requests WHERE request_id=?',(rid,)).fetchone()[0])
+                self.assertEqual(observed[-1],'generating')
+                if unavailable:raise ApiReadError('Synthetic missing history')
+            with patch.object(bridge,'ChatGPT',return_value=client),patch.object(bridge,'sync_device'),patch('history_weights.device_reader',return_value=object()),patch('history_weights.refresh_candidates'),patch('history_weights.refresh',side_effect=weights):
+                result=bridge.job(self.path,'synthetic-adb','synthetic-device',self.cap,rid)
+            self.assertTrue(result['draft_ready']);self.assertEqual(observed,['generating'])
+            self.assertEqual(self.store.db.execute('SELECT status FROM workout_requests WHERE request_id=?',(rid,)).fetchone()[0],'draft_ready')
+            self.assertEqual(client.infer.call_count,1)
     def test_automatic_generation_requires_request_specific_owner_authorization(self):
         self.store.pair_parent_device(self.cap,self.root/'pair.json',self.root/'code')
         r=self.request();self.put(r);client=self.client()

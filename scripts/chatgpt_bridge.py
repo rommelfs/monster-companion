@@ -81,10 +81,11 @@ def job(db_path,adb_path,serial,key,request_id):
             history_reader=device_reader(store,request['profile_id'],adb_path,serial)
             refresh_candidates(store,request['profile_id'],json.loads(request['payload'])['options'],history_reader)
         except (ApiReadError,FamilyError,OSError,TimeoutError):pass
-        plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh)
+        plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh,defer_ready=True)
         try:
             if history_reader is not None:refresh_weights(store,plan['profile_id'],plan['plan_id'],plan['version'],history_reader)
         except (ApiReadError,FamilyError,OSError,TimeoutError):pass  # Draft remains; preview explicitly leaves weights unresolved.
+        with store.db:store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('draft_ready',request_id))
         return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises'])}
     except Exception as error:
         value=code(error)
