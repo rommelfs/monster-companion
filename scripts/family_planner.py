@@ -383,6 +383,12 @@ class FamilyStore:
                 overlap = sorted((set(exercise['main_muscle_ids']) | set(exercise['auxiliary_muscle_ids'])) & set(ctx['excluded_muscle_ids']))
                 if overlap:
                     issues.append({'code': 'muscle_excluded', 'movement_id': key, 'muscle_ids': overlap})
+                # Gym catalog config 16 / region 18 means "whole body". It is
+                # not evidence that an excluded muscle is uninvolved (the live
+                # catalog labels Dead Bug this way). Deny ambiguous coverage
+                # whenever the profile excludes a muscle, including old plans.
+                if ctx['excluded_muscle_ids'] and (16 in set(exercise['main_muscle_ids']+exercise['auxiliary_muscle_ids']) or exercise.get('training_part_id')==18):
+                    issues.append({'code':'restriction_coverage_unknown','movement_id':key})
         return issues
 
     def exercise_options(self, pid, *, prepare_child_draft=False, capability=None, kind=None, limit=20):

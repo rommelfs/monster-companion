@@ -63,7 +63,9 @@ def timing_patch(content,native,owner_id):
         target['selectCompletionMethod']=','.join('0' for _ in positions)
         target['capacity']=0;target['templatePresetId']=-1
         rows.append(target);mapping.append({'position':index,'phase':exercise['phase'],'logical_sets':sets,'native_set_rows':len(positions),
-                                           'seconds_per_logical_set':seconds,'side_policy':'split_time_equally; pause_after_pair'})
+                                           'seconds_per_logical_set':seconds,'side_policy':'split_time_equally; pause_after_pair',
+                                           'load_source':'native_editor_defaults' if row.get('isUseDevice')==1 else 'no_device_load',
+                                           'training_history_verified':False})
     result['actionLibraryList']=rows
     return result,mapping
 
@@ -164,7 +166,48 @@ def write_once(client,method,path,body,receipt,*,store,profile_id,capability):
     current=client.get('/app/v3/customTrainingTemplate/detailByCode',{'code':code}).get('data')
     if not isinstance(current,dict) or current.get('createUserId')!=profile['app_user_id'] or not str(current.get('name','')).startswith('MC60 '):fail('Target is not the owner marked import')
     if path==UPDATE and any(current.get(k)!=body.get(k) for k in ('id','code','name','deviceType')):fail('Target template identity changed')
+    # Revalidate exclusions at the write boundary, including previously approved
+    # test templates. A technically valid round trip is not a suitability check.
+    native_rows=current.get('actionLibraryList')
+    if not isinstance(native_rows,list) or not native_rows:fail('Missing current template exercises')
+    variants={r.get('actionLibraryId'):r.get('groupId') for r in native_rows if isinstance(r,dict)}
+    wanted=body.get('actionLibraryList') if path==UPDATE else native_rows
+    if not isinstance(wanted,list) or not wanted:fail('Missing proposed exercises')
+    groups=[]
+    for row in wanted:
+        key=row.get('actionLibraryId') if isinstance(row,dict) else None
+        if type(key) is not int or type(variants.get(key)) is not int:fail('Proposed variant requires a new native-editor review')
+        groups.append({'movement_id':variants[key]})
+    if store._issues(store.context(profile_id),{'exercises':groups}):fail('Current restrictions block this template; review required')
     wire=editor_wire_body_kg(body) if path==UPDATE else body
+    return _send_once(client,method,path,wire,receipt)
+
+
+def cancel_reservation_once(client,record,receipt,*,store,profile_id,capability):
+    """Explicit owner cancellation of one receipt-bound test reservation only.
+
+    Native reserve toggle 0x3bdfb78 builds status=0 for an existing reservation.
+    It retains the template; this function never calls a template DELETE route.
+    """
+    from speediance_api import validate_read
+    store._owner(capability)
+    profile=store.profile(profile_id)
+    if profile_id!=store._setting('owner_profile_id') or profile['role']!='adult' or not client.verified:fail('Verified owner cancellation required')
+    target=record.get('target',{})
+    if (profile['server_type'],profile['app_user_id'])!=(client.session.server_type,client.session.app_user_id) or target.get('app_user_id')!=profile['app_user_id'] or target.get('server_type')!=profile['server_type']:fail('Cancellation account mismatch')
+    day=target.get('date');code=target.get('template_code')
+    validate_read('/app/v4/trainingCalendar/dayDataWithTrainingGoal',{'dateStr':day,'deviceType':1})
+    template=client.get('/app/v3/customTrainingTemplate/detailByCode',{'code':code,'weightUnit':1})['data']
+    if template.get('createUserId')!=profile['app_user_id'] or template.get('id')!=target.get('template_id'):fail('Cancellation template identity changed')
+    month=client.get('/app/v4/trainingCalendar/month',{'date':day[:7]})['data']
+    verify_month_reservation(template,month,day)
+    item=next(e for d in month if d['date']==day for e in d['trainingPlanList'] if e.get('code')==code)
+    if item['templateReservationId']!=target.get('template_reservation_id'):fail('Reservation identity changed')
+    return _send_once(client,'POST',BOOK,{'status':0,'templateCode':code,'thatDay':day,'deviceType':1},receipt)
+
+
+def _send_once(client,method,path,wire,receipt):
+    if method!='POST' or path not in (UPDATE,BOOK) or not client.verified:fail('Unverified or unsupported write')
     raw=json.dumps(wire,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     receipt=Path(receipt);receipt.parent.mkdir(parents=True,exist_ok=True)
     # This marker deliberately precedes networking; interrupted sends are never blindly replayed.

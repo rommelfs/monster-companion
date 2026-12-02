@@ -93,7 +93,7 @@ class WriteBoundaryTests(unittest.TestCase):
         client.opener.open.assert_not_called();self.assertFalse((self.root/'receipt').exists())
 
     def test_write_signs_transmitted_body_and_receipt_blocks_replay_after_timeout(self):
-        _,native=TimingMappingTests().data();body,_=t.timing_patch(TimingMappingTests().data()[0],native,101)
+        content,native=TimingMappingTests().data();content['exercises'][0]['movement_id']=2;native['actionLibraryList'][0]['groupId']=2;body,_=t.timing_patch(content,native,101)
         client=Mock(verified=True);client.session.server_type=10;client.session.app_user_id=101
         client.session.token='SYNTHETIC_TOKEN';client.config=WebConfig('example','0','SYNTHETIC_KEY')
         client.get.return_value={'data':native};receipt=self.root/'attempt.json'
@@ -117,5 +117,44 @@ class WriteBoundaryTests(unittest.TestCase):
             client.get.return_value={'data':changed}
             with self.assertRaises(ApiReadError):t.write_once(client,'POST',t.UPDATE,body,self.root/'attempt.json',store=self.store,profile_id=self.ids[101],capability=self.cap)
         client.opener.open.assert_not_called()
+
+    def test_owner_booking_cannot_bypass_current_muscle_exclusions(self):
+        content,native=TimingMappingTests().data();native['actionLibraryList'][0]['groupId']=3
+        client=Mock(verified=True);client.session.server_type=10;client.session.app_user_id=101
+        client.get.return_value={'data':native};self.store.sync(self.ids[101],fixtures.snapshot(101,muscles=[11]))
+        booking={'status':1,'templateCode':native['code'],'thatDay':'2026-12-02','deviceType':1}
+        with self.assertRaises(ApiReadError):t.write_once(client,'POST',t.BOOK,booking,self.root/'attempt.json',store=self.store,profile_id=self.ids[101],capability=self.cap)
+        client.opener.open.assert_not_called();self.assertFalse((self.root/'attempt.json').exists())
+
+    def cancellation_data(self):
+        _,native=TimingMappingTests().data();native.update(durationMinute=68)
+        entry={'code':native['code'],'templateId':5,'templateReservationId':7,'isReservation':True,'isFinish':0,
+               'trainingPlanType':3,'title':native['name'],'durationMinute':68}
+        record={'target':{'server_type':10,'app_user_id':101,'template_code':native['code'],
+                          'template_id':5,'template_reservation_id':7,'date':'2026-12-02'}}
+        client=Mock(verified=True);client.session.server_type=10;client.session.app_user_id=101;client.session.token='SYNTHETIC_TOKEN'
+        client.config=WebConfig('synthetic','0','SYNTHETIC_KEY')
+        client.get.side_effect=[{'data':native},{'data':[{'date':'2026-12-02','trainingPlanList':[entry]}]}]
+        client.opener.open.return_value=Response({'code':0})
+        return client,record
+
+    def test_explicit_cancellation_sends_only_status_zero_for_receipt_bound_calendar_entry(self):
+        client,record=self.cancellation_data()
+        # Current exclusions prevent booking, but must not prevent withdrawing it.
+        self.store.sync(self.ids[101],fixtures.snapshot(101,muscles=[11]))
+        t.cancel_reservation_once(client,record,self.root/'cancel.json',store=self.store,profile_id=self.ids[101],capability=self.cap)
+        request=client.opener.open.call_args.args[0]
+        self.assertEqual(request.get_method(),'POST');self.assertTrue(request.full_url.endswith(t.BOOK))
+        self.assertEqual(json.loads(request.data),{'status':0,'templateCode':'synthetic-code','thatDay':'2026-12-02','deviceType':1})
+        self.assertEqual(client.opener.open.call_count,1)
+
+    def test_cancellation_rejects_foreign_or_changed_receipt_and_children_before_post(self):
+        for field,value in [('app_user_id',102),('template_id',6),('template_reservation_id',8),('date','2026-12-03')]:
+            client,record=self.cancellation_data();record['target'][field]=value
+            with self.assertRaises(ApiReadError):t.cancel_reservation_once(client,record,self.root/'cancel.json',store=self.store,profile_id=self.ids[101],capability=self.cap)
+            client.opener.open.assert_not_called()
+        client,record=self.cancellation_data()
+        with self.assertRaises(ApiReadError):t.cancel_reservation_once(client,record,self.root/'cancel.json',store=self.store,profile_id=self.ids[201],capability=self.cap)
+        client.get.assert_not_called();client.opener.open.assert_not_called()
 
 if __name__=='__main__':unittest.main()

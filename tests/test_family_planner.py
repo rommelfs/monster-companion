@@ -76,6 +76,25 @@ class FamilyTests(unittest.TestCase):
         self.store.set_preferences(pid,{'excluded_muscle_ids':[4]},self.cap)
         self.assertEqual(self.store.exercise_options(pid),[])
 
+    def test_generic_whole_body_tag_does_not_prove_excluded_muscle_is_avoided(self):
+        pid=self.ids[101];data=snapshot(101)
+        data['exercise_catalog'].extend([
+            {'movement_id':77,'title':'Synthetic generic movement','main_muscle_ids':[16],'auxiliary_muscle_ids':[], 'metadata_complete':True},
+            {'movement_id':78,'title':'Synthetic broad region','main_muscle_ids':[2],'auxiliary_muscle_ids':[], 'training_part_id':18,'metadata_complete':True}])
+        self.store.sync(pid,data)
+        plan=self.store.draft(pid,{'kind':'full_body','duration_minutes':20,'exercises':[{'movement_id':77,'sets':2,'repetitions':6}]})
+        self.assertTrue(self.approve(plan)['selectable'])
+        data['injury_restrictions']['body_exclusions']['excluded_muscles']=[{'muscle_config_id':11}]
+        self.store.sync(pid,data)
+        checked=self.store.plan(pid,plan['plan_id'],plan['version'])
+        self.assertFalse(checked['selectable']);self.assertIn('restriction_coverage_unknown',[x['code'] for x in checked['conflicts']])
+        options={x['movement_id'] for x in self.store.exercise_options(pid)}
+        self.assertNotIn(77,options);self.assertNotIn(78,options)
+        from chatgpt_planner import candidate_pool
+        pool=candidate_pool(self.store,self.store.context(pid),{'kind':'full_body'})
+        self.assertFalse({77,78}&{x['movement_id'] for x in pool})
+        with self.assertRaises(f.FamilyError):self.approve(checked)
+
     def test_child_suggestions_never_expose_unapproved_drafts(self):
         for uid in (201,202):
             p=self.draft(uid)

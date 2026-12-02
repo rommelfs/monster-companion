@@ -88,6 +88,7 @@ class ApiTests(unittest.TestCase):
                ('/app/actionLibraryGroup/7',{}),('/app/actionLibraryGroup/list',{'ids':'7,8'}),
                ('/app/actionLibraryGroup/search',{'pageNo':1,'pageSize':20,'name':'Übung'}),
                ('/app/userActionLibraryAdditionWeight/list',{'actionLibraryIds':'900,901'}),
+               ('/app/report/userActionTrainingHistory',{'actionLibraryGroupIdList':'7,8'}),
                ('/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds',{'actionLibraryIds':'900'})]
         for path,params in valid:
             api.validate_read(path,params)
@@ -95,6 +96,7 @@ class ApiTests(unittest.TestCase):
         for path,params in [('/app/v3/customTrainingTemplate/detailByCode',{'code':'synthetic','weightUnit':True}),
                             ('/app/v3/customTrainingTemplate/detailByCode',{'code':'../foreign'}),
                             ('/app/actionLibraryGroup/list',{'ids':'7,7'}),('/app/actionLibraryGroup/list',{'ids':','.join(map(str,range(1,18)))}),
+                            ('/app/report/userActionTrainingHistory',{'actionLibraryGroupIdList':'7,7'}),
                             ('/app/v4/customTrainingTemplate/page',{'pageNo':True,'pageSize':100})]:
             with self.assertRaises(api.ApiReadError):api.validate_read(path,params)
 

@@ -32,6 +32,7 @@ READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
                         '/app/userInjuryMuscleLimit/list',
                         '/app/userInjuryMuscleLimit/getInjuryHistoryText',
                         '/app/v3/report/userTrainingDataRecord',
+                        '/app/report/userActionTrainingHistory',
                         '/app/userActionLibraryAdditionWeight/list',
                         '/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds',
                         '/app/actionLibraryGroup/search',
@@ -139,6 +140,10 @@ def validate_read(path, params):
                 raise ValueError()
         except ValueError:
             raise ApiReadError('Invalid health-data date') from None
+    elif path == '/app/report/userActionTrainingHistory':
+        ids=params.get('actionLibraryGroupIdList')
+        if set(params)!={'actionLibraryGroupIdList'} or not isinstance(ids,str) or not re.fullmatch(r'[1-9][0-9]{0,20}(?:,[1-9][0-9]{0,20}){0,15}',ids) or len(set(ids.split(',')))!=len(ids.split(',')):
+            raise ApiReadError('Explicit bounded history movement groups required')
     elif path in ('/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds','/app/userActionLibraryAdditionWeight/list'):
         ids=params.get('actionLibraryIds')
         if set(params)!={'actionLibraryIds'} or not isinstance(ids,str) or not re.fullmatch(r'[1-9][0-9]{0,20}(?:,[1-9][0-9]{0,20}){0,15}',ids) or len(set(ids.split(',')))!=len(ids.split(',')):

@@ -28,6 +28,9 @@ SCHEMA={'type':'object','additionalProperties':False,'required':['result','name'
                           'duration_seconds':{'type':['integer','null']},'rest_seconds':{'type':'integer'}}}}}}
 INSTRUCTIONS='''Du erstellst deutschsprachige TrainingsENTWÜRFE für einen Erwachsenen, keine medizinische Freigabe.
 Nutze ausschließlich choice_id aus dem gegebenen, bereits lokal nach harten Ausschlüssen gefilterten Katalog.
+Der Katalog ist keine medizinische Eignungsprüfung. Beachte zusätzlich excluded_muscle_names:
+Bei ausgeschlossenem Bauch/Abs keine Core- oder Bauchkräftigung auswählen. Bei widersprüchlichen
+Übungstiteln oder unklarer Beteiligung eines ausgeschlossenen Bereichs die Übung weglassen.
 Jeder ausgewählte Eintrag muss zur gewünschten Trainingsart passen. Wähle eine kompakte, sinnvolle Abfolge.
 Beachte duration_minutes als Gesamtbudget inklusive gewünschtem Aufwärmen und Cool-down. Bei warm_up/cool_down
 true muss eine passende eigene Phase vorhanden sein; bei false darf sie nicht vorkommen.
@@ -97,6 +100,7 @@ def model_input(store,ctx,options,pool):
     return {'request':options,'catalog':[{'choice_id':i,'title':item['title'],
                  'accessories':item.get('accessories',[]),'equipment_metadata_known':item.get('accessories_known',False)} for i,item in enumerate(pool)],
             'history_available':recent,
+            'excluded_muscle_names':[ctx['snapshot'].get('excluded_muscle_names',{}).get(str(i),'Ausgeschlossener Muskel') for i in ctx['excluded_muscle_ids']],
             'recent_training_type_hints':kinds,'history_basis':'training_title_hints_only',
             'muscle_freshness_available':False}
 

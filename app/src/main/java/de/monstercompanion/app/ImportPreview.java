@@ -47,6 +47,7 @@ final class ImportPreview {
       JSONObject issue=issues.getJSONObject(i);String code=issue.optString("code");
       if(code.equals("movement_excluded")||code.equals("muscle_excluded"))notices.add("Dieser Plan enthält eine ausgeschlossene Übung oder Muskelregion. Vor Verwendung überarbeiten.");
       else if(code.equals("muscle_metadata_unknown"))notices.add("Bei mindestens einer Übung sind die Muskelangaben unvollständig.");
+      else if(code.equals("restriction_coverage_unknown"))notices.add("Die Muskelangaben einer Übung sind zu ungenau, um deine Ausschlüsse zu prüfen. Plan vor Verwendung überarbeiten.");
       else if(code.equals("exercise_field_unresolved"))notices.add("Einzelne Satz-, Phasen- oder Zubehörangaben müssen noch ergänzt bzw. bestätigt werden.");
       else if(code.equals("approval_constraints_changed"))notices.add("Die Profilhinweise haben sich seit der Freigabe geändert. Bitte erneut prüfen.");
       else if(code.equals("complaint_review_required")||code.equals("complaint_processing_state_unknown")||code.equals("restriction_source_unavailable")||code.equals("sync_required"))notices.add("Die Profilhinweise müssen aktualisiert bzw. geprüft werden.");
