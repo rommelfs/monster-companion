@@ -2,9 +2,12 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.3.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.4.0.** APK gebaut und auf einem Gym Monster 2 mit Android 13 installiert. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
+
+- Familienprofile mit eigener lokaler Ablage, profilbezogenen Speediance-Ausschlüssen und Beschwerdeprüfung. Neue Kinderpläne benötigen die Freigabe des Kontoinhabers; passende freigegebene Versionen bleiben erhalten.
+- Lesende Familienansicht aus dem Overlay: manuelle Companion-Profilwahl, freigegebene Pläne und gefilterte Übungsideen für Erwachsene. Aktualisierung über den verbundenen Rechner; noch kein allgemeiner Speediance-Planimport.
 
 - Kurz sichtbares Feedback mit erkanntem Satz und tatsächlicher Rückmeldung; Medienbefehle werden als angefordert gekennzeichnet.
 - Laufender Mikrofonstatus mit USB-Gerätename und Hinweis bei fehlendem Eingang; kein stiller Quellenwechsel, Aufnahmeabbruch bei Trennung.
@@ -21,6 +24,8 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - Grundlegende Android-Mediensteuerung des aktiven Players. Noch keine Spotify-Titelsuche, Playlist-Auswahl, App-Remote- oder Web-API-Integration.
 
 ## Bereits am Gerät geprüft
+
+- **Familienansicht 0.4.0:** vier getrennte Konten synchronisiert, Übungskandidaten gegen Haupt-/Nebenmuskel-Ausschlüsse geprüft, Profilwahl und Elternfreigabehinweis am Gerät visuell bestätigt. 71 Python-Tests sowie 60 Sprachfälle und 26 Trainings-/Kontextprüfungen im Build bestehen. Keine echten Kinderpläne erstellt oder freigegeben. [Prüfnachweis](docs/family-planner-validation.json).
 
 - **Overlay 0.3.0:** BOYA-Verbindungsanzeige und Lesecheck des Trainingskontexts visuell geprüft. Ein fehlender Headset-Eingang wird markiert und startet keine Aufnahme. Neue akustische Tests und das Abziehen während der Aufnahme stehen aus.
 
@@ -46,7 +51,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.3.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.4.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
@@ -62,7 +67,7 @@ Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-
 
 Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
-Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Allgemeiner Planimport, produktive Profilbindung, Einbindung dieser Daten in die Planung und Familienmodus sind noch nicht implementiert.
+Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Ein eigener lokaler Familienplaner verarbeitet diese Daten inzwischen mit Elternfreigaben und einer lesenden Android-Ansicht. Allgemeiner Speediance-Planimport, automatische Bindung an das aktive Gerätekonto und ChatGPT-Anbindung bleiben offen.
 
 ## Weitere Dokumentation
 

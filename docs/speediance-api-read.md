@@ -6,7 +6,7 @@
 
 Die Kombination `(serverType, appUserId)` trennt die Daten. Andere Sitzungen werden nicht als Ersatz verwendet. Die Untersuchung verwendete ausschließlich GET-Anfragen nach ausdrücklicher Freigabe der vorhandenen Sitzungen für alle vier Konten. Keine zusätzliche Anmeldung, Root-Aktivierung, Firmwareänderung, Präferenzänderung oder Trainingsaktion war erforderlich.
 
-**Körperausschlüsse und Beschwerdezusammenfassung sind inzwischen ebenfalls je Konto lesbar.** Der [mobile Leseweg](injury-management-api-investigation.md) ist aus dem signaturgeprüften Client 4.25.01 rekonstruiert und für alle vier Konten erfolgreich getestet. Die Muskelcode-Bedeutung ist [rekonstruiert](muscle-status-semantics.md), ihre Aktualität bleibt unbekannt. Verarbeitungssignale des Beschwerdebereichs sind noch nicht vollständig zugeordnet. `planning_ready` bleibt `false`; die Daten werden noch nicht automatisch zur Trainingsplanung freigegeben.
+**Körperausschlüsse und Beschwerdezusammenfassung sind inzwischen ebenfalls je Konto lesbar.** Der [mobile Leseweg](injury-management-api-investigation.md) ist aus dem signaturgeprüften Client 4.25.01 rekonstruiert und für alle vier Konten erfolgreich getestet. Die Muskelcode-Bedeutung ist [rekonstruiert](muscle-status-semantics.md), ihre Aktualität bleibt unbekannt. Verarbeitungssignale des Beschwerdebereichs sind noch nicht vollständig zugeordnet. `planning_ready` des Readers bleibt `false`; die getrennte [Familienauswahl](family-training-planner.md) prüft nun jede erforderliche Quelle, Beschwerdeprüfung und Planfreigabe selbst.
 
 ## Ursache und behobener Clientvertrag
 
@@ -47,7 +47,7 @@ Die installierte App enthält unter anderem `isInjuryLimit`, `CourseActionRestri
 
 `/app/userPreference` liefert allgemeine Gerätevoreinstellungen, keine vollständigen Bewegungsausschlüsse. GET auf `/app/actionPreference/preference` und `/app/userActionLibraryGroupConfig` wurde als nicht unterstützte Methode abgelehnt. Es wurden dort keine schreibenden Methoden ausprobiert. Diese Pfade gehören nicht zur Allowlist des veröffentlichten Readers.
 
-Der Adapter ist ein **Host-Prototyp**, kein bereits eingebauter Familienmodus der Android-App. Der Sitzungsstart nutzt den vorhandenen rootfreien ADB-/JDWP-Zugang dieser Firmware. Ohne diesen Zugang oder nach einer Herstelleränderung kann dieser Startweg entfallen. Eine reguläre, dauerhaft unterstützte Anmeldung und Aktualisierung von Sitzungen ist noch offen. Die normale Overlay-App wurde nicht geändert und hat weiterhin keine Internetberechtigung. Der neue Modus `--injuries-only` liest ausschließlich die Verletzungsquellen samt Katalogzuordnung; `--probe-injuries` exportiert nur wertfreie Antwortschemata. Für beide wird kein `--date` verwendet.
+Der API-Adapter bleibt hostseitig; der [lokale Familienplaner](family-training-planner.md) synchronisiert seine Projektionen und exportiert eine lesende Android-Ansicht. Der Sitzungsstart nutzt den vorhandenen rootfreien ADB-/JDWP-Zugang dieser Firmware. Ohne diesen Zugang oder nach einer Herstelleränderung kann dieser Startweg entfallen. Eine reguläre, dauerhaft unterstützte Anmeldung und Aktualisierung von Sitzungen ist noch offen. Die Overlay-App hat weiterhin keine Internetberechtigung; ihre neue Familienansicht erhält ausschließlich bereinigte, begrenzt gültige Ansichten vom Rechner. Der neue Modus `--injuries-only` liest ausschließlich die Verletzungsquellen samt Katalogzuordnung; `--probe-injuries` exportiert nur wertfreie Antwortschemata. Für beide wird kein `--date` verwendet.
 
 ## Datenschutz und Nutzung
 
@@ -66,3 +66,7 @@ python3 -m unittest discover -s tests -p test_speediance_api.py
 Ohne `--all-profiles` wird nur die im Gesundheitsprofilcache identifizierte Sitzung gelesen. Dieser Cache ersetzt keine frische Prüfung des aktiven Gerätekontexts vor späteren Schreibaktionen. Eine interaktive Freigabe oder Planübertragung implementiert dieses Werkzeug nicht.
 
 Die Tests prüfen unter anderem Kontoabgleich vor Datenabruf, GET-/Pfadbegrenzung, fehlende Weiterleitung von Tokens, Signaturformat, vollständige Pagination, doppelte Seiten, strikte Blacklist-Flags, fehlende oder widersprüchliche Muskelzusammenfassungen und die gesperrte Planungsfreigabe bei unbekannten Einschränkungen. Alle Testdaten sind künstlich.
+
+## Minimale Katalogprojektion für den Familienplaner
+
+`ProfileApi.context(day, include_catalog=True)` ergänzt die Übungskennung, den Titel und die `configId`-Listen für Haupt-/Nebenmuskeln. Fehlende oder ungültige Zuordnungen erhalten `metadata_complete=false`. Herstellergewichte, Trainingshistorie und weitere Katalogfelder werden nicht übernommen. Der Standardaufruf exportiert den Katalog weiterhin nicht.

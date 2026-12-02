@@ -22,6 +22,17 @@ def client(responses=()):
 
 
 class ApiTests(unittest.TestCase):
+    def test_planner_catalog_projects_only_required_metadata_and_fails_closed(self):
+        rows=[{'id':1,'title':'Example','mainMuscleGroupList':[{'configId':'11'}],
+               'auxiliaryMuscleGroupList':[],'weight':20,'token':'PRIVATE'},
+              {'id':2,'title':'Missing','mainMuscleGroupList':[{'configId':2}]},
+              {'id':3,'mainMuscleGroupList':[{'configId':True}],'auxiliaryMuscleGroupList':[]}]
+        result=api.planner_catalog(rows)
+        self.assertEqual(result[0],{'movement_id':1,'title':'Example','main_muscle_ids':[11],
+                                   'auxiliary_muscle_ids':[],'metadata_complete':True})
+        self.assertFalse(result[1]['metadata_complete']);self.assertFalse(result[2]['metadata_complete'])
+        self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('weight',json.dumps(result))
+
     def test_request_signature_matches_fixed_protocol_vector(self):
         cfg = api.WebConfig('app', '0', 'key')
         expected = hashlib.md5(b'app0/api/app/actionLibraryGroup/page1700000000000noncepageNo=1&pageSize=200key').hexdigest().upper()

@@ -1,80 +1,99 @@
-# Trainingsplaner für mehrere Benutzer
+# Familienprofile und eingeschränkte Trainingsauswahl
 
-> Aktueller Gerätetest: Vier Hersteller-Kontenkennungen rootfrei gelesen, aktiven Profilwechsel zwischen zwei Erwachsenenkonten und Rückkehr bestätigt. Blacklist-/Einschränkungs- und Einzelmuskelwerte bleiben offen. [Befund und Leseprobe](profile-context-investigation.md).
+## Implementierter Stand: 0.4.0
 
-## Gewünschtes Verhalten
+Der eigene Host-Adapter bindet Familienprofile dauerhaft an `(serverType, appUserId)`. Namen dienen nur der Anzeige. Die vier vorhandenen Konten wurden getrennt synchronisiert; persönliche Kennungen und Gesundheitsdaten bleiben außerhalb des Repositorys. Die Android-App zeigt über „Familientraining“ eine lesende Ansicht dieser Profile.
 
-Ein KI-Zugang gehört dem erwachsenen Kontoinhaber; mehrere lokale Trainingsprofile bleiben davon getrennt. Das Gym-Profil bestimmt, wem ein Plan gehört. Die KI-Anmeldung bestimmt, wer einen neuen Entwurf erzeugen darf. Es gibt keine gemeinsame ChatGPT-Anmeldung für Kinder und keine Weitergabe des Account-Passworts.
+`scripts/family_planner.py` speichert Profile, Wünsche, zusätzliche Ausschlüsse, Beschwerdeprüfungen und unveränderliche Planversionen in einer privaten SQLite-Datenbank. Ein Neustart oder App-Update entfernt keine Freigaben. Der Datenbestand liegt auf dem verbundenen Rechner; die Android-Ansicht ist eine begrenzte Kopie, keine zweite Freigabestelle.
 
-Freigegebene Trainings bleiben dauerhaft erhalten und können ohne erneuten KI-Aufruf wieder ausgewählt werden. Eine neue Generierung erzeugt einen neuen Entwurf bzw. eine neue Version. Bereits freigegebene Versionen werden nicht still überschrieben oder durch eine neue Unterhaltung ersetzt.
+## Regeln für Vorschläge
 
-Das ist das vereinbarte Zielbild, **noch kein implementierter Familienmodus**. Der bisherige Gerätetest belegt nur Anlegen und Wiederlesen einer Vorlage im gerade aktiven Speediance-Profil.
+- Speediance-Bewegungsblacklist und ausgeschlossene Muskelkonfigurationen werden pro Konto übernommen. Zusätzliche Companion-Ausschlüsse kommen hinzu; Wünsche können Herstellerverbote nicht aufheben.
+- Ein ausgeschlossener Muskel sperrt Übungen, die ihn als Haupt- **oder Nebenmuskel** ausweisen. Fehlende Muskelmetadaten gelten nicht als passende Übung. Diese Filterung hängt von den Herstellerangaben ab und beweist keine vollständige biomechanische Entlastung.
+- Nichtleere Beschwerdetexte sperren automatische Vorschläge bis zur ausdrücklichen Prüfung durch den Kontoinhaber. Dieser übersetzt sie in konkrete zusätzliche Ausschlüsse oder wählt ausschließlich manuell geprüfte Pläne. Der Text wird nicht als Programm- oder Freigabeanweisung behandelt.
+- Eine neue Beschwerdezusammenfassung oder ein geänderter zugehöriger Zeit-/Verarbeitungsstatus erfordert eine neue Prüfung. Unbekannte bzw. fehlende Quellen werden nicht zu leeren Ausschlusslisten.
+- Nur der bisher belegte Beschwerdestatus `showInjury=1`, `updateSuccess=true` wird akzeptiert. Andere Verarbeitungssignale bleiben gesperrt.
+- Nach 24 Stunden werden Quellen erneut benötigt. Diese Frist ist eine technische Cachegrenze, keine medizinische Aktualitätszusage. Eine fehlerhafte zukünftige Abrufzeit blockiert ebenfalls.
+- Der Einzelmuskel-Snapshot hat weiterhin keinen belegten Messzeitpunkt. Deshalb bleibt Muskelfrische `unknown` und beeinflusst die Rangfolge nicht.
 
-## Einfacher Ablauf
+Dauer und Trainingsart werden als getrennte Profilwünsche gespeichert. Bereits freigegebene passende Pläne werden danach sortiert. Neue Übungskandidaten lassen sich nach Push/Pull/Legs filtern; das erzeugt noch keinen vollständigen Trainingsplan und wählt keine Trainingslast.
 
-1. Das Overlay zeigt das aktive Gym-Profil. Fehlende oder widersprüchliche Zuordnung verhindert das Speichern.
-2. „Meine Trainings“ zeigt freigegebene passende Pläne. „Training wünschen“ bzw. „Training zusammenstellen“ fragt Dauer, Trainingsart, verfügbare Ausrüstung und Ausschlüsse ab.
-3. Ein neuer Wunsch ist zunächst lokal. Im Elternmodus öffnet der Kontoinhaber ihn und startet die KI-Erstellung selbst. Die Aktivität eines anderen Familienmitglieds darf keine Anfrage unter seinem persönlichen ChatGPT-Abo auslösen.
-4. Ein Erwachsener prüft den vollständigen Entwurf. Nach Freigabe und erfolgreicher Speediance-Ablage ist die neue Version auswählbar. Trainingsstart und Lastaktivierung sind kein Bestandteil der Planerstellung.
+## Elternfreigaben und dauerhafte Bibliothek
 
-Für Einschränkungen werden konkrete Übungsausschlüsse und Grenzen gespeichert. Eine Angabe wie „kein Bauch“ muss präzisiert werden: Der Ausschluss gezielter Bauchübungen garantiert nicht, dass andere Übungen keine Rumpfbelastung verursachen. Die App diagnostiziert keine Verletzungen und erklärt einen Plan nicht allein aufgrund eines KI-Ergebnisses als medizinisch geeignet.
+Kinderprofile erhalten bei jedem neuen Plan und jeder Änderung den Zustand `pending_parent`. In ihrer Trainingsauswahl erscheinen ausschließlich freigegebene, weiterhin passende Versionen. Auch ein zweites Erwachsenenprofil kann die Freigabe nicht allein durch die Angabe eines Namens oder einer Rolle übernehmen.
 
-## Profile, Freigaben und Namen
+Die Berechtigung liegt in einer privaten Datei auf dem Rechner des Kontoinhabers. Die Datenbank speichert davon nur den Hash. Jede Freigabe bindet die konkret geprüfte Planversion und die aktuellen Einschränkungen über zwei SHA-256-Werte. Ändert sich einer davon, muss erneut geprüft werden. Keine Synchronisation, Vorschlagsabfrage oder Geräteübertragung erteilt eine Freigabe.
 
-Die spätere Datenhaltung benötigt stabile `profile_id`, `plan_id`, `version_id`, `approval_status`, Freigabezeitpunkt und Freigabe durch eine berechtigte Person. Zusätzlich sind die bestätigte Speediance-Zielprofil-ID, Vorlagen-ID und der gespeicherte Inhalt abzugleichen. Anzeigenamen allein sind keine sichere Zuordnung. Profilwechsel während der Bearbeitung macht einen erneuten Abgleich erforderlich.
+Bereits freigegebene Versionen werden nicht überschrieben. Während eine Änderung auf Freigabe wartet, bleibt die bisherige passende Version auswählbar. Neue Ausschlüsse können ihre Auswahl verhindern; der gespeicherte Plan und die frühere Freigabe bleiben erhalten. Konflikte sind in `library` und `plan` lesbar. Ein für eine neue Beschwerde manuell zu prüfender Plan benötigt eine neue Version und Freigabe.
 
-Kinder sehen kurze freundliche Namen wie „Superhelden-Runde“ oder „Dschungel-Abenteuer“. Erwachsene sehen zweckmäßige Namen wie „Pull · 30 Minuten · Rücken/Bizeps“. Die Benennung ändert weder die stabile Plan-ID noch die technischen Trainingsdaten. Änderungen an einem freigegebenen Plan werden wieder als Entwurf behandelt; die vorhandene freigegebene Version bleibt auswählbar, bis sie ausdrücklich ersetzt oder zurückgezogen wird.
+Kindernamen beginnen standardmäßig mit „Abenteuer-Runde“, Erwachsenennamen beschreiben Art und Dauer. Namen sind ausdrücklich anpassbar; die stabile Plan- und Profilzuordnung bleibt erhalten. Der Elternmodus ist keine hardwareseitige Kindersicherung.
 
-Freigegebene Pläne sollen App-Updates und Neustarts überstehen. Erforderlich sind eine dauerhafte lokale Datenbank und ein Wiederherstellungs-/Abgleichkonzept mit den gespeicherten Speediance-Vorlagen. Ein Gesprächsverlauf oder flüchtiger UI-Zustand ist keine Planablage. Profile, tatsächliche Familiennamen und Gesundheitsdaten gehören nicht ins öffentliche Repository.
+## Lokaler Ablauf
 
-## Persönlicher ChatGPT-Zugang
+Alle Befehle laufen aus dem Repository. Dateien unter `diagnostics/` sind ignoriert und privat. Für `bootstrap` ist eine lokale JSON-Datei mit expliziten Konto-Zuordnungen erforderlich:
 
-OpenAI bietet für lokale Open-Source-Apps einen offiziellen „Sign in with ChatGPT“-Weg mit optionaler Nutzung eines berechtigten ChatGPT-Plans an. Registrierung, OAuth, tatsächlich gewährte Berechtigungen und Android-/Browser-Rückkehr sind noch zu implementieren und zu testen. Identitätsanmeldung alleine erlaubt keine Modellanfragen und gibt keinen Zugriff auf frühere ChatGPT-Unterhaltungen oder Erinnerungen.
+```json
+{"profiles":[
+  {"server_type":10,"app_user_id":101,"display_name":"Elternteil","role":"adult","owner":true},
+  {"server_type":10,"app_user_id":201,"display_name":"Kind","role":"child","age":9}
+]}
+```
 
-- [Offizieller Einstieg](https://developers.openai.com/siwc/quickstart)
-- [Lokale Open-Source-Integration](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)
-- [Nutzungsbedingungen: Anfragen des angemeldeten Benutzers, keine Nutzung eines Abos durch andere Benutzer](https://openai.com/policies/sign-in-with-chatgpt-terms/)
+Die Kennungen hier sind künstlich. Die echte Zuordnung muss vor der Initialisierung geprüft werden. Ein Rollenwechsel oder Austausch des Freigabeinhabers wird nicht automatisch vorgenommen.
 
-Eine normale API-Anbindung bleibt eine mögliche Alternative mit getrennter API-Abrechnung. Sie wird hier nicht eingerichtet. Ein persönlicher ChatGPT-Login wird nicht als gemeinsam nutzbarer API-Schlüssel behandelt.
+```sh
+python3 scripts/family_planner.py bootstrap diagnostics/family/bindings.json \
+  --new-owner-key diagnostics/family/owner.key
+python3 scripts/family_planner.py sync --serial DEVICE:PORT \
+  --date YYYY-MM-DD --use-device-sessions
+python3 scripts/family_planner.py profiles
+python3 scripts/family_planner.py context PROFILE_ID
+python3 scripts/family_planner.py suggest PROFILE_ID
+python3 scripts/family_planner.py library PROFILE_ID
+```
 
-## Kinderprofile
+Der Sync nutzt den [eigenen GET-Reader](speediance-api-read.md), verifiziert jedes Konto und speichert keine Sitzungstokens. Die bestehende Freigabe zum RAM-Lesen vorhandener Sitzungen ist Voraussetzung für diesen Zugang. Fehlende Konten werden nicht durch andere Sitzungen ersetzt.
 
-Für unter 13-Jährige ist kein eigener ChatGPT-Login vorgesehen. Kinder können lokale Trainingswünsche und bereits von Erwachsenen freigegebene Pläne sehen; die eigentliche ChatGPT-Interaktion führt der erwachsene Kontoinhaber durch. Eine direkte KI-Anwendung für Kinder wäre eine getrennt zu prüfende Integration. Insbesondere dürfen personenbezogene Daten unter 13-Jähriger nicht ungeprüft an eine API übertragen werden; OpenAI verlangt dafür zuvor eingerichtete Zero Data Retention.
+Zusätzliche Wünsche lassen sich über `preferences PROFILE_ID DATEI --owner-key diagnostics/family/owner.key` setzen. Die Datei enthält ausschließlich `kind`, `duration_minutes`, `excluded_muscle_ids` und/oder `excluded_movement_ids`. Teiländerungen erhalten andere Wünsche.
 
-- [ChatGPT-Mindestalter](https://help.openai.com/en/articles/8313401-is-chatgpt-safe-for-all-ages)
-- [OpenAI-Anforderungen für API-Anwendungen mit Minderjährigen](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance)
+Bei `complaint_review_required` liest der Kontoinhaber den lokalen Kontext und prüft dessen `complaint_hash`. `review-complaint` verlangt diesen Hash, einen dokumentierten Entscheid und den privaten Schlüssel. `structured_exclusions` benötigt konkrete `--exclude-muscle`/`--exclude-movement`-Kennungen; `manual_plans_only` schaltet automatische Übungskandidaten vollständig ab. Es gibt keinen pauschalen „Beschwerden ignorieren“-Schalter.
 
-Der Elternmodus ist ein Bedien- und Freigabekonzept für Companion, keine hardwareseitige Kindersicherung. Er ersetzt keine Aufsicht am Gym Monster. Die Herstellerhinweise verlangen, Kinder nicht unbeaufsichtigt an das Gerät zu lassen: [Gym-Monster-Handbuch](https://image.speediance.com/manual/Gym_Monster_Product_Manual.pdf).
+Für einen Kinderentwurf ist die Kandidatenabfrage nur mit `suggest PROFILE_ID --prepare-child-draft --owner-key diagnostics/family/owner.key` möglich. Sie genehmigt keinen Plan. Ein expliziter Entwurf enthält beispielsweise:
 
-## Profilkontext für MCP und Trainingsauswahl
+```json
+{"name":"Abenteuer-Runde","kind":"pull","duration_minutes":20,
+ "exercises":[{"movement_id":123,"sets":2,"repetitions":6}]}
+```
 
-Jede spätere Planer-Anfrage benötigt einen serverseitig bestimmten Profilkontext. Die KI darf die Profilzuordnung nicht anhand eines Namens oder einer frei angegebenen Benutzer-ID wechseln. Die Auswahl eines anderen Zielprofils ist eine ausdrückliche Bedienaktion des berechtigten Erwachsenen; die Bindung an das aktive Speediance-Profil wird vor dem Speichern erneut geprüft.
+Auch diese Übungskennung ist nur ein Platzhalter. Sätze, Wiederholungen und optionale Lasten kommen aus dem bewusst erstellten Entwurf; sie werden nicht aus Kataloggewichten abgeleitet.
 
-Der Kontext soll enthalten:
+```sh
+python3 scripts/family_planner.py draft PROFILE_ID diagnostics/family/draft.json
+python3 scripts/family_planner.py plan PROFILE_ID PLAN_ID VERSION
+# Erst nach ausdrücklicher Prüfung dieser Version und der aktuellen Einschränkungen:
+python3 scripts/family_planner.py approve PROFILE_ID PLAN_ID VERSION \
+  --plan-sha256 GEPRUEFTER_INHALTSHASH --constraints-sha256 GEPRUEFTER_KONTEXTHASH \
+  --owner-key diagnostics/family/owner.key
+```
 
-| Daten | Verwendung |
-|---|---|
-| Profilwünsche und Voreinstellungen | Dauer, Split/Trainingsart, bevorzugte Übungen, verfügbare Ausrüstung, gespeicherte Präferenzen |
-| Companion-Ausschlüsse | Explizit ausgeschlossene Bewegungen und Vorgaben des Benutzers bzw. Elternmodus |
-| Speediance-Blacklist | Herstellerseitig ausgeschlossene Bewegungen; mit Companion-Ausschlüssen zusammenführen |
-| Speediance-Einschränkungen | Verletzungsbezogene Bewegungseinschränkungen und weitere Restriktionshinweise |
-| Speediance-Muskelfrische | Muskelzustand und zugehöriger Zeitbezug; passende Übungen und freigegebene Pläne priorisieren |
-| Herkunft und Aktualität | Pro Quelle Profilbindung, Lesezeit, Herstellerzeit soweit verfügbar, Status bekannt/fehlend/Fehler |
+Schlüsselinhalt, Beschwerdetexte, Kontokennungen und die Datenbank werden weder veröffentlicht noch an die Android-App übertragen. Der Zugriff auf den privaten Schlüssel ist die lokale Berechtigungsgrenze; es gibt noch keinen öffentlich erreichbaren Freigabedienst.
 
-Zuerst werden Bewegungsverbote, Einschränkungen und Profilfreigaben geprüft. Erst danach werden die verbleibenden Möglichkeiten nach Wünschen und Muskelfrische sortiert. Ein hoher Frischewert darf keine Verletzungseinschränkung aufheben. Fehlende oder veraltete Werte werden nicht als frischer Muskel bzw. leere Blacklist behandelt. Unklare harte Einschränkungen verhindern eine automatische neue Empfehlung.
+## Android-Ansicht und Übertragung
 
-Auch bestehende freigegebene Pläne werden bei der Auswahl gegen aktuelle Ausschlüsse geprüft. Ein inzwischen unpassender Plan bleibt gespeichert, wird aber mit dem konkreten Konflikt gekennzeichnet und nicht still verändert. Eine inhaltliche Anpassung ist eine neue Version mit erneuter Freigabe. Muskelzustände können die Reihenfolge der heute vorgeschlagenen Pläne beeinflussen, ohne die gespeicherte Planversion umzuschreiben. Damit bleibt die Bibliothek erhalten, während neue Hinweise berücksichtigt werden.
+```sh
+python3 scripts/family_planner.py export-device diagnostics/family/family-profiles.json
+adb -s DEVICE:PORT shell mkdir -p /sdcard/Android/data/de.monstercompanion.app/files
+adb -s DEVICE:PORT push diagnostics/family/family-profiles.json \
+  /sdcard/Android/data/de.monstercompanion.app/files/family-profiles.json.incoming
+adb -s DEVICE:PORT shell mv \
+  /sdcard/Android/data/de.monstercompanion.app/files/family-profiles.json.incoming \
+  /sdcard/Android/data/de.monstercompanion.app/files/family-profiles.json
+```
 
-### Lokaler Befund in Speediance 3.14.01
+Danach „Familientraining“ in der Einrichtung oder im Detailmenü des Overlays öffnen. Die Kopie enthält Anzeigenamen, lokale Profilkennungen, passende freigegebene Pläne und Übungsideen für Erwachsene. Kinder erhalten keine ungeprüften Entwürfe oder neuen Übungsvorschläge. Beschwerdetexte und Rohkennungen der Herstellerkonten fehlen. Der Ablaufzeitpunkt wird aus dem ursprünglichen Quellenabruf berechnet; erneutes Exportieren verlängert alte Quellen nicht.
 
-Die statische Herstelleranalyse enthält konkrete Bezeichner:
+Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt das Herstellerkonto nicht. Die Ansicht zeigt Planvorschauen und startet kein Training. Allgemeiner Import in Speediance, automatische Synchronisierung ohne Rechner, ein Eltern-Freigabedialog sowie ChatGPT-/MCP-Anbindung sind weiterhin offen. Es werden keine Modellanfragen unter einem persönlichen ChatGPT-Konto ausgelöst. Die vorhandenen Speediance-Vorlagen werden nicht automatisch in die neue lokale Bibliothek importiert.
 
-- Blacklist: `isBlacklisted`, `isPreferenceBlacklist`, `_toggleBlacklist`.
-- Einschränkungen: `isInjuryLimit`, `CourseActionRestrictionTags`, `injury_management_avoid_body_parts`.
-- Muskelzustand: `MuscleStatusSummary`, `muscleLoadStatus`, `muscleLoadStatusTime`, `muscle_status_ready`, `muscle_status_recovering`, `muscle_status_overload`, `muscle_status_inactive`.
+## Prüfung
 
-Das belegt entsprechende Datenmodelle/Funktionen in der installierten App. **Profilbezogenes Auslesen dieser Werte und der vollständigen Bewegungs-Blacklist ist noch nicht implementiert oder am Gerät bestätigt.** Die Bezeichner allein liefern weder die aktuelle Liste noch verlässliche numerische Frischewerte. Es wurden für diese Analyse keine Einschränkungen, Favoriten oder Blacklist-Einträge verändert. Die künftige MCP-Schnittstelle muss zunächst lesend diesen Profilkontext liefern können, bevor die KI ihn für die Planung verwendet.
-
-### Zusätzliche rein lesende UI-Prüfung
-
-Die auf der Startseite erreichbare Muskelbereitschaft lässt sich öffnen. Im geprüften Zustand lieferte Android Accessibility dort eine allgemeine Erholungsmeldung, aber keine einzeln benannten Muskelzustände mit Zeitstempel. Ein solcher Gesamthinweis genügt nicht als vollständiger Frische-Datensatz für die Übungsauswahl. Einzeldaten, Profilkennung und Aktualität müssen daher noch über einen belegten Leseweg erschlossen werden. Es wurde kein Profil gewechselt und kein Training gestartet.
+Die automatisierten Tests verwenden ausschließlich künstliche Profile und prüfen unter anderem Kontentrennung, Haupt-/Nebenmuskel-Ausschlüsse, Beschwerdeänderungen, Aktualität, unveränderliche Versionen, dauerhaft gespeicherte Freigaben, fehlende Berechtigung, geänderte Freigabehashes und den bereinigten Geräteexport. Der reale Integrationsabgleich prüfte vier getrennte Konten und die Filterung ihrer Kataloge; dabei wurde kein echter Kinderplan erstellt oder freigegeben und keine Herstellerpräferenz verändert.

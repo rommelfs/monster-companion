@@ -207,7 +207,7 @@ class ProfileApi:
                 raise ApiReadError('Incomplete catalog; do not assume an empty blacklist')
         raise ApiReadError('Catalog exceeds pagination limit')
 
-    def context(self, day):
+    def context(self, day, *, include_catalog=False):
         self.verify_account()
         context = {'server_type': self.session.server_type, 'app_user_id': self.session.app_user_id,
                    'requested_summary_date': day,
@@ -218,6 +218,8 @@ class ProfileApi:
         except ApiReadError as error:
             context['blacklist'] = unavailable(error)
         else:
+            if include_catalog:
+                context['exercise_catalog'] = planner_catalog(rows)
             try:
                 context['blacklist'] = project_blacklist(rows)
             except ApiReadError as error:
@@ -348,6 +350,27 @@ def catalog_muscles(rows):
                 if key in result and result[key]['training_part_id'] != part:
                     raise ApiReadError('Conflicting muscle-to-region mapping')
                 result[key] = {'name': group.get('muscleGroupName'), 'training_part_id': part}
+    return result
+
+
+def planner_catalog(rows):
+    """Minimal planning metadata; exclude weights, training history and preferences."""
+    def ids(groups):
+        if not isinstance(groups, list):
+            return None
+        result = set()
+        for group in groups:
+            value = group.get('configId') if isinstance(group, dict) else None
+            if not (type(value) is int or isinstance(value, str) and value.isdecimal()) or int(value) <= 0:
+                return None
+            result.add(int(value))
+        return sorted(result)
+    result = []
+    for row in rows:
+        main, auxiliary = ids(row.get('mainMuscleGroupList')), ids(row.get('auxiliaryMuscleGroupList'))
+        result.append({'movement_id': row['id'], 'title': row.get('title'),
+                       'main_muscle_ids': main, 'auxiliary_muscle_ids': auxiliary,
+                       'metadata_complete': bool(main) and auxiliary is not None})
     return result
 
 

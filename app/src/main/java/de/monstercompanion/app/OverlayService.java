@@ -258,6 +258,11 @@ public class OverlayService extends Service {
       smallButton(links, "Spotify öffnen", () -> media("open"));
       smallButton(
           links, "Bildschirm drehen", () -> execute(CommandParser.parse("Bildschirm drehen"), ""));
+      TextView family = text("Familientraining öffnen", 12, 0xffb6ccc2);
+      family.setPadding(dp(7), dp(12), dp(7), dp(8));
+      family.setOnClickListener(v -> startActivity(new android.content.Intent(this, FamilyActivity.class)
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
+      details.addView(family);
       TextView hint =
           text("„Pausiere bitte die Musik“\n„Überspringe die Trainingspause“", 11, 0xff9eafa9);
       hint.setPadding(dp(7), dp(10), dp(7), dp(2));

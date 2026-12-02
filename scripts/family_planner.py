@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+"""Private local family profiles, constrained exercise choices and owner-approved plan versions.
+
+No cloud generation, manufacturer writes, network listener or training execution.
+Approval/review capability stays on the owner's computer and is never part of a plan.
+"""
+import argparse
+from datetime import datetime, timezone, timedelta
+import hashlib
+import hmac
+import json
+import math
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+import uuid
+
+MAX_SNAPSHOT_AGE = timedelta(hours=24)
+KINDS = {'push', 'pull', 'legs', 'full_body', 'custom'}
+KIND_MUSCLES = {'push': {2, 3, 4, 7}, 'pull': {1, 5, 6, 12, 14, 17},
+                'legs': {8, 9, 10, 13, 15}}
+
+
+class FamilyError(ValueError):
+    pass
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+
+
+def digest(value):
+    return hashlib.sha256(encoded(value).encode()).hexdigest()
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def parse_time(value):
+    try:
+        result = datetime.fromisoformat(value)
+        if result.tzinfo is None:
+            raise ValueError()
+        return result.astimezone(timezone.utc)
+    except (ValueError, TypeError):
+        raise FamilyError('A source timestamp with timezone is required') from None
+
+
+def positive(value):
+    if type(value) is not int or value <= 0:
+        raise FamilyError('A positive integer identity is required')
+    return value
+
+
+def id_list(value):
+    if not isinstance(value, list):
+        raise FamilyError('An explicit identity list is required')
+    return sorted({positive(x) for x in value})
+
+
+def private_file(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, 'w') as stream:
+        stream.write(data)
+
+
+def normalized_snapshot(context, profile):
+    if (context.get('account_verified') is not True or context.get('server_type') != profile['server_type']
+            or type(context.get('app_user_id')) is not int or context['app_user_id'] != profile['app_user_id']):
+        raise FamilyError('Source account does not match the target family profile')
+    fetched = context.get('fetched_at')
+    parse_time(fetched)
+    blacklist = context.get('blacklist', {})
+    injuries = context.get('injury_restrictions', {})
+    body, history = injuries.get('body_exclusions', {}), injuries.get('other_discomfort', {})
+    def source_ids(source, key, field, complete):
+        if source.get('status') != 'available' or source.get(complete) is not True:
+            return None
+        values = source.get(key)
+        if not isinstance(values, list):
+            return None
+        try:
+            return id_list([row[field] for row in values])
+        except (FamilyError, KeyError, TypeError):
+            return None
+    blocked = source_ids(blacklist, 'movements', 'movement_id', 'complete_for_returned_catalog')
+    excluded = source_ids(body, 'excluded_muscles', 'muscle_config_id', 'complete_for_returned_selection_catalog')
+    complaint = None
+    if history.get('status') == 'available' and isinstance(history.get('text'), str):
+        complaint = {'text': history['text'], 'source_updated_at': history.get('source_updated_at'),
+                     'show': history.get('raw_show_injury'), 'update_success': history.get('raw_update_success')}
+    catalog = context.get('exercise_catalog')
+    if not isinstance(catalog, list) or not catalog:
+        raise FamilyError('A complete projected exercise catalog is required')
+    clean, seen = [], set()
+    for item in catalog:
+        key = positive(item.get('movement_id'))
+        if key in seen:
+            raise FamilyError('Duplicate catalog movement')
+        seen.add(key)
+        main, auxiliary, complete = None, None, False
+        if item.get('metadata_complete') is True:
+            try:
+                main, auxiliary = id_list(item['main_muscle_ids']), id_list(item['auxiliary_muscle_ids'])
+                complete = bool(main)
+            except (FamilyError, KeyError):
+                pass
+        clean.append({'movement_id': key, 'title': str(item.get('title') or ''),
+                      'main_muscle_ids': main, 'auxiliary_muscle_ids': auxiliary, 'metadata_complete': complete})
+    freshness = context.get('muscle_freshness', {})
+    # The current API has no verified individual measurement time; never rank it as fresh.
+    return {'fetched_at': fetched, 'blacklisted_movement_ids': blocked, 'excluded_muscle_ids': excluded,
+            'complaint': complaint, 'catalog': clean, 'muscle_freshness_status': 'unknown',
+            'muscle_freshness_source_updated_at': freshness.get('source_updated_at')}
+
+
+def clean_plan(payload, role):
+    if not isinstance(payload, dict) or set(payload) - {'name', 'kind', 'duration_minutes', 'exercises'}:
+        raise FamilyError('Unsupported plan fields; approval metadata is never accepted from a draft')
+    kind, duration = payload.get('kind'), payload.get('duration_minutes')
+    if kind not in KINDS or type(duration) is not int or not 1 <= duration <= 180:
+        raise FamilyError('Specify training kind and duration from 1 to 180 minutes')
+    exercises = payload.get('exercises')
+    if not isinstance(exercises, list) or not 1 <= len(exercises) <= 100:
+        raise FamilyError('A draft needs explicit catalog exercises')
+    clean = []
+    for item in exercises:
+        if not isinstance(item, dict) or set(item) - {'movement_id', 'sets', 'repetitions', 'duration_seconds', 'rest_seconds', 'weight_kg'}:
+            raise FamilyError('Unsupported exercise fields')
+        row = {'movement_id': positive(item.get('movement_id'))}
+        for key, limit in [('sets', 100), ('repetitions', 1000), ('duration_seconds', 3600), ('rest_seconds', 3600)]:
+            if key in item:
+                if type(item[key]) is not int or not (0 if key == 'rest_seconds' else 1) <= item[key] <= limit:
+                    raise FamilyError('Invalid draft exercise quantity')
+                row[key] = item[key]
+        if 'weight_kg' in item:
+            weight = item['weight_kg']
+            if type(weight) not in (int, float) or not math.isfinite(weight) or not 0 <= weight <= 10000:
+                raise FamilyError('Invalid explicit weight')
+            row['weight_kg'] = weight
+        clean.append(row)
+    name = payload.get('name') or (f'Abenteuer-Runde · {duration} Min' if role == 'child'
+                                   else f'{kind.replace("_", " ").title()} · {duration} Minuten')
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
+        raise FamilyError('Invalid plan name')
+    return {'name': name.strip(), 'kind': kind, 'duration_minutes': duration, 'exercises': clean}
+
+
+class FamilyStore:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(self.path, os.O_CREAT | os.O_RDWR, 0o600)
+        os.fchmod(fd, 0o600)
+        os.close(fd)
+        self.db = sqlite3.connect(self.path, timeout=5)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute('PRAGMA foreign_keys=ON')
+        self.db.executescript('''
+          CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS profiles(
+            profile_id TEXT PRIMARY KEY, server_type INTEGER NOT NULL, app_user_id INTEGER NOT NULL,
+            display_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('adult','child')),
+            age INTEGER, preferences TEXT NOT NULL,
+            UNIQUE(server_type, app_user_id));
+          CREATE TABLE IF NOT EXISTS snapshots(
+            profile_id TEXT PRIMARY KEY REFERENCES profiles(profile_id), data TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS reviews(
+            profile_id TEXT NOT NULL REFERENCES profiles(profile_id), complaint_hash TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL, decision TEXT NOT NULL, PRIMARY KEY(profile_id, complaint_hash));
+          CREATE TABLE IF NOT EXISTS plans(
+            plan_id TEXT NOT NULL, version INTEGER NOT NULL, profile_id TEXT NOT NULL REFERENCES profiles(profile_id),
+            content TEXT NOT NULL, content_hash TEXT NOT NULL, status TEXT NOT NULL,
+            created_at TEXT NOT NULL, approved_at TEXT, approval_constraints_hash TEXT,
+            PRIMARY KEY(plan_id, version));
+        ''')
+
+    def close(self):
+        self.db.close()
+
+    def _setting(self, key):
+        row = self.db.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+        return row[0] if row else None
+
+    def bootstrap(self, manifest, key_path):
+        entries = manifest.get('profiles') if isinstance(manifest, dict) else None
+        if not isinstance(entries, list) or not entries or len(entries) > 16:
+            raise FamilyError('Explicit family account bindings required')
+        profiles, owners, bindings = [], [], set()
+        for item in entries:
+            server, uid = positive(item.get('server_type')), positive(item.get('app_user_id'))
+            key = (server, uid)
+            if key in bindings:
+                raise FamilyError('Duplicate family account binding')
+            bindings.add(key)
+            label, role, age = item.get('display_name'), item.get('role'), item.get('age')
+            if not isinstance(label, str) or not label.strip() or role not in ('adult', 'child'):
+                raise FamilyError('Explicit profile name and role required')
+            if age is not None and (type(age) is not int or not 0 < age < 130):
+                raise FamilyError('Invalid age')
+            if role == 'child' and (age is None or age >= 18):
+                raise FamilyError('Child role requires a declared age under 18; role never changes automatically')
+            if role == 'adult' and age is not None and age < 18:
+                raise FamilyError('A minor cannot be registered as an adult')
+            pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f'monster-companion:{server}:{uid}'))
+            profiles.append((pid, server, uid, label.strip(), role, age))
+            if item.get('owner') is True:
+                if role != 'adult':
+                    raise FamilyError('The approval owner must be an adult')
+                owners.append(pid)
+        if len(owners) != 1:
+            raise FamilyError('Exactly one adult approval owner is required')
+        old_owner = self._setting('owner_profile_id')
+        if old_owner and old_owner != owners[0]:
+            raise FamilyError('Changing the approval owner requires a separate migration')
+        # Validate the whole manifest before performing any mutation.
+        for row in profiles:
+            previous = self.db.execute('SELECT role,age FROM profiles WHERE profile_id=?', (row[0],)).fetchone()
+            if previous and (previous['role'], previous['age']) != (row[4], row[5]):
+                raise FamilyError('Role/age changes require explicit migration, never automatic promotion')
+        if not old_owner:
+            if Path(key_path).exists():
+                raise FamilyError('Refusing to overwrite an existing owner capability')
+            capability = secrets.token_hex(32)
+            private_file(key_path, capability + '\n')
+        with self.db:
+            for row in profiles:
+                self.db.execute('INSERT INTO profiles VALUES(?,?,?,?,?,?,?) ON CONFLICT(profile_id) DO UPDATE SET display_name=excluded.display_name',
+                                row + (encoded({}),))
+            if not old_owner:
+                self.db.executemany('INSERT INTO settings VALUES(?,?)',
+                                    [('owner_profile_id', owners[0]), ('owner_key_hash', digest(capability))])
+        return self.profiles()
+
+    def _owner(self, capability):
+        expected = self._setting('owner_key_hash')
+        if not isinstance(capability, str) or not expected or not hmac.compare_digest(digest(capability.strip()), expected):
+            raise FamilyError('Explicit owner capability required')
+
+    def profiles(self):
+        return [dict(row) for row in self.db.execute('SELECT profile_id,server_type,app_user_id,display_name,role,age FROM profiles ORDER BY display_name')]
+
+    def profile(self, pid):
+        row = self.db.execute('SELECT * FROM profiles WHERE profile_id=?', (pid,)).fetchone()
+        if not row:
+            raise FamilyError('Unknown family profile')
+        return dict(row)
+
+    def sync(self, pid, context):
+        profile = self.profile(pid)
+        snapshot = normalized_snapshot(context, profile)
+        with self.db:
+            self.db.execute('INSERT INTO snapshots VALUES(?,?) ON CONFLICT(profile_id) DO UPDATE SET data=excluded.data',
+                            (pid, encoded(snapshot)))
+        return self.context(pid)
+
+    def set_preferences(self, pid, preferences, capability):
+        self._owner(capability)
+        self.profile(pid)
+        if not isinstance(preferences, dict) or set(preferences) - {'kind', 'duration_minutes', 'excluded_muscle_ids', 'excluded_movement_ids'}:
+            raise FamilyError('Unsupported preference fields')
+        value = dict(preferences)
+        if 'kind' in value and value['kind'] not in KINDS:
+            raise FamilyError('Unsupported preferred training kind')
+        if 'duration_minutes' in value and (type(value['duration_minutes']) is not int or not 1 <= value['duration_minutes'] <= 180):
+            raise FamilyError('Invalid preferred duration')
+        for key in ('excluded_muscle_ids', 'excluded_movement_ids'):
+            if key in value:
+                value[key] = id_list(value[key])
+        # Partial preference updates preserve other local wishes and exclusions.
+        merged = {**json.loads(self.profile(pid)['preferences']), **value}
+        with self.db:
+            self.db.execute('UPDATE profiles SET preferences=? WHERE profile_id=?', (encoded(merged), pid))
+
+    def context(self, pid):
+        profile = self.profile(pid)
+        row = self.db.execute('SELECT data FROM snapshots WHERE profile_id=?', (pid,)).fetchone()
+        data = json.loads(row[0]) if row else None
+        prefs = json.loads(profile['preferences'])
+        reasons = []
+        if data is None:
+            reasons.append('sync_required')
+            data = {'blacklisted_movement_ids': None, 'excluded_muscle_ids': None, 'complaint': None, 'catalog': []}
+        else:
+            age = datetime.now(timezone.utc) - parse_time(data['fetched_at'])
+            if age > MAX_SNAPSHOT_AGE or age < -timedelta(minutes=5):
+                reasons.append('sync_required')
+        if data['blacklisted_movement_ids'] is None or data['excluded_muscle_ids'] is None or data['complaint'] is None:
+            reasons.append('restriction_source_unavailable')
+        complaint = data['complaint']
+        complaint_hash = digest(complaint)
+        reviewed = self.db.execute('SELECT decision FROM reviews WHERE profile_id=? AND complaint_hash=?', (pid, complaint_hash)).fetchone()
+        decision = json.loads(reviewed[0]) if reviewed else None
+        if complaint is not None:
+            # Only the observed complete/visible state is understood so far.
+            if type(complaint['show']) is not int or complaint['show'] != 1 or complaint['update_success'] is not True:
+                reasons.append('complaint_processing_state_unknown')
+            if complaint['text'].strip() and decision is None:
+                reasons.append('complaint_review_required')
+        blocked = sorted(set(data['blacklisted_movement_ids'] or []) | set(prefs.get('excluded_movement_ids', [])))
+        excluded = sorted(set(data['excluded_muscle_ids'] or []) | set(prefs.get('excluded_muscle_ids', [])))
+        constraints_hash = digest({'blocked': blocked, 'excluded': excluded, 'complaint': complaint, 'review': decision})
+        return {'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
+                'preferences': prefs, 'snapshot': data, 'blocked_movement_ids': blocked,
+                'excluded_muscle_ids': excluded, 'complaint_hash': complaint_hash,
+                'complaint_review': decision,
+                'constraints_hash': constraints_hash, 'blocking_reasons': sorted(set(reasons)),
+                'parent_approval_required': profile['role'] == 'child',
+                'muscle_freshness_status': 'unknown'}
+
+    def review_complaint(self, pid, expected_hash, capability, *, decision, note, muscle_ids=(), movement_ids=()):
+        self._owner(capability)
+        if decision not in ('structured_exclusions', 'manual_plans_only') or not isinstance(note, str) or not note.strip():
+            raise FamilyError('A documented owner decision is required')
+        muscles, movements = id_list(list(muscle_ids)), id_list(list(movement_ids))
+        if decision == 'structured_exclusions' and not muscles and not movements:
+            raise FamilyError('Translate the complaint into explicit exclusions, or require manual plan review')
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            ctx = self.context(pid)
+            if not hmac.compare_digest(ctx['complaint_hash'], expected_hash):
+                raise FamilyError('Complaint changed; review the current profile context')
+            if ctx['snapshot']['complaint'] is None:
+                raise FamilyError('An unavailable complaint source cannot be acknowledged')
+            prefs = dict(ctx['preferences'])
+            prefs['excluded_muscle_ids'] = sorted(set(prefs.get('excluded_muscle_ids', [])) | set(muscles))
+            prefs['excluded_movement_ids'] = sorted(set(prefs.get('excluded_movement_ids', [])) | set(movements))
+            self.db.execute('UPDATE profiles SET preferences=? WHERE profile_id=?', (encoded(prefs), pid))
+            self.db.execute('INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(profile_id,complaint_hash) DO UPDATE SET reviewed_at=excluded.reviewed_at,decision=excluded.decision',
+                            (pid, expected_hash, now_iso(), encoded({'mode': decision, 'note': note.strip()})))
+        return self.context(pid)
+
+    def _issues(self, ctx, content):
+        issues = [{'code': reason} for reason in ctx['blocking_reasons']]
+        catalog = {x['movement_id']: x for x in ctx['snapshot']['catalog']}
+        for entry in content['exercises']:
+            key = entry['movement_id']
+            exercise = catalog.get(key)
+            if key in ctx['blocked_movement_ids']:
+                issues.append({'code': 'movement_excluded', 'movement_id': key})
+            if not exercise or exercise['metadata_complete'] is not True:
+                issues.append({'code': 'muscle_metadata_unknown', 'movement_id': key})
+            else:
+                overlap = sorted((set(exercise['main_muscle_ids']) | set(exercise['auxiliary_muscle_ids'])) & set(ctx['excluded_muscle_ids']))
+                if overlap:
+                    issues.append({'code': 'muscle_excluded', 'movement_id': key, 'muscle_ids': overlap})
+        return issues
+
+    def exercise_options(self, pid, *, prepare_child_draft=False, capability=None, kind=None, limit=20):
+        ctx = self.context(pid)
+        if ctx['role'] == 'child':
+            if not prepare_child_draft:
+                return []
+            self._owner(capability)
+        if ctx['blocking_reasons'] or (ctx['complaint_review'] or {}).get('mode') == 'manual_plans_only':
+            return []
+        kind = kind or ctx['preferences'].get('kind', 'full_body')
+        if kind not in KINDS:
+            raise FamilyError('Unknown training kind')
+        result = []
+        for item in ctx['snapshot']['catalog']:
+            content = {'exercises': [{'movement_id': item['movement_id']}]}
+            if self._issues(ctx, content):
+                continue
+            if kind in KIND_MUSCLES and not set(item['main_muscle_ids']) & KIND_MUSCLES[kind]:
+                continue
+            result.append({**item, 'use': 'draft_candidate', 'muscle_freshness_status': 'unknown'})
+        return sorted(result, key=lambda x: (x['title'], x['movement_id']))[:max(0, min(limit, 200))]
+
+    def draft(self, pid, payload, plan_id=None):
+        profile = self.profile(pid)
+        content = clean_plan(payload, profile['role'])
+        if plan_id:
+            owner = self.db.execute('SELECT profile_id FROM plans WHERE plan_id=? LIMIT 1', (plan_id,)).fetchone()
+            if not owner or owner[0] != pid:
+                raise FamilyError('A plan revision must stay with its original profile')
+        else:
+            plan_id = str(uuid.uuid4())
+        with self.db:
+            version = self.db.execute('SELECT COALESCE(MAX(version),0)+1 FROM plans WHERE plan_id=?', (plan_id,)).fetchone()[0]
+            self.db.execute('INSERT INTO plans VALUES(?,?,?,?,?,?,?,?,?)',
+                            (plan_id, version, pid, encoded(content), digest(content),
+                             'pending_parent' if profile['role'] == 'child' else 'draft', now_iso(), None, None))
+        return self.plan(pid, plan_id, version)
+
+    def plan(self, pid, plan_id, version):
+        self.profile(pid)
+        row = self.db.execute('SELECT * FROM plans WHERE profile_id=? AND plan_id=? AND version=?', (pid, plan_id, version)).fetchone()
+        if not row:
+            raise FamilyError('Plan version not found for this profile')
+        result = dict(row)
+        result['content'] = json.loads(result['content'])
+        ctx = self.context(pid)
+        result['constraints_hash'] = ctx['constraints_hash']
+        result['conflicts'] = self._issues(ctx, result['content'])
+        if (result['status'] == 'approved' and (ctx['complaint_review'] or {}).get('mode') == 'manual_plans_only'
+                and result['approval_constraints_hash'] != ctx['constraints_hash']):
+            result['conflicts'].append({'code': 'plan_review_for_current_complaint_required'})
+        result['selectable'] = result['status'] == 'approved' and not result['conflicts']
+        return result
+
+    def approve(self, pid, plan_id, version, expected_plan_hash, expected_constraints_hash, capability):
+        self._owner(capability)
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            value = self.plan(pid, plan_id, version)
+            if not (hmac.compare_digest(value['content_hash'], expected_plan_hash)
+                    and hmac.compare_digest(value['constraints_hash'], expected_constraints_hash)):
+                raise FamilyError('Plan or constraints changed; inspect this exact version again')
+            if value['conflicts']:
+                raise FamilyError('Current profile restrictions prevent approval')
+            if value['status'] == 'approved':
+                return value
+            self.db.execute('UPDATE plans SET status=?,approved_at=?,approval_constraints_hash=? WHERE plan_id=? AND version=? AND profile_id=?',
+                            ('approved', now_iso(), value['constraints_hash'], plan_id, version, pid))
+        return self.plan(pid, plan_id, version)
+
+    def library(self, pid):
+        self.profile(pid)
+        rows = self.db.execute('SELECT plan_id,version FROM plans WHERE profile_id=? ORDER BY created_at,version', (pid,)).fetchall()
+        return [self.plan(pid, row[0], row[1]) for row in rows]
+
+    def suggestions(self, pid, **options):
+        ctx = self.context(pid)
+        # Drafts never become training choices; approved content is revalidated on every read.
+        latest = {}
+        for plan in self.library(pid):
+            if plan['selectable']:
+                latest[plan['plan_id']] = plan
+        approved = [p for p in latest.values() if p['selectable']]
+        pref = ctx['preferences']
+        approved.sort(key=lambda p: (p['content']['kind'] != pref.get('kind', p['content']['kind']),
+                                     abs(p['content']['duration_minutes'] - pref.get('duration_minutes', p['content']['duration_minutes']))))
+        return {'profile_id': pid, 'display_name': ctx['display_name'], 'parent_approval_required': ctx['parent_approval_required'],
+                'blocking_reasons': ctx['blocking_reasons'], 'approved_plans': approved,
+                'exercise_options': self.exercise_options(pid, **options),
+                'new_plans_status': 'pending_parent' if ctx['role'] == 'child' else 'draft',
+                'muscle_freshness_status': 'unknown'}
+
+    def device_view(self):
+        """Read-only mirror: never export complaints, draft plans or approval capability."""
+        profiles, deadlines = [], []
+        for profile in self.profiles():
+            pid = profile['profile_id']
+            ctx, choices = self.context(pid), self.suggestions(pid)
+            fetched = ctx['snapshot'].get('fetched_at')
+            if fetched:
+                deadlines.append(int((parse_time(fetched) + MAX_SNAPSHOT_AGE).timestamp()))
+            else:
+                deadlines.append(0)
+            catalog = {x['movement_id']: x for x in ctx['snapshot']['catalog']}
+            plans = []
+            for value in choices['approved_plans']:
+                content = json.loads(encoded(value['content']))
+                for exercise in content['exercises']:
+                    exercise['title'] = catalog.get(exercise['movement_id'], {}).get('title', '')
+                plans.append({'plan_id': value['plan_id'], 'version': value['version'],
+                              'approved': True, 'content': content})
+            ideas = [{'movement_id': x['movement_id'], 'title': x['title']}
+                     for x in choices['exercise_options']]
+            profiles.append({'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
+                             'parent_approval_required': choices['parent_approval_required'],
+                             'context_ready': not choices['blocking_reasons'],
+                             'approved_plans': plans, 'exercise_ideas': ideas})
+        owner = self.profile(self._setting('owner_profile_id'))
+        return {'schema_version': 1, 'exported_at_epoch': int(datetime.now(timezone.utc).timestamp()),
+                'expires_at_epoch': min(deadlines) if deadlines else 0,
+                'owner_display_name': owner['display_name'], 'profiles': profiles}
+
+
+def sync_device(store, adb, serial, day):
+    import speediance_api as api
+    cfg = api.WebConfig.download()
+    sessions, active = api.load_device_sessions(adb, serial)
+    profiles = {(p['server_type'], p['app_user_id']): p for p in store.profiles()}
+    reports = []
+    for session in sessions:
+        profile = profiles.get((session.server_type, session.app_user_id))
+        if not profile:
+            continue
+        client = api.ProfileApi(cfg, session)
+        context = client.context(day, include_catalog=True)
+        result = store.sync(profile['profile_id'], context)
+        reports.append({'profile_id': profile['profile_id'], 'display_name': profile['display_name'],
+                        'parent_approval_required': result['parent_approval_required'],
+                        'blocking_reasons': result['blocking_reasons'], 'catalog_movements': len(result['snapshot']['catalog'])})
+    if len(reports) != len(profiles):
+        raise FamilyError('Not all bound family accounts are available; missing profiles were not rebound')
+    return reports
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--db', type=Path, default=Path('diagnostics/family/family.sqlite'))
+    sub = parser.add_subparsers(dest='command', required=True)
+    boot = sub.add_parser('bootstrap');boot.add_argument('bindings', type=Path);boot.add_argument('--new-owner-key', type=Path, required=True)
+    sub.add_parser('profiles')
+    export = sub.add_parser('export-device');export.add_argument('output', type=Path)
+    sync = sub.add_parser('sync');sync.add_argument('--serial', required=True);sync.add_argument('--date', required=True)
+    sync.add_argument('--adb', default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
+    sync.add_argument('--use-device-sessions', action='store_true', required=True)
+    for name in ('context','suggest','library'):
+        command = sub.add_parser(name);command.add_argument('profile_id')
+        if name == 'suggest':
+            command.add_argument('--prepare-child-draft', action='store_true');command.add_argument('--owner-key', type=Path)
+            command.add_argument('--kind', choices=sorted(KINDS))
+    draft = sub.add_parser('draft');draft.add_argument('profile_id');draft.add_argument('payload', type=Path);draft.add_argument('--plan-id')
+    plan = sub.add_parser('plan');plan.add_argument('profile_id');plan.add_argument('plan_id');plan.add_argument('version', type=int)
+    approve = sub.add_parser('approve');approve.add_argument('profile_id');approve.add_argument('plan_id');approve.add_argument('version', type=int)
+    approve.add_argument('--plan-sha256', required=True);approve.add_argument('--constraints-sha256', required=True);approve.add_argument('--owner-key', type=Path, required=True)
+    review = sub.add_parser('review-complaint');review.add_argument('profile_id');review.add_argument('--complaint-sha256', required=True);review.add_argument('--owner-key', type=Path, required=True)
+    review.add_argument('--decision', choices=['structured_exclusions','manual_plans_only'], required=True)
+    review.add_argument('--note', required=True);review.add_argument('--exclude-muscle', type=int, nargs='*', default=[]);review.add_argument('--exclude-movement', type=int, nargs='*', default=[])
+    prefs = sub.add_parser('preferences');prefs.add_argument('profile_id');prefs.add_argument('payload', type=Path);prefs.add_argument('--owner-key', type=Path, required=True)
+    args = parser.parse_args()
+    store = FamilyStore(args.db)
+    def key():
+        path = getattr(args, 'owner_key', None)
+        return path.read_text().strip() if path else None
+    try:
+        if args.command == 'bootstrap':result = store.bootstrap(json.loads(args.bindings.read_text()), args.new_owner_key)
+        elif args.command == 'profiles':result = store.profiles()
+        elif args.command == 'export-device':
+            result = store.device_view();private_file(args.output, encoded(result))
+            result = {'profiles': len(result['profiles']), 'exported': True,
+                      'complaints_exported': False, 'unapproved_plans_exported': False}
+        elif args.command == 'sync':result = sync_device(store, args.adb, args.serial, args.date)
+        elif args.command == 'context':result = store.context(args.profile_id)
+        elif args.command == 'library':result = store.library(args.profile_id)
+        elif args.command == 'suggest':result = store.suggestions(args.profile_id, prepare_child_draft=args.prepare_child_draft, capability=key(), kind=args.kind)
+        elif args.command == 'draft':result = store.draft(args.profile_id, json.loads(args.payload.read_text()), args.plan_id)
+        elif args.command == 'plan':result = store.plan(args.profile_id, args.plan_id, args.version)
+        elif args.command == 'approve':result = store.approve(args.profile_id, args.plan_id, args.version, args.plan_sha256, args.constraints_sha256, key())
+        elif args.command == 'review-complaint':result = store.review_complaint(args.profile_id, args.complaint_sha256, key(), decision=args.decision, note=args.note, muscle_ids=args.exclude_muscle, movement_ids=args.exclude_movement)
+        else:
+            store.set_preferences(args.profile_id, json.loads(args.payload.read_text()), key());result = store.context(args.profile_id)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    finally:
+        store.close()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (FamilyError, OSError, json.JSONDecodeError) as error:
+        raise SystemExit('Family operation failed: ' + str(error))
