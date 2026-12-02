@@ -1,6 +1,6 @@
 # Historische Gewichte und abwechslungsreiche Entwürfe
 
-Stand 02.12.2026 · Prototyp 0.10.1. Die Gewichtsreferenzen sind Teil der privaten Importvorschau, kein automatischer Trainingsstart und keine neue Lastfreigabe. Die APK ist gebaut, noch nicht installiert. Der bestehende lokale Helfer verwendet den neuen Abgleich.
+Stand 02.12.2026 · Prototyp 0.10.1. Die Gewichtsreferenzen sind Teil der privaten Importvorschau, kein automatischer Trainingsstart und keine neue Lastfreigabe. Die APK ist auf dem Gym Monster installiert; die reale Vorschau und ihre Schließwege sind mit ADB-Touch-Ereignissen geprüft. Der bestehende lokale Helfer verwendet den neuen Abgleich.
 
 ## Gewichtsbasis
 
@@ -29,3 +29,5 @@ Ein zusätzlicher, begrenzter Historienabgleich kann weitere Kandidaten prüfen 
 Die Importvorschau zeigt pro Übung die historische Referenz samt Datum oder „Gewicht offen · bitte bestätigen“. Details kennzeichnen veränderte Satzvorgaben und gemeinsame Zeitvorgaben für beide Seiten. Fehlende Bestätigungen bleiben Importsperren. Der konkrete Erwachsenenentwurf liegt privat als ungeprüfte 60-Minuten-Planversion vor; Profil-Ausschlüsse sind frisch gelesen und der Plan erneut geprüft. Gewichte und Übungstitel dieser persönlichen Vorlage werden nicht öffentlich dokumentiert. Kein neuer Hersteller-Kalendereintrag angelegt und kein Training gestartet.
 
 177 Python-Tests bestehen, einschließlich Profil-/Versionsbindung, Core-Ausschluss, Variantenrotation, Bestätigungslücken, Einzelabfragen, Teilfehlern, unklaren Modi und Seitenpaaren. Der APK-Build prüft zusätzlich 28 Importanzeigefälle sowie die bestehenden Sprach-/Dialogregeln. Die Produktionsansichten wurden mit künstlichen Daten lokal unter Android-13-Native-Grafik gerendert; der feste Entwurf-Button und einklappbare Hinweise bestehen weiterhin. Kein physischer Gerätetest oder APK-Update wurde dadurch behauptet.
+
+Die [Geräteprüfung von 0.10.1](device-validation-0.10.1.md) bestätigt alle 14 Gewichtsanzeigen des privaten Entwurfs: drei historische Referenzen, sechs offene Gerätegewichte und fünf Übungen ohne Gerätegewicht. Der Schließen-Knopf bleibt beim Scrollen sichtbar. Nach dem Schließen lassen sich native Speediance-Reiter bedienen. Ein zusätzlicher Fingertest dieser Version steht aus.

@@ -2,11 +2,11 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.10.1.** Kompakter Native-Flow-Planer mit festem Fußbereich, Verlaufsanzeige und Original-Muskelgrafik vorbereitet; APK gebaut, Installation, Live-Verlaufsabgleich und Touchprüfung stehen noch aus. Zuletzt lief 0.7.0 auf einem Gym Monster 2 mit Android 13. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.10.1.** Auf einem Gym Monster 2 mit Android 13 installiert. Die reale Importvorschau zeigt historische Gewichtsreferenzen und offene Bestätigungen; Schließen und anschließende Speediance-Bedienung sind mit ADB-Touch-Ereignissen geprüft. Ein zusätzlicher Fingertest für diese Version steht aus. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
-- [Historische Gewichte und Bibliotheksvielfalt](docs/historical-weights.md): Referenzen aus passenden absolvierten Sätzen mit Datum, offene Bestätigungen statt Standardgewichten, strukturierter Ohne-Core-Entwurf und rotierende Übungsvorauswahl. APK gebaut, noch nicht installiert.
+- [Historische Gewichte und Bibliotheksvielfalt](docs/historical-weights.md): Referenzen aus passenden absolvierten Sätzen mit Datum, offene Bestätigungen statt Standardgewichten, strukturierter Ohne-Core-Entwurf und rotierende Übungsvorauswahl. Am Gerät installiert und mit der realen Vorschau geprüft; [Geräteprüfung 0.10.1](docs/device-validation-0.10.1.md).
 
 - [Trainingskontext](docs/training-context.md): feste Entwurf-Taste, bis zu drei letzte aufgezeichnete Trainings und Original-Muskelgrafik aus dem installierten Speediance-Paket. Neuer Verlaufs-Leseweg noch nicht live bestätigt; unbekannte Messaktualität bleibt gekennzeichnet.
 - [Native Flow](docs/native-flow.md): gemeinsames dunkles Design für Planung und Importprüfung, direkte Fokusauswahl und aufklappbare Satzdetails. Elternfreigaben bleiben geschützt.
