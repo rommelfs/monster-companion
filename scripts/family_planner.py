@@ -644,11 +644,12 @@ class FamilyStore:
         return {'imported':imported,'received':len(envelopes)}
 
 
-def sync_device(store, adb, serial, day):
+def sync_device(store, adb, serial, day, *, profile_id=None):
     import speediance_api as api
+    selected=[store.profile(profile_id)] if profile_id is not None else store.profiles()
+    profiles = {(p['server_type'], p['app_user_id']): p for p in selected}
     cfg = api.WebConfig.download()
     sessions, active = api.load_device_sessions(adb, serial)
-    profiles = {(p['server_type'], p['app_user_id']): p for p in store.profiles()}
     reports = []
     for session in sessions:
         profile = profiles.get((session.server_type, session.app_user_id))

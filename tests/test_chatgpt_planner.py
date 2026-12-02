@@ -24,6 +24,27 @@ class GenerationTests(unittest.TestCase):
             {'choice_id':choice,'phase':'main','sets':2,'repetitions':6,'duration_seconds':None,'rest_seconds':30}]}
     def client(self,reply=None):
         client=Mock();client.models.return_value=[{'slug':'synthetic-model','display_name':'Synthetic'}];client.infer.return_value=reply or self.reply();return client
+    def test_response_schema_fixes_rest_per_phase_and_requested_phases(self):
+        options=self.request()['options'];options['warm_up']=True
+        branches=p.response_schema(options)['properties']['exercises']['items']['anyOf']
+        by_phase={x['properties']['phase']['enum'][0]:x for x in branches}
+        self.assertEqual(set(by_phase),{'warm_up','main'})
+        self.assertEqual(by_phase['main']['properties']['rest_seconds']['enum'],[30])
+        self.assertEqual(by_phase['warm_up']['properties']['rest_seconds']['enum'],[0,30])
+        self.assertNotIn('enum',p.SCHEMA['properties']['exercises']['items']['properties']['rest_seconds'])
+
+    def test_fast_model_policy_obeys_catalog_and_supported_effort(self):
+        catalog=[{'slug':'gpt-6.2-astra'},{'slug':'gpt-6.2-sol','supported_reasoning_levels':['low','medium']}]
+        self.assertEqual(p.model_policy(catalog),('gpt-6.2-sol','low'))
+        self.assertEqual(p.model_policy([{'slug':'gpt-6-luna'}]),('gpt-6-luna','low'))
+        self.assertEqual(p.model_policy([{'slug':'gpt-6.2-sol','supported_reasoning_levels':['medium']}]),('gpt-6.2-sol',None))
+        for args in (([],None),([{'slug':'gpt-6.2-astra'}],None),(catalog,'unavailable')):
+            with self.assertRaises(f.FamilyError):p.model_policy(*args)
+        client=self.client();client.models.return_value=catalog
+        p.generate(self.store,self.put(self.request()),client,self.cap,owner_initiated=True)
+        self.assertEqual(client.infer.call_args.args[0],'gpt-6.2-sol')
+        self.assertEqual(client.infer.call_args.kwargs,{'reasoning_effort':'low'})
+
     def test_owner_generation_yields_unapproved_draft_and_no_credentials_or_identity_in_input(self):
         r=self.request();client=self.client();result=p.generate(self.store,self.put(r),client,self.cap,owner_initiated=True)
         self.assertEqual(result['status'],'draft');self.assertFalse(result['selectable']);self.assertIsNone(result['approved_at'])

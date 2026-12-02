@@ -18,7 +18,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   Switch warm,cool,lowSetup;
   EditText notes;
   TextView durationText,status,connection,historyText,muscleCaption,muscleExplanation;
-  boolean muscleHintsExpanded,muscleReadFailed;
+  boolean muscleHintsExpanded,muscleReadFailed,historyHintsExpanded;
+  TextView historyTitle,historyExplanation;
+  LinearLayout historyPanel;
   Button rotationUse;
   MuscleLoadView muscleView;
   JSONObject lastMuscles;
@@ -69,7 +71,10 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       muscleExplanation=label("");muscleExplanation.setTextSize(13);muscleExplanation.setPadding(dp(12),dp(10),dp(12),dp(10));muscleExplanation.setBackground(NativeFlow.background(this,NativeFlow.FIELD,12));muscleExplanation.setVisibility(View.GONE);
       NativeFlow.gap(body,10);boolean narrowContext=getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density<440;
       LinearLayout contextRow=new LinearLayout(this);contextRow.setOrientation(narrowContext?1:0);
-      LinearLayout recent=NativeFlow.column(this);recent.addView(NativeFlow.heading(this,"Zuletzt trainiert",14));recent.addView(historyText);
+      LinearLayout recent=NativeFlow.column(this);historyPanel=recent;historyTitle=NativeFlow.heading(this,"Zuletzt trainiert  ⌄",14);recent.addView(historyTitle);recent.addView(historyText);
+      historyExplanation=label("");historyExplanation.setTextSize(12);historyExplanation.setVisibility(View.GONE);recent.addView(historyExplanation);
+      recent.setMinimumHeight(dp(44));recent.setClickable(true);recent.setFocusable(true);recent.setOnClickListener(v->{historyHintsExpanded=!historyHintsExpanded;renderHistoryHints();});
+      recent.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(v,info);info.setClassName("android.widget.Button");}});
       rotationUse=button("Verlaufsvorschlag übernehmen",()->{if(rotationIndex>=0){kindIndex=rotationIndex;updateChoices();}});rotationUse.setTextSize(13);rotationUse.setVisibility(View.GONE);recent.addView(rotationUse,new LinearLayout.LayoutParams(-1,-2));
       LinearLayout chart=NativeFlow.column(this);chart.addView(NativeFlow.heading(this,"Muskelbelastung",14));muscleView=new MuscleLoadView(this);muscleView.setOnClickListener(v->showMuscles());muscleView.setFocusable(true);chart.addView(muscleView,new LinearLayout.LayoutParams(-1,dp(140)));
       if(narrowContext){contextRow.addView(recent,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(contextRow,8);contextRow.addView(chart,new LinearLayout.LayoutParams(-1,-2));}
@@ -126,24 +131,29 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     finally{updateTrainingContext();}
   }
   void updateTrainingContext(){
-    if(historyText==null||muscleView==null)return;muscleHintsExpanded=false;muscleReadFailed=false;rotationIndex=-1;rotationUse.setVisibility(View.GONE);
+    if(historyText==null||muscleView==null)return;historyHintsExpanded=false;muscleHintsExpanded=false;muscleReadFailed=false;rotationIndex=-1;rotationUse.setVisibility(View.GONE);
     try {
       JSONObject selected=adults.getJSONObject(profile.getSelectedItemPosition()),context=selected.optJSONObject("training_context");
       if(context==null)context=new JSONObject();JSONObject history=context.optJSONObject("training_history"),muscles=context.optJSONObject("muscle_display");
       boolean current=view.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;
-      if(history==null||!"available".equals(history.optString("status")))historyText.setText("Verlauf noch nicht abgeglichen. Entwürfe zählen nicht als absolvierte Trainings.");
+      if(history==null||!"available".equals(history.optString("status"))){historyText.setText("Verlauf nicht verfügbar");historyExplanation.setText("Der Verlauf wurde noch nicht erfolgreich abgeglichen. Entwürfe zählen nicht als absolvierte Trainings.");}
       else{
-        JSONArray rows=history.getJSONArray("records");StringBuilder text=new StringBuilder();
-        for(int i=0;i<rows.length()&&i<3;i++){JSONObject r=rows.getJSONObject(i);if(i>0)text.append("\n");String day=java.time.OffsetDateTime.parse(r.getString("ended_at")).atZoneSameInstant(java.time.ZoneId.of("Europe/Berlin")).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."));text.append(day).append(" · ").append(r.optString("kind_label","Typ offen"));if("Typ offen".equals(r.optString("kind_label","Typ offen"))){String title=r.optString("title");text.append(" · ").append(title.length()>60?title.substring(0,60)+"…":title);}}
-        if(rows.length()==0)text.append("Keine abgeschlossenen Trainings im gelesenen Zeitraum.");else text.append("\nTrainingsart aus dem Namen abgeleitet.");
-        if(!current)text.append("\nGespeicherter Stand · bitte erneut abgleichen.");historyText.setText(text.toString());
+        JSONArray rows=history.getJSONArray("records");StringBuilder text=new StringBuilder(),explanation=new StringBuilder("Trainingsarten sind aus den Trainingsnamen abgeleitete Hinweise. Entwürfe zählen nicht als absolvierte Trainings.");
+        for(int i=0;i<rows.length()&&i<3;i++){JSONObject r=rows.getJSONObject(i);if(i>0)text.append("\n");String day=java.time.OffsetDateTime.parse(r.getString("ended_at")).atZoneSameInstant(java.time.ZoneId.of("Europe/Berlin")).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."));text.append(day).append(" · ").append(r.optString("kind_label","Typ offen"));explanation.append("\n").append(day).append(" · ").append(r.optString("title","Name nicht verfügbar"));}
+        if(rows.length()==0)text.append("Keine Einträge im gelesenen Zeitraum");
+        if(!current)explanation.append("\nGespeicherter Stand · bitte erneut abgleichen.");historyText.setText(text.toString());historyExplanation.setText(explanation.toString());
       }
+      renderHistoryHints();
       JSONObject hint=context.optJSONObject("rotation_suggestion");
       if(current&&hint!=null){for(int i=0;i<WorkoutOptions.KINDS.length;i++)if(WorkoutOptions.KINDS[i].equals(hint.optString("kind")))rotationIndex=i;
         if(rotationIndex>=0){rotationUse.setVisibility(View.VISIBLE);rotationUse.setText("Abwechslung: "+hint.optString("label")+" · übernehmen");rotationUse.setContentDescription("Verlaufsrotation übernehmen. Erholung und Einschränkungen prüfen.");}}
       lastMuscles=muscles;muscleView.update(muscles);
       renderMuscleHints();
-    }catch(Exception unavailable){lastMuscles=null;rotationIndex=-1;rotationUse.setVisibility(View.GONE);historyText.setText("Trainingskontext bitte erneut abgleichen.");muscleView.update(null);muscleReadFailed=true;renderMuscleHints();}
+    }catch(Exception unavailable){lastMuscles=null;rotationIndex=-1;rotationUse.setVisibility(View.GONE);historyText.setText("Verlauf nicht verfügbar");historyExplanation.setText("Trainingskontext bitte erneut abgleichen.");renderHistoryHints();muscleView.update(null);muscleReadFailed=true;renderMuscleHints();}
+  }
+  void renderHistoryHints(){
+    historyTitle.setText("Zuletzt trainiert  "+(historyHintsExpanded?"⌃":"⌄"));historyExplanation.setVisibility(historyHintsExpanded?View.VISIBLE:View.GONE);historyPanel.setSelected(historyHintsExpanded);
+    historyPanel.setContentDescription("Zuletzt trainiert. "+historyText.getText()+". Hinweise "+(historyHintsExpanded?"einklappen":"ausklappen"));
   }
   void renderMuscleHints(){
     boolean available=lastMuscles!=null&&"available".equals(lastMuscles.optString("status"));

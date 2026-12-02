@@ -92,3 +92,19 @@ Der bisherige [Einzelvorlagen-Test](chatgpt-training-plans.md) belegt grundsätz
 ## Offline geprüft
 
 13 neue Importtests prüfen Profiltrennung, Elternfreigaben, Planrevisionen, geänderte Einschränkungen, veraltete Quellen, große Kennungen, Satzreihenfolge, fehlende Angaben, manipulierte Belege und Rückleseabweichungen. Mit den zusätzlichen Prüfungen für Anzeigeprojektion und Kinderfreigaben bestehen insgesamt 118 Python-Tests. Der APK-Build prüft zusätzlich 13 reine Darstellungsfälle für offene Angaben, Zeit/Wiederholungen, Pausen und Freigabehinweise. Die Instrumentierung wurde um private Importdialoge und unveränderte Freigaben erweitert und kompiliert; ihre Ausführung sowie die visuelle und physische Touchprüfung von 0.7.1 am Gerät stehen noch aus. Der echte lokale Erwachsenen-Testentwurf wurde zusätzlich ohne Datenbankänderung vorbereitet und gegen seine aktuelle lokale Planversion geprüft. Kein Gerät wurde dafür kontaktiert.
+
+## Kalender und 60-Minuten-Simulation · 02.12.2026
+
+Ein geplanter Kalendereintrag ist ein eigener Schritt nach einem bestätigten Vorlagenimport. Er darf nicht durch einen erfundenen abgeschlossenen Trainingsdatensatz simuliert werden. Der aktuelle Code schreibt weder geplante noch absolvierte Einheiten.
+
+In der lokal untersuchten Speediance-Version finden sich `/app/v4/trainingCalendar/month`, `/app/v4/trainingCalendar/dayDataWithTrainingGoal` sowie `/app/planTrainingInfo/save`. Diese statischen Zeichenketten belegen **keinen** Schreibvertrag für persönliche Vorlagen: HTTP-Methode, vollständiges Payload, Datum/Zeitzone, Zielkonto, Vorlagenreferenz, Duplikatabgleich und Rücklesen sind noch nicht gemeinsam verifiziert. Es wurde kein vermuteter Schreibendpunkt aufgerufen.
+
+Der aktuelle 60-Minuten-Erwachsenenentwurf ist lokal samt genauer Satzvorschau und Zeitprüfung vorbereitet. Gym Monster war beim Test nicht erreichbar. Für „im Kalender und gleich loslegen“ fehlen weiterhin der verifizierte allgemeine Vorlagenimport, vollständig bestätigte Last-/Seitensemantik und die geplante Kalenderzuordnung mit Rücklesen im richtigen Konto. `ready_to_write`, `ready_to_start` und `calendar_written` bleiben entsprechend falsch. Kinderpläne benötigen unverändert die persönliche Elternfreigabe.
+
+Der Offline-Prüfer kann ohne Geräte- oder Netzwerkzugriff ausgeführt werden:
+
+```sh
+python3 scripts/workout_simulation.py PRIVATE_PREVIEW.json --output diagnostics/imports/timing.json
+```
+
+Er erzeugt einen privaten JSON-Prüfbeleg und eine lesbare Markdown-Vorschau. Überzogenes Zeitbudget wird ausgewiesen; fehlendes Wiederholungstempo führt zu unbekannter Dauer. Er verteilt einen Budgetrest nicht automatisch als Pausen und verändert keine Planvorgaben.

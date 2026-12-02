@@ -75,3 +75,17 @@ Lokale Kinderentwürfe, deren Versionen und die vorhandene Elternfreigabe bleibe
 Eine eigene echte Anfrage direkt am Gerät benötigt noch die persönliche PIN-Einrichtung und Bestätigung des Kontoinhabers. Die lokale Sicherheitsprüfung und die Browseranmeldung ersetzen diesen menschlichen Schritt nicht. Trainingshistorie und allgemeiner Import in Speediance sind weiterhin offen; die Entwürfe liegen zunächst in der Companion-Ablage und Vorschau.
 
 Die [Speediance-Importvorbereitung](speediance-import.md) erstellt inzwischen lokale Prüfbelege und Vorschauen. Der tatsächliche allgemeine Import bleibt vom späteren Gerätetest abhängig.
+
+## Schneller 60-Minuten-Probelauf · 02.12.2026
+
+Die Modellauswahl bevorzugt `gpt-6.2-sol`, sofern im tatsächlichen Kontokatalog verfügbar, mit `reasoning.effort=low`. Bekannte schnelle Vorgänger sind Ausweichmodelle; ein ausdrücklich gewähltes Modell muss im Katalog vorhanden sein. Vom Katalog ausgeschlossene Denktiefen werden nicht angefordert. Es gibt keine automatische Wiederholung kostenpflichtiger Anfragen. [OpenAI beschreibt die Denktiefe als Stellgröße für Geschwindigkeit](https://developers.openai.com/api/docs/guides/reasoning).
+
+Beim Geräteablauf wird nur das ausdrücklich ausgewählte gebundene Konto vor und nach der Inferenz aktualisiert. Der Familienabgleich ohne Profilauswahl erfasst weiterhin alle Konten. Fehlende Sitzungen werden nicht durch andere Konten ersetzt. Ausschlussprüfung und Elternfreigaben bleiben erhalten.
+
+Ein ausdrücklich beauftragter Erwachsenen-Probelauf mit 60 Minuten, Ganzkörper, Aufwärmen, Cool-down, wenig Umbau und 30 Sekunden Pause lieferte einen ungeprüften Entwurf mit zwölf Katalogübungen und null gespeicherten Ausschlusskonflikten. Vollständige Inferenz: 15,492 s; erste Textausgabe: 5,548 s; einschließlich Modellkatalog und lokaler Nachprüfung: 16,065 s. Dies ist eine Einzelmessung, keine zugesicherte Gerätelatenz. Die Herstellerquellen wurden dabei nur aus dem gespeicherten Profilstand verwendet, weil das Gym nicht erreichbar war.
+
+Der erste Versuch wurde wegen falscher Satzpausen verworfen. Das Antwortschema schreibt nun zusätzlich zur lokalen Prüfung die gewählte Pause phasenabhängig fest; eine einzige ausdrücklich im laufenden Auftrag vorgenommene korrigierte Wiederholung war erfolgreich. Teilantworten oder nicht bestandene Prüfungen gelten weiterhin nicht als Entwurf.
+
+Der lokale Timing-Prüfer `scripts/workout_simulation.py` zählt vorgegebene Übungszeiten und Pausen **zwischen Sätzen derselben Übung**. Für Wiederholungsübungen ohne Tempo bleibt die Gesamtdauer unbekannt. Er erfindet keine Wiederholungsdauer und schreibt keine Kalender- oder Historieneinträge. Der Probelauf enthält 41:30 Minuten Satzzeit und 9:30 Minuten Satzpausen, insgesamt 51 Minuten; die übrigen neun Minuten sind unverteilter Budgetrest für Einrichtung und Wechsel. Herstellerkonventionen, Seitenwechsel, Gewichte und reale Dauer bleiben unbestätigt.
+
+Private Vorschau, Importwunsch, Zeitprüfung und Messwerte liegen ausschließlich unter dem ignorierten Diagnoseverzeichnis. Der Entwurf wurde nicht freigegeben, nicht übertragen und nicht im Kalender gespeichert. Der allgemeine Import ist weiterhin separat zu verifizieren; siehe [Importvorbereitung und Kalender](speediance-import.md).

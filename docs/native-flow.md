@@ -57,3 +57,9 @@ Beim späteren Gerätetest zu prüfen:
 3. Erwachsenen-Entwurf sowie freigegebener Bibliotheksplan mit ausklappbaren Satzdetails und dauerhaft erreichbarem Schließen-Knopf.
 4. Kinderentwurf nur im entsperrten Elternmodus, private Vorschau ohne Freigabeänderung, Verriegelung beim Verlassen und nach Inaktivität; anschließend isolierte Instrumentierung.
 5. Den eigentlichen [Speediance-Import](speediance-import.md) separat prüfen. Diese Version enthält weiterhin keinen allgemeinen Schreibweg.
+
+## Kompakte Historie · 0.10.0
+
+Im geschlossenen Verlauf stehen nur Datum und Trainingsart der letzten drei gelesenen Trainings. Antippen von „Zuletzt trainiert“ öffnet die Erklärung zur Ableitung aus Trainingsnamen, die Originaltitel und gegebenenfalls den Hinweis auf einen gespeicherten Stand. Beim Profilwechsel schließen sich beide Hinweisbereiche wieder. Fehlende Daten werden weiterhin ausdrücklich angezeigt. „Entwurf erstellen“ bleibt unabhängig vom Scrollen und Aufklappen sichtbar.
+
+Die Produktionsansicht wurde lokal mit Android-13-Native-Grafik gerendert: drei reine Datums-/Typzeilen, Auf-/Zuklappen, Rücksetzen bei Profilwechsel, unveränderte Fußposition beim Scrollen und Zusatzwünschen sowie Erreichbarkeit bei verkleinertem Fenster bestanden. Die Eltern-Instrumentierung kompiliert; eine Geräteausführung ist noch offen. APK 0.10.0 gebaut und signaturgeprüft, nicht installiert. Zusammen bestehen 137 Python-Tests und die bisherigen APK-Buildprüfungen.

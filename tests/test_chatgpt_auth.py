@@ -77,3 +77,13 @@ class AuthTests(unittest.TestCase):
         for events in ([{'type':'response.output_text.delta','delta':'{}'}],[{'type':'response.failed','response':{'error':{'code':'subscription_sharing_usage_limit_exceeded'}}}]):
             with patch.object(self.client,'access_token',return_value='SYNTHETIC_ACCESS'),patch.object(self.client,'request',return_value=self.stream(events)):
                 with self.assertRaises(a.ChatGPTError):self.client.infer('available-model','instructions',{}, {})
+
+    def test_low_effort_is_sent_and_failed_stream_cannot_reuse_success_metrics(self):
+        events=[{'type':'response.output_text.delta','delta':'{}'},{'type':'response.completed','response':{'status':'completed','output':[]}}]
+        with patch.object(self.client,'access_token',return_value='SYNTHETIC_ACCESS'),patch.object(self.client,'request',return_value=self.stream(events)) as request:
+            self.client.infer('available-model','instructions',{}, {},reasoning_effort='low')
+            self.assertEqual(request.call_args.kwargs['body']['reasoning'],{'effort':'low'})
+            self.assertGreaterEqual(self.client.last_inference_stats['elapsed_seconds'],0)
+        with patch.object(self.client,'access_token',return_value='SYNTHETIC_ACCESS'),patch.object(self.client,'request',return_value=self.stream(events[:1])):
+            with self.assertRaises(a.ChatGPTError):self.client.infer('available-model','instructions',{}, {})
+            self.assertIsNone(self.client.last_inference_stats)

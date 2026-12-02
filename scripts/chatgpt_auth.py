@@ -161,14 +161,20 @@ class ChatGPT:
         doc=self.document(API+'/models',token=self.access_token())
         rows=doc.get('models')
         if not isinstance(rows,list):raise ChatGPTError('invalid_model_catalog')
-        models=[{'slug':row['slug'],'display_name':row.get('display_name',row['slug'])} for row in rows
+        models=[{'slug':row['slug'],'display_name':row.get('display_name',row['slug']),
+                 'supported_reasoning_levels':[x['effort'] for x in row.get('supported_reasoning_levels',[]) if isinstance(x,dict) and isinstance(x.get('effort'),str)]} for row in rows
                 if row.get('visibility')=='list' and isinstance(row.get('slug'),str)]
         if not models:raise ChatGPTError('no_available_models')
         return models
 
-    def infer(self,model,instructions,input_data,schema):
+    def infer(self,model,instructions,input_data,schema,*,reasoning_effort=None):
         body={'model':model,'instructions':instructions,'input':[{'role':'user','content':json.dumps(input_data,ensure_ascii=False,allow_nan=False)}],
               'store':False,'stream':True,'text':{'format':{'type':'json_schema','name':'training_draft','strict':True,'schema':schema}}}
+        if reasoning_effort is not None:
+            if reasoning_effort not in ('low','medium','high'):raise ChatGPTError('unsupported_reasoning_effort')
+            body['reasoning']={'effort':reasoning_effort}
+        self.last_inference_stats=None
+        started=time.monotonic();first_output=None
         completed=None;chunks=[];size=0;event_lines=[]
         with self.request(API+'/responses',body=body,token=self.access_token(),timeout=120) as stream:
             while True:
@@ -190,7 +196,9 @@ class ChatGPT:
                     if code in ('subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable'):
                         raise ChatGPTError(code)
                     raise ChatGPTError('inference_failed')
-                if kind=='response.output_text.delta':chunks.append(event.get('delta',''))
+                if kind=='response.output_text.delta':
+                    if first_output is None:first_output=time.monotonic()-started
+                    chunks.append(event.get('delta',''))
                 if kind=='response.completed':
                     completed=event.get('response')
                     if not isinstance(completed,dict) or completed.get('status')!='completed':raise ChatGPTError('inference_incomplete')
@@ -200,8 +208,10 @@ class ChatGPT:
                   for item in output.get('content',[]) if item.get('type')=='output_text']
         raw=''.join(contents) or ''.join(chunks)
         if len(raw)>200000:raise ChatGPTError('output_too_large')
-        try:return json.loads(raw,parse_constant=lambda value:(_ for _ in ()).throw(ValueError()))
+        try:result=json.loads(raw,parse_constant=lambda value:(_ for _ in ()).throw(ValueError()))
         except ValueError:raise ChatGPTError('invalid_plan_json') from None
+        self.last_inference_stats={'model':model,'reasoning_effort':reasoning_effort,'elapsed_seconds':round(time.monotonic()-started,3),'first_output_seconds':round(first_output,3) if first_output is not None else None}
+        return result
 
     def logout(self):
         with self.locked():

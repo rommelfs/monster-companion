@@ -46,6 +46,22 @@ class FamilyTests(unittest.TestCase):
     def approve(self,plan):
         return self.store.approve(plan['profile_id'],plan['plan_id'],plan['version'],plan['content_hash'],plan['constraints_hash'],self.cap)
 
+    def test_device_refresh_targets_one_bound_account_and_requires_its_session(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch,Mock
+        sessions=[SimpleNamespace(server_type=10,app_user_id=uid) for uid in self.ids]
+        with patch('speediance_api.WebConfig.download'),patch('speediance_api.load_device_sessions',return_value=(sessions,None)),patch('speediance_api.ProfileApi') as factory:
+            factory.side_effect=lambda cfg,session:Mock(context=Mock(return_value=snapshot(session.app_user_id)))
+            reports=f.sync_device(self.store,'adb','synthetic-device','2026-12-02',profile_id=self.ids[101])
+            self.assertEqual([x['profile_id'] for x in reports],[self.ids[101]])
+            self.assertEqual(factory.call_count,1);self.assertEqual(factory.call_args.args[1].app_user_id,101)
+            factory.reset_mock()
+            self.assertEqual(len(f.sync_device(self.store,'adb','synthetic-device','2026-12-02')),4)
+            self.assertEqual(factory.call_count,4)
+        with patch('speediance_api.WebConfig.download'),patch('speediance_api.load_device_sessions',return_value=([x for x in sessions if x.app_user_id!=101],None)),patch('speediance_api.ProfileApi') as factory:
+            with self.assertRaises(f.FamilyError):f.sync_device(self.store,'adb','synthetic-device','2026-12-02',profile_id=self.ids[101])
+            factory.assert_not_called()
+
     def test_profile_binding_rejects_cross_account_sync_without_overwriting(self):
         pid=self.ids[201];before=self.store.context(pid)
         with self.assertRaises(f.FamilyError):self.store.sync(pid,snapshot(202,muscles=[11],text='OTHER_PROFILE'))

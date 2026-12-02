@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.9.2.** Kompakter Native-Flow-Planer mit festem Fußbereich, Verlaufsanzeige und Original-Muskelgrafik vorbereitet; APK gebaut, Installation, Live-Verlaufsabgleich und Touchprüfung stehen noch aus. Zuletzt lief 0.7.0 auf einem Gym Monster 2 mit Android 13. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.10.0.** Kompakter Native-Flow-Planer mit festem Fußbereich, Verlaufsanzeige und Original-Muskelgrafik vorbereitet; APK gebaut, Installation, Live-Verlaufsabgleich und Touchprüfung stehen noch aus. Zuletzt lief 0.7.0 auf einem Gym Monster 2 mit Android 13. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
@@ -67,7 +67,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.9.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.10.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

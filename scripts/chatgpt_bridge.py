@@ -66,7 +66,9 @@ def friendly(value):
 def job(db_path,adb_path,serial,key,request_id):
     store=FamilyStore(db_path);store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
     try:
-        def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat())
+        request=store.db.execute('SELECT profile_id FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
+        if not request:raise FamilyError('unknown_workout_request')
+        def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat(),profile_id=request['profile_id'])
         refresh()
         plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh)
         return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises'])}

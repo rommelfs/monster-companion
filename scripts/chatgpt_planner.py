@@ -5,6 +5,7 @@ No child data is sent to SIWC. No model output can approve a plan or operate equ
 """
 import argparse
 import base64
+import copy
 from collections import defaultdict,deque
 import hashlib
 import hmac
@@ -132,6 +133,39 @@ def validated_content(reply,pool,options):
     return clean_plan({'name':reply['name'],'kind':options['kind'],'duration_minutes':options['duration_minutes'],'exercises':exercises},'adult')
 
 
+def response_schema(options):
+    # Rest is a user setting, not a model decision. Encode it per phase as well as
+    # checking locally; malformed output still never becomes a stored draft.
+    schema=copy.deepcopy(SCHEMA)
+    item=schema['properties']['exercises']['items']
+    branches=[]
+    for phase in ('warm_up','main','cool_down'):
+        if phase!='main' and not options[phase]:continue
+        branch=copy.deepcopy(item)
+        branch['properties']['phase']['enum']=[phase]
+        branch['properties']['rest_seconds']['enum']=([options['rest_seconds']] if phase=='main' else sorted({0,options['rest_seconds']}))
+        branches.append(branch)
+    schema['properties']['exercises']['items']={'anyOf':branches}
+    return schema
+
+
+def model_policy(catalog,requested=None):
+    if not isinstance(catalog,list) or not catalog:raise FamilyError('no_available_models')
+    choices={m['slug']:m for m in catalog}
+    if requested is not None:
+        if requested not in choices:raise FamilyError('model_not_available')
+        selected=requested
+    else:
+        selected=next((m for m in ('gpt-6.2-sol','gpt-6.1-sol','gpt-6-sol','gpt-6-luna','gpt-5.6-luna') if m in choices),None)
+        if selected is None:
+            selected=next((m for m in choices if 'astra' not in m),None)
+            if selected is None:raise FamilyError('no_fast_planning_model_available')
+    levels=choices[selected].get('supported_reasoning_levels',[])
+    low=selected in ('gpt-6.2-sol','gpt-6.1-sol','gpt-6-sol','gpt-6-luna','gpt-5.6-luna') or 'low' in levels
+    if levels and 'low' not in levels:low=False
+    return selected,'low' if low else None
+
+
 def generate(store,request_id,client,capability,*,model=None,owner_initiated=False,refresh_after_inference=None):
     store._owner(capability)
     row=store.db.execute('SELECT * FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
@@ -147,10 +181,8 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
     options=request['options'];pool=candidate_pool(store,ctx,options)
     if not pool:raise FamilyError('no_eligible_catalog_movements')
     content_input=model_input(store,ctx,options,pool)
-    if model is None:
-        available=client.models();slugs=[m['slug'] for m in available]
-        model=next((x for x in ('gpt-6.2-sol','gpt-6.2','gpt-6.1-sol') if x in slugs),slugs[0])
-    reply=client.infer(model,INSTRUCTIONS,content_input,SCHEMA)
+    model,effort=model_policy(client.models(),model)
+    reply=client.infer(model,INSTRUCTIONS,content_input,response_schema(options),**({'reasoning_effort':effort} if effort else {}))
     if refresh_after_inference is not None:refresh_after_inference()
     content=validated_content(reply,pool,options)
     with store.db:
