@@ -179,7 +179,8 @@ class ApiTests(unittest.TestCase):
                     {'code': 401}, {'code': 401},
                     {'code': 0, 'data': [{'muscleDetailList': [
                         {'muscleGroupConfigId': 3, 'muscleLoadStatus': 0}]}]},
-                    {'code': 0, 'data': {'muscleLoadResp': {}}}])
+                    {'code': 0, 'data': {'muscleLoadResp': {}}},
+                    {'code': 0, 'data': []}])
         result = c.context('2026-12-01')
         self.assertEqual(result['blacklist']['status'], 'available')
         self.assertEqual(result['muscle_freshness']['status'], 'available')
@@ -351,7 +352,8 @@ class ApiTests(unittest.TestCase):
                                        'timestamp': 1700000000, 'updateSuccess': True}},
                     {'code': 0, 'data': [{'muscleDetailList': [
                         {'muscleGroupConfigId': 11, 'muscleLoadStatus': 3}]}]},
-                    {'code': 0, 'data': {'muscleLoadResp': {}}}])
+                    {'code': 0, 'data': {'muscleLoadResp': {}}},
+                    {'code': 0, 'data': []}])
         result = c.context('2026-12-02')
         injuries = result['injury_restrictions']
         self.assertEqual(injuries['status'], 'available')

@@ -43,14 +43,15 @@ final class NativeFlow {
     s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xff22241e,PRIMARY}));
     s.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{ACCENT,0xff656571}));return s;
   }
-  static void window(CompanionDialogActivity a,View profile,View content){
+  static void window(CompanionDialogActivity a,View profile,View content){window(a,profile,content,null);}
+  static void window(CompanionDialogActivity a,View profile,View content,View footer){
     if(content.getParent() instanceof ViewGroup)((ViewGroup)content.getParent()).removeView(content);
     LinearLayout root=column(a);root.setBackground(background(a,PANEL,24));root.setClipToOutline(true);
     LinearLayout header=new LinearLayout(a);header.setPadding(dp(a,22),dp(a,10),dp(a,12),dp(a,4));header.setGravity(Gravity.CENTER_VERTICAL);
     header.addView(profile,new LinearLayout.LayoutParams(0,-2,1));
     Button close=button(a,"×",false,()->a.finish());close.setTextSize(25);close.setBackground(background(a,PANEL,24));close.setContentDescription("Ansicht schließen");
     header.addView(close,new LinearLayout.LayoutParams(dp(a,48),dp(a,48)));root.addView(header);
-    root.addView(content,new LinearLayout.LayoutParams(-1,0,1));a.setContentView(root);
+    root.addView(content,new LinearLayout.LayoutParams(-1,0,1));if(footer!=null)root.addView(footer,new LinearLayout.LayoutParams(-1,-2));a.setContentView(root);
   }
   static AlertDialog.Builder builder(Activity a){return new AlertDialog.Builder(a,android.R.style.Theme_Material_Dialog_Alert);}
   static void decorate(AlertDialog dialog){

@@ -30,7 +30,8 @@ ASSET_SHA256 = '73802b51d956b64a39c0c4802e71544fb346c85ef3247241a1d57bfb76bf1c74
 READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
                         '/mobile/muscleLoad/detail', '/mobile/userHealth/recovery/detailByDate',
                         '/app/userInjuryMuscleLimit/list',
-                        '/app/userInjuryMuscleLimit/getInjuryHistoryText'})
+                        '/app/userInjuryMuscleLimit/getInjuryHistoryText',
+                        '/app/v3/report/userTrainingDataRecord'})
 INJURY_READS = {
     'body_exclusions': '/app/userInjuryMuscleLimit/list',
     'other_discomfort': '/app/userInjuryMuscleLimit/getInjuryHistoryText',
@@ -129,6 +130,13 @@ def validate_read(path, params):
                 raise ValueError()
         except ValueError:
             raise ApiReadError('Invalid health-data date') from None
+    elif path == '/app/v3/report/userTrainingDataRecord':
+        if set(params)!={'startDate','endDate','trainTypes'} or params['trainTypes']!='':
+            raise ApiReadError('Explicit bounded history window and unfiltered trainTypes required')
+        try:
+            start,end=date.fromisoformat(params['startDate']),date.fromisoformat(params['endDate'])
+            if start.isoformat()!=params['startDate'] or end.isoformat()!=params['endDate'] or not 0<=(end-start).days<=30:raise ValueError()
+        except (ValueError,TypeError):raise ApiReadError('Invalid training history window') from None
     elif params:
         raise ApiReadError('Unexpected account query parameters')
 
@@ -238,6 +246,14 @@ class ProfileApi:
             context['muscle_freshness']['summary_requested_date'] = day
         except ApiReadError as error:
             context['muscle_freshness'] = unavailable(error)
+        try:
+            from datetime import timedelta
+            from training_context import project_history
+            end=date.fromisoformat(day);start=end-timedelta(days=30)
+            data=self.get('/app/v3/report/userTrainingDataRecord',{'startDate':start.isoformat(),'endDate':end.isoformat(),'trainTypes':''}).get('data')
+            context['training_history']=project_history(data,start.isoformat(),end.isoformat())
+        except ApiReadError as error:
+            context['training_history']=unavailable(error)
         context['fetched_at'] = datetime.now(timezone.utc).isoformat()
         return context
 

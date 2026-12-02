@@ -117,11 +117,14 @@ def normalized_snapshot(context, profile):
                       'training_part_id':item.get('training_part_id') if type(item.get('training_part_id')) is int else None,
                       'accessories':id_list(item.get('accessories',[])), 'accessories_known':item.get('accessories_known') is True})
     freshness = context.get('muscle_freshness', {})
+    from training_context import normalized_history,normalized_muscles
     # The current API has no verified individual measurement time; never rank it as fresh.
     return {'fetched_at': fetched, 'blacklisted_movement_ids': blocked, 'excluded_muscle_ids': excluded,
             'complaint': complaint, 'catalog': clean, 'muscle_freshness_status': 'unknown',
             'excluded_muscle_names': {str(x['muscle_config_id']): str(x.get('name') or '') for x in (body.get('excluded_muscles', []) if excluded is not None else [])},
-            'muscle_freshness_source_updated_at': freshness.get('source_updated_at')}
+            'muscle_freshness_source_updated_at': freshness.get('source_updated_at'),
+            'muscle_display':normalized_muscles(freshness),
+            'training_history':normalized_history(context.get('training_history'))}
 
 
 def clean_plan(payload, role):
@@ -498,11 +501,13 @@ class FamilyStore:
                               'import_preview': device_preview(self, pid, value['plan_id'], value['version'])})
             ideas = [{'movement_id': x['movement_id'], 'title': x['title']}
                      for x in choices['exercise_options']]
+            from training_context import display_context
             profiles.append({'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
                              'parent_approval_required': choices['parent_approval_required'],
-                             'training_history_status':'unavailable',
+                             'training_history_status':ctx['snapshot'].get('training_history',{}).get('status','unavailable'),
                              'context_ready': not choices['blocking_reasons'], 'constraints_hash':ctx['constraints_hash'],
-                             'approved_plans': plans, 'exercise_ideas': ideas})
+                             'approved_plans': plans, 'exercise_ideas': ideas,
+                             'training_context':display_context(self,pid) if profile['role']=='adult' else None})
         owner = self.profile(self._setting('owner_profile_id'))
         return {'schema_version': 1, 'exported_at_epoch': int(datetime.now(timezone.utc).timestamp()),
                 'expires_at_epoch': min(deadlines) if deadlines else 0,

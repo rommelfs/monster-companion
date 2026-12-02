@@ -1,4 +1,4 @@
-# Trainingsdialog · Native Flow 0.8.0
+# Trainingsdialog · Native Flow 0.9.0
 
 Seit 0.7.0 kann der Dialog per PIN autorisierte Erwachsenenwünsche über die [offizielle ChatGPT-Anbindung](chatgpt-integration.md) generieren lassen. Seit 0.8.0 verwendet die Ansicht [Native Flow](native-flow.md) mit direkter Fokusauswahl und ausklappbaren Zusatzwünschen. Die folgenden Eingabedaten bleiben gleich; der frühere reine Ablagemodus ist weiterhin der Offline-Fallback.
 
@@ -62,3 +62,7 @@ Seit Native Flow öffnet „Entwurf ansehen“ direkt die geordnete Übungs- und
 ### Native Flow 0.8.0
 
 Dunkle gemeinsame Gestaltung, große Zeitwahl, Fokusflächen und helle Haupttaste sind nativ umgesetzt. Satzdetails sind aufklappbar, Prüfsperren bleiben sichtbar. PIN-Autorisierung, Profilzuordnung und Elternfreigaben verwenden weiterhin die bestehenden Wege. [Umsetzung und lokaler Prüfstand](native-flow.md).
+
+### Kompakter Planer 0.9.0
+
+Die Haupttaste bleibt jetzt unter den scrollenden Feldern sichtbar. Der profilgebundene Trainingskontext zeigt bis zu drei gelesene Trainingseinträge und die Original-Muskelgrafik aus Speediance. Verlaufstypen sind ausdrücklich Namenshinweise; der neue Live-Lesevertrag und die Messaktualität bleiben offen. [Umsetzung, Grenzen und Prüfstand](training-context.md).

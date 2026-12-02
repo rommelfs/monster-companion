@@ -20,3 +20,7 @@ These packages are installed only in the private project Python environment; the
 | cryptography | 51.0.0 | [PyPI](https://pypi.org/project/cryptography/) | Apache-2.0 OR BSD-3-Clause |
 | cffi | 2.1.1 | [PyPI](https://pypi.org/project/cffi/) | MIT-0 |
 | pycparser | 3.12 | [PyPI](https://pypi.org/project/pycparser/) | BSD-3-Clause |
+
+## Speediance-Muskelansicht zur Laufzeit
+
+Die optionale Muskelansicht liest Hersteller-Texturen und SVG-Regionen aus der auf dem Zielgerät installierten Speediance-App. Diese Assets sind nicht Bestandteil dieses Repositorys oder der Companion-APK. Parser, Canvas-Anbindung und profilgebundene Datenprojektion sind eigene Implementierungen.
