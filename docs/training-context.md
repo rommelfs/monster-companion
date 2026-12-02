@@ -54,3 +54,7 @@ APK `dist/monster-companion-0.9.0.apk` gebaut und signaturgeprüft, noch nicht i
 ### Überschrift 0.9.1
 
 Der Dialog heißt jetzt „Training planen“. Der darunter angezeigte Rückblick und die Muskelgrafik liefern Kontext für die folgenden Planungsfelder. Die feste Fußtaste bleibt unverändert. APK gebaut und lokal gerendert; der Gerätetest bleibt ausstehend.
+
+### Einklappbare Muskelhinweise 0.9.2
+
+Unter der Grafik bleiben nur die kurze farbige Legende (Bereit / Erholung / Überlastung) und „Messzeitpunkt unbekannt“ sichtbar. Bei fehlenden Werten steht dort stattdessen der neutrale Verfügbarkeitsstatus. Die Zeile „Hinweise“ klappt Herkunft, Bedeutung der grauen Bereiche, Grenzen der Aktualität und den Zugang zu den Einzelwerten auf. Antippen der Figur öffnet weiterhin die vergrößerte Ansicht. Beim Profilwechsel sind die Hinweise wieder eingeklappt. Ausschluss- und Elternfreigaben bleiben unverändert; die feste Entwurf-Taste liegt weiterhin außerhalb des Scrollbereichs.

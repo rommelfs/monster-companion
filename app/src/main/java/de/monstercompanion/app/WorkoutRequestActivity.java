@@ -17,7 +17,8 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   Spinner profile,rest;
   Switch warm,cool,lowSetup;
   EditText notes;
-  TextView durationText,status,connection,historyText,muscleCaption;
+  TextView durationText,status,connection,historyText,muscleCaption,muscleExplanation;
+  boolean muscleHintsExpanded,muscleReadFailed;
   Button rotationUse;
   MuscleLoadView muscleView;
   JSONObject lastMuscles;
@@ -61,13 +62,18 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       int selected=0;for(int i=0;i<adults.length();i++)if(adults.getJSONObject(i).getString("profile_id").equals(initial))selected=i;profile.setSelection(selected);
       body.addView(NativeFlow.heading(this,"Training planen",24));
       historyText=label("");historyText.setTextSize(13);muscleCaption=label("");muscleCaption.setTextSize(12);
+      muscleCaption.setMinimumHeight(dp(44));muscleCaption.setGravity(Gravity.CENTER_VERTICAL);muscleCaption.setClickable(true);muscleCaption.setFocusable(true);
+      muscleCaption.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x18ffffff),null,null));
+      muscleCaption.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(v,info);info.setClassName("android.widget.Button");}});
+      muscleCaption.setOnClickListener(v->{muscleHintsExpanded=!muscleHintsExpanded;renderMuscleHints();});
+      muscleExplanation=label("");muscleExplanation.setTextSize(13);muscleExplanation.setPadding(dp(12),dp(10),dp(12),dp(10));muscleExplanation.setBackground(NativeFlow.background(this,NativeFlow.FIELD,12));muscleExplanation.setVisibility(View.GONE);
       NativeFlow.gap(body,10);boolean narrowContext=getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density<440;
       LinearLayout contextRow=new LinearLayout(this);contextRow.setOrientation(narrowContext?1:0);
       LinearLayout recent=NativeFlow.column(this);recent.addView(NativeFlow.heading(this,"Zuletzt trainiert",14));recent.addView(historyText);
       rotationUse=button("Verlaufsvorschlag übernehmen",()->{if(rotationIndex>=0){kindIndex=rotationIndex;updateChoices();}});rotationUse.setTextSize(13);rotationUse.setVisibility(View.GONE);recent.addView(rotationUse,new LinearLayout.LayoutParams(-1,-2));
       LinearLayout chart=NativeFlow.column(this);chart.addView(NativeFlow.heading(this,"Muskelbelastung",14));muscleView=new MuscleLoadView(this);muscleView.setOnClickListener(v->showMuscles());muscleView.setFocusable(true);chart.addView(muscleView,new LinearLayout.LayoutParams(-1,dp(140)));
       if(narrowContext){contextRow.addView(recent,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(contextRow,8);contextRow.addView(chart,new LinearLayout.LayoutParams(-1,-2));}
-      else{contextRow.addView(recent,new LinearLayout.LayoutParams(0,-2,1.2f));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(10),0,0,0);contextRow.addView(chart,lp);}body.addView(contextRow);body.addView(muscleCaption);
+      else{contextRow.addView(recent,new LinearLayout.LayoutParams(0,-2,1.2f));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(10),0,0,0);contextRow.addView(chart,lp);}body.addView(contextRow);body.addView(muscleCaption);body.addView(muscleExplanation);
       section(body,"Dauer · inklusive Aufwärmen und Cool-down");
       LinearLayout length=new LinearLayout(this);length.setGravity(Gravity.CENTER_VERTICAL);
       Button minus=button("−",()->step(-1)),plus=button("+",()->step(1));minus.setContentDescription("15 Minuten kürzer");plus.setContentDescription("15 Minuten länger");
@@ -120,7 +126,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     finally{updateTrainingContext();}
   }
   void updateTrainingContext(){
-    if(historyText==null||muscleView==null)return;rotationIndex=-1;rotationUse.setVisibility(View.GONE);
+    if(historyText==null||muscleView==null)return;muscleHintsExpanded=false;muscleReadFailed=false;rotationIndex=-1;rotationUse.setVisibility(View.GONE);
     try {
       JSONObject selected=adults.getJSONObject(profile.getSelectedItemPosition()),context=selected.optJSONObject("training_context");
       if(context==null)context=new JSONObject();JSONObject history=context.optJSONObject("training_history"),muscles=context.optJSONObject("muscle_display");
@@ -136,9 +142,20 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       if(current&&hint!=null){for(int i=0;i<WorkoutOptions.KINDS.length;i++)if(WorkoutOptions.KINDS[i].equals(hint.optString("kind")))rotationIndex=i;
         if(rotationIndex>=0){rotationUse.setVisibility(View.VISIBLE);rotationUse.setText("Abwechslung: "+hint.optString("label")+" · übernehmen");rotationUse.setContentDescription("Verlaufsrotation übernehmen. Erholung und Einschränkungen prüfen.");}}
       lastMuscles=muscles;muscleView.update(muscles);
-      muscleCaption.setText(muscles!=null&&"available".equals(muscles.optString("status"))?"Speediance · Grün: Bereit · Gelb: Erholung · Rot: Überlastung\nGrau: inaktiv/unklar. Messzeitpunkt unbekannt. Grafik antippen für Details.":"Speediance-Muskelwerte noch nicht abgeglichen · Grafik neutral. Messzeitpunkt unbekannt.");
-    }catch(Exception unavailable){lastMuscles=null;rotationIndex=-1;rotationUse.setVisibility(View.GONE);historyText.setText("Trainingskontext bitte erneut abgleichen.");muscleView.update(null);muscleCaption.setText("Keine bestätigten Muskelzustände verfügbar.");}
+      renderMuscleHints();
+    }catch(Exception unavailable){lastMuscles=null;rotationIndex=-1;rotationUse.setVisibility(View.GONE);historyText.setText("Trainingskontext bitte erneut abgleichen.");muscleView.update(null);muscleReadFailed=true;renderMuscleHints();}
   }
+  void renderMuscleHints(){
+    boolean available=lastMuscles!=null&&"available".equals(lastMuscles.optString("status"));
+    String legend=available?"Bereit · Erholung · Überlastung":muscleReadFailed?"Muskelwerte nicht verfügbar":"Muskelwerte fehlen · Grafik neutral";
+    android.text.SpannableString caption=new android.text.SpannableString(legend+"\nMesszeitpunkt unbekannt · Hinweise "+(muscleHintsExpanded?"⌃":"⌄"));
+    if(available){String[] labels={"Bereit","Erholung","Überlastung"};int[] colors={0xff68c6aa,0xffe6c45a,0xffe48276};for(int i=0;i<labels.length;i++){int start=legend.indexOf(labels[i]);caption.setSpan(new android.text.style.ForegroundColorSpan(colors[i]),start,start+labels[i].length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}
+    muscleCaption.setText(caption);muscleCaption.setSelected(muscleHintsExpanded);
+    muscleCaption.setContentDescription((available?"Farblegende: Grün bedeutet Bereit, Gelb Erholung, Rot Überlastung. ":legend+". ")+"Messzeitpunkt unbekannt. Hinweise "+(muscleHintsExpanded?"einklappen":"ausklappen"));
+    muscleExplanation.setText((available?"Die Originalgrafik und Statuswerte stammen von Speediance. Grün steht für Bereit, Gelb für Erholung und Rot für Überlastung. Grau kann inaktiv oder ohne eindeutigen Wert bedeuten. ":"Es wurden noch keine bestätigten Muskelwerte für dieses Profil abgeglichen. Die Figur bleibt neutral. ")+"Die Abrufzeit belegt keinen Messzeitpunkt und die Anzeige erteilt keine Trainingsfreigabe. Tippe auf die Grafik, um sie zu vergrößern und die Einzelwerte zu sehen.");
+    muscleExplanation.setVisibility(muscleHintsExpanded?View.VISIBLE:View.GONE);
+  }
+
   void showMuscles(){
     try {
       LinearLayout card=NativeFlow.column(this);card.setPadding(dp(20),dp(10),dp(20),dp(10));
