@@ -133,6 +133,13 @@ class GenerationTests(unittest.TestCase):
         client.infer.side_effect=infer
         with self.assertRaises(f.FamilyError):p.generate(self.store,self.put(self.request()),client,self.cap,owner_initiated=True)
         self.assertEqual(self.store.library(self.ids[101]),[])
+    def test_live_empty_complaint_timestamp_refresh_does_not_discard_valid_draft(self):
+        def refresh():
+            data=fixtures.snapshot(101)
+            data['injury_restrictions']['other_discomfort']['source_updated_at']='2026-12-02T22:00:00+00:00'
+            self.store.sync(self.ids[101],data)
+        result=p.generate(self.store,self.put(self.request()),self.client(),self.cap,owner_initiated=True,refresh_after_inference=refresh)
+        self.assertEqual(result['status'],'draft');self.assertFalse(result['conflicts'])
     def test_children_and_child_information_never_reach_cloud_and_parent_rules_remain(self):
         r=self.request(201)
         # Simulate a future/malformed local caller; the cloud boundary still rejects the child profile.

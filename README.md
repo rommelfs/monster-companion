@@ -2,9 +2,12 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.10.4.** Auf einem Gym Monster 2 mit Android 13 installiert. Die reale Importvorschau zeigt historische Gewichtsreferenzen und offene Bestätigungen; Schließen und anschließende Speediance-Bedienung sind mit ADB-Touch-Ereignissen geprüft. Ein zusätzlicher Fingertest für diese Version steht aus. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.10.5.** Auf einem Gym Monster 2 mit Android 13 installiert. Die reale Importvorschau zeigt historische Gewichtsreferenzen und offene Bestätigungen; Schließen und anschließende Speediance-Bedienung sind mit ADB-Touch-Ereignissen geprüft. Ein zusätzlicher Fingertest für diese Version steht aus. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
+
+- Leere Beschwerdelisten lösen durch ihren wechselnden Antwortzeitstempel keinen falschen Profilwechsel mehr aus. Echte Beschwerden, Verarbeitungsflags und Ausschlüsse bleiben prüfpflichtig. Planungsfehler erscheinen einmal im festen Fußbereich; ältere Fehler überdecken neue fertige Entwürfe nicht.
+- [Kalender-Übernahmestufe](docs/calendar-delivery.md) für beide Erwachsenenkonten vorbereitet: nur nach bestätigten Gewichten und vollständig geprüfter Vorlagenübernahme, mit Rücklesen des Kalendereintrags. Die automatische Vorlagenübernahme aus dem Overlay ist weiterhin nicht angeschlossen.
 
 - [Entwurfsfortschritt](docs/workout-progress.md): animierter Balken im festen Fußbereich und gedimmter, gesperrter Erstellen-Knopf bis zum Abschluss der Anfrage. Der Schutz bleibt beim Wiederöffnen und bei Verbindungsabbruch erhalten; Fertigstellung oder Fehler erlauben eine neue ausdrückliche Anfrage.
 
@@ -73,7 +76,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.10.4.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.10.5.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

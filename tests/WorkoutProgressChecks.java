@@ -62,6 +62,7 @@ final class WorkoutProgressChecks {
         ok(new WorkoutRequestStore(context,namespace).pending(profile.getString("profile_id"),new JSONArray())==null,"completed request stays completed across reopen and absent status");
         JSONObject second=store.enqueue(profile,options,parent);publish(context,status(profile,second,"error"));a.refreshPlanning();
         ok(a.submit.isEnabled()&&store.pending(profile.getString("profile_id"),store.planningRequests())==null,"error releases pending request");
+        ok(a.previews.getChildCount()==0&&a.status.getText().toString().startsWith("Erstellung nicht abgeschlossen"),"failed latest request appears once in fixed footer without duplicate inline error");
         JSONObject third=store.enqueue(profile,options,parent);publish(context,status(profile,third,"blocked"));a.refreshPlanning();
         ok(a.submit.isEnabled(),"blocked request permits corrected draft");
         JSONObject fourth=store.enqueue(profile,options,parent);publish(context,status(profile,fourth,"awaiting_owner_authorization"));a.refreshPlanning();

@@ -15,6 +15,7 @@ import re
 import subprocess
 import tempfile
 import time
+import traceback
 from zoneinfo import ZoneInfo
 from family_planner import FamilyStore,FamilyError,encoded,private_file,sync_device
 from chatgpt_auth import ChatGPT,ChatGPTError,atomic_private,DEFAULT_ROOT
@@ -62,7 +63,9 @@ def friendly(value):
     if value.startswith('owner_authorization'):return 'Bitte eine neue Anfrage mit deiner PIN bestätigen.'
     if value in ('sign_in_required','http_401','registration_mismatch'):return 'ChatGPT bitte am Rechner erneut anmelden.'
     if 'usage' in value:return 'ChatGPT-Nutzungslimit erreicht. Bitte Nutzung verwalten.'
-    if value in ('profile_context_requires_review','profile_changed_during_generation','manual_plans_only'):return 'Die aktuellen Profilhinweise erfordern eine erneute Prüfung.'
+    if value=='profile_changed_during_generation':return 'Die Profilhinweise haben sich während der Erstellung geändert. Bitte mit den aktuellen Angaben neu erstellen.'
+    if value=='generated_plan_conflicts_with_profile':return 'Der Entwurf hat die abschließende Prüfung der Übungsauswahl nicht bestanden. Bitte neu erstellen.'
+    if value in ('profile_context_requires_review','manual_plans_only'):return 'Die aktuellen Profilhinweise erfordern eine erneute Prüfung.'
     if value=='child_information_in_notes':return 'Bitte Angaben über Kinder aus dem Freitext entfernen; Kinderprofile bleiben lokal.'
     if value=='no_eligible_catalog_movements':return 'Für diese Auswahl sind nach den Ausschlüssen keine passenden Übungen verfügbar.'
     return 'Kein geprüfter Entwurf erstellt. Bitte Auswahl oder Verbindung prüfen und bei Bedarf neu anfordern.'
@@ -92,7 +95,9 @@ def job(db_path,adb_path,serial,key,request_id):
         with store.db:
             store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('blocked' if isinstance(error,FamilyError) else 'error',request_id))
             store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(request_id,value))
-        return {'draft_ready':False,'error':value}
+        frames=traceback.extract_tb(error.__traceback__)
+        return {'draft_ready':False,'error':value,'exception_type':type(error).__name__,
+                'exception_site':[{'file':Path(f.filename).name,'line':f.lineno,'function':f.name} for f in frames[-3:]]}
     finally:store.close()
 
 

@@ -374,7 +374,13 @@ class FamilyStore:
                 reasons.append('complaint_review_required')
         blocked = sorted(set(data['blacklisted_movement_ids'] or []) | set(prefs.get('excluded_movement_ids', [])))
         excluded = sorted(set(data['excluded_muscle_ids'] or []) | set(prefs.get('excluded_muscle_ids', [])))
-        constraints_hash = digest({'blocked': blocked, 'excluded': excluded, 'complaint': complaint, 'review': decision})
+        # The injury endpoint returns the current response time even for empty
+        # histories. Preserve it in the source snapshot, but do not mistake it
+        # for a changed restriction when there is no complaint text.
+        effective_complaint=complaint
+        if complaint is not None and not complaint['text'].strip():
+            effective_complaint={k:v for k,v in complaint.items() if k!='source_updated_at'}
+        constraints_hash = digest({'blocked': blocked, 'excluded': excluded, 'complaint': effective_complaint, 'review': decision})
         return {'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
                 'preferences': prefs, 'snapshot': data, 'blocked_movement_ids': blocked,
                 'excluded_muscle_ids': excluded, 'complaint_hash': complaint_hash,

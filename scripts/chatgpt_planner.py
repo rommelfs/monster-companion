@@ -216,7 +216,8 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
     with store.db:
         store.db.execute('BEGIN IMMEDIATE')
         fresh=store.context(pid)
-        if fresh['constraints_hash']!=ctx['constraints_hash'] or store._issues(fresh,content):raise FamilyError('profile_changed_during_generation')
+        if fresh['constraints_hash']!=ctx['constraints_hash']:raise FamilyError('profile_changed_during_generation')
+        if store._issues(fresh,content):raise FamilyError('generated_plan_conflicts_with_profile')
         existing=store.db.execute('SELECT plan_id,version FROM ai_drafts WHERE request_id=?',(request_id,)).fetchone()
         if existing:return store.plan(pid,existing[0],existing[1])
         plan_id=str(uuid.uuid4())
@@ -229,8 +230,8 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
 def request_status(store):
     results=[]
     exists=store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_drafts'").fetchone()
-    for row in store.db.execute('SELECT request_id,profile_id,status FROM workout_requests ORDER BY received_at DESC LIMIT 100'):
-        result=dict(row)
+    for row in store.db.execute('SELECT request_id,profile_id,status,payload FROM workout_requests ORDER BY received_at DESC LIMIT 100'):
+        result={key:row[key] for key in ('request_id','profile_id','status')}
         if exists:
             link=store.db.execute('SELECT plan_id,version FROM ai_drafts WHERE request_id=?',(row['request_id'],)).fetchone()
             if link:
@@ -243,6 +244,11 @@ def request_status(store):
                     result['preview']={'content':content,'version':plan['version'],'status':'draft','conflicts':plan['conflicts']}
                     from speediance_import import device_preview
                     result['preview']['import_preview']=device_preview(store,row['profile_id'],link[0],link[1])
+                    from datetime import datetime
+                    from zoneinfo import ZoneInfo
+                    day=datetime.fromtimestamp(json.loads(row['payload'])['created_at_epoch'],ZoneInfo('Europe/Berlin')).date().isoformat()
+                    from calendar_delivery import display
+                    result['preview']['import_preview']['calendar_delivery']=display(store,row['profile_id'],link[0],link[1],day)
         results.append(result)
     return results
 

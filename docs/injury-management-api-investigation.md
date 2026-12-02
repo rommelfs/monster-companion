@@ -87,3 +87,7 @@ Ebenfalls enthaltene Routen `batchAdd`, `batchRemove` und `markInjuryHistoryUpda
 ## Validierung
 
 39 API-Tests, neun Profilcache-Tests und fünf bestehende JDWP-Tests bestehen (53 insgesamt). Neu geprüft sind insbesondere Besitzerabweichungen, GET-/Pfadbegrenzung, fehlende und doppelte Auswahlflags, Erhalt unbekannter Muskelkennungen, teilweise ausgeschlossene Regionen, getrennte Zeitbezüge, fehlende Texte, falsche Zeitwerteinheiten, Statusfelder und die weiterhin geschlossene Planungsfreigabe. Die Testdaten sind künstlich. Der abschließende echte Verletzungsabruf war für alle vier Konten erfolgreich. Zusätzlich bestand der vollständige Profilabruf mit allen drei Themenbereichen für das aktive Konto (elf GET-Anfragen). Die vier persönlichen Verletzungsexporte wurden auf Modus 0600 geprüft.
+
+## Nachprüfung am 02.12.2026: Zeitstempel leerer Beschwerden
+
+Bei wiederholten Live-GETs einer leeren Beschwerdeliste änderte sich ausschließlich `source_updated_at`, und der Wert folgte der aktuellen Abrufzeit. Übungsausschlüsse, Muskelausschlüsse, leerer Text sowie Verarbeitungsflags blieben unverändert. Damit belegt dieses Feld bei leeren Beschwerden keinen geänderten Einschränkungsinhalt. Der Rohwert bleibt erhalten, wird aber bei leerem Text seit 0.10.5 aus dem Einschränkungs-Fingerprint entfernt. Für nichtleere Texte bleibt die bisherige konservative Behandlung erhalten. Textänderungen, unbekannte/fehlende Quellen und Verarbeitungsflags werden weiterhin geprüft. Der Zeitwert darf nicht als belegter medizinischer Aktualisierungszeitpunkt ausgegeben werden.

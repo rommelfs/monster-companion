@@ -13,3 +13,5 @@ Ein offline gespeicherter, unsignierter Wunsch löst weiterhin keine Modellanfra
 Der Helfer meldet `draft_ready` erst nach dem abschließenden Gewichtsabgleich. Bis dahin bleibt die Anfrage in `generating`; bei nicht verfügbaren Verlaufsgewichten werden die Werte anschließend ausdrücklich offen angezeigt.
 
 Prüfstand: 0.10.4 installiert, 184 Python-Tests und 99 isolierte Geräteprüfungen bestanden. Künstliche Anfragen prüfen den echten Dialog einschließlich gedimmtem Knopf, animiertem Balken, Mehrfachtippen, erneutem Öffnen, fehlender Rückmeldung, Verbindungsabbruch und Freigabe nach Abschluss oder Fehler. Keine echten Modellanfragen, Freigaben oder Trainingsstarts wurden für diese Tests ausgelöst.
+
+Ab 0.10.5 steht nur das Ergebnis der neuesten Anfrage des gewählten Profils im festen Fußbereich. Ein älterer Fehler wird nicht nochmals zwischen den Entwurfsbuttons angezeigt und überdeckt keinen neuen Erfolg.

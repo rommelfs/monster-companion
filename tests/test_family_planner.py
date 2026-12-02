@@ -26,6 +26,22 @@ def payload(movement=2):
 
 
 class FamilyTests(unittest.TestCase):
+    def test_empty_complaint_response_time_is_not_a_restriction_change(self):
+        pid=self.ids[101];before=self.store.context(pid)
+        data=snapshot(101);data['injury_restrictions']['other_discomfort']['source_updated_at']='2026-12-02T22:00:00+00:00'
+        after=self.store.sync(pid,data)
+        self.assertEqual(before['constraints_hash'],after['constraints_hash'])
+        self.assertEqual(after['snapshot']['complaint']['source_updated_at'],'2026-12-02T22:00:00+00:00')
+
+    def test_nonempty_complaint_timestamp_and_processing_flags_remain_significant(self):
+        pid=self.ids[101];data=snapshot(101,text='Synthetic restriction');before=self.store.sync(pid,data)
+        data['injury_restrictions']['other_discomfort']['source_updated_at']='2026-12-02T22:00:00+00:00'
+        after=self.store.sync(pid,data);self.assertNotEqual(before['constraints_hash'],after['constraints_hash'])
+        before=self.store.sync(pid,snapshot(101));data=snapshot(101)
+        data['injury_restrictions']['other_discomfort']['raw_update_success']=False
+        after=self.store.sync(pid,data);self.assertNotEqual(before['constraints_hash'],after['constraints_hash'])
+        self.assertIn('complaint_processing_state_unknown',after['blocking_reasons'])
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
         self.path=self.root/'family'/'profiles.sqlite';self.keypath=self.root/'family'/'owner.key'

@@ -39,6 +39,14 @@ final class ImportPreview {
     JSONArray rows=preview.getJSONArray("exercises");
     body.addView(line(a,preview.getInt("duration_minutes")+" Minuten · "+rows.length()+" Übungen · Version "+preview.getInt("version"),14,NativeFlow.MUTED));
     if(preview.optBoolean("avoid_core"))body.addView(line(a,"Ohne Bauch-/Core-Übungen",14,NativeFlow.TEXT));
+    JSONObject calendar=preview.optJSONObject("calendar_delivery");
+    if(calendar!=null){
+      body.addView(line(a,"Kalenderziel: "+calendar.optString("profile_label",preview.optString("profile_label"))+" · "+calendar.optString("date"),14,NativeFlow.TEXT));
+      boolean verified="verified_after_transfer".equals(calendar.optString("status"))&&calendar.optBoolean("reservation_verified");
+      String notice=verified?"Kalendereintrag nach Übernahme durch Rücklesen geprüft.":"Kalenderübernahme ausstehend · erst nach bestätigten Gewichten und geprüfter Vorlagenübernahme.";
+      if(verified&&calendar.optLong("verified_at_epoch",0)>0)notice+=" Stand: "+java.time.Instant.ofEpochSecond(calendar.getLong("verified_at_epoch")).atZone(java.time.ZoneId.of("Europe/Berlin")).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm"));
+      body.addView(line(a,notice,13,verified?NativeFlow.MUTED:NativeFlow.WARNING));
+    }
     boolean fresh=preview.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;
     boolean approved=fresh&&preview.optBoolean("approval_current");
     body.addView(line(a,preview.optBoolean("approval_optional")&&!approved?"Elternfreigabe ausgeschaltet · Entwurf ohne Freigabevermerk.":ImportPreviewText.approval(preview.optBoolean("parent_approval_required"),preview.optBoolean("approved"),approved),14,approved?NativeFlow.MUTED:NativeFlow.WARNING));

@@ -205,7 +205,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
         String stage=request.optString("status");
         if(stage.equals("draft_ready")&&request.has("preview")){
           JSONObject preview=request.getJSONObject("preview");Button open=button(preview.getJSONObject("content").getString("name")+" · Entwurf ansehen",()->preview(preview));previews.addView(open,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(previews,8);
-        }else previews.addView(label(stage.equals("generating")?"ChatGPT erstellt deinen Entwurf …":stage.equals("awaiting_owner_authorization")?"Ein älterer Wunsch wartet auf deine ausdrückliche Autorisierung.":stage.equals("error")||stage.equals("blocked")?"Planung nicht abgeschlossen: "+request.optString("message","Bitte aktuelle Profilhinweise oder die Anmeldung prüfen."):"Anfrage wartet auf Planung."));
+        }
       }
     }catch(Exception unavailable){connected=false;connection.setText("Offline · Wunsch bleibt lokal");refreshProgress(new JSONArray());}
   }
@@ -219,11 +219,12 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
         String text=PlanningProgress.label(pendingRequest.optString("status"),connected);
         if(!text.contentEquals(status.getText()))status.setText(text);
         if(connected)store.export();
-      }else if(previous!=null&&selected.equals(previous.optString("profile_id"))&&requests!=null){
-        for(int i=0;i<requests.length();i++){JSONObject row=requests.getJSONObject(i);if(!previous.optString("request_id").equals(row.optString("request_id"))||!selected.equals(row.optString("profile_id")))continue;
+      }else if(requests!=null){
+        for(int i=0;i<requests.length();i++){JSONObject row=requests.getJSONObject(i);if(!selected.equals(row.optString("profile_id")))continue;
           String stage=row.optString("status");
-          if("draft_ready".equals(stage))status.setText("Dein Entwurf ist bereit · über „Entwurf ansehen“ prüfen.");
-          else if(PlanningProgress.finished(stage))status.setText("Erstellung nicht abgeschlossen: "+row.optString("message","Bitte Auswahl oder Anmeldung prüfen und bei Bedarf neu anfordern."));
+          String message="draft_ready".equals(stage)?"Dein Entwurf ist bereit · über „Entwurf ansehen“ prüfen.":PlanningProgress.finished(stage)?"Erstellung nicht abgeschlossen: "+row.optString("message","Bitte Auswahl oder Anmeldung prüfen und bei Bedarf neu anfordern."):"";
+          if(!message.contentEquals(status.getText()))status.setText(message);
+          break;
         }
       }else if(previous!=null)status.setText("");
     }catch(Exception failure){progressUnreadable=true;status.setText("Anfragestatus nicht lesbar · bitte Ansicht erneut öffnen. Keine weitere Anfrage gesendet.");}
