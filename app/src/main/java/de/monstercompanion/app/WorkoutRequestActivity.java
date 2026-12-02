@@ -59,7 +59,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       NativeFlow.window(this,profile,scroll,footer);
       String initial=getIntent().getStringExtra("profile_id");if(initial==null)initial=getPreferences(0).getString("profile_id",view.optString("owner_profile_id",""));
       int selected=0;for(int i=0;i<adults.length();i++)if(adults.getJSONObject(i).getString("profile_id").equals(initial))selected=i;profile.setSelection(selected);
-      body.addView(NativeFlow.heading(this,"Dein nächstes Training.",24));
+      body.addView(NativeFlow.heading(this,"Training planen",24));
       historyText=label("");historyText.setTextSize(13);muscleCaption=label("");muscleCaption.setTextSize(12);
       NativeFlow.gap(body,10);boolean narrowContext=getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density<440;
       LinearLayout contextRow=new LinearLayout(this);contextRow.setOrientation(narrowContext?1:0);

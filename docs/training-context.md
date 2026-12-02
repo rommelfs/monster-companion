@@ -50,3 +50,7 @@ Die vorhandenen bestätigten Wire-Codes bleiben: 1/2 inaktiv bzw. Inaktivitätsw
 `scripts/sync-family-device.py` bzw. der neu gestartete ChatGPT-Helfer lesen beim nächsten autorisierten Geräte-/Kontenabgleich den erweiterten Kontext und übertragen ihn im bestehenden Familienformat. Alte Snapshots ohne diese Felder zeigen ausdrücklich fehlenden Verlauf und fehlende Muskelwerte. Daten anderer Profile werden beim Wechsel entfernt.
 
 APK `dist/monster-companion-0.9.0.apk` gebaut und signaturgeprüft, noch nicht installiert. 129 Python-Tests bestehen. Der Build prüft zusätzlich die bisherigen Sprach-/Trainings-/Eingabefälle und 22 Vorschau-Darstellungsfälle. Zwölf synthetische Geometrieprüfungen sowie die feste Fußtaste, Zusatzwünsche, verkleinerter Viewport und Profilwechsel wurden im lokalen Android-Native-Rendering erfolgreich geprüft. Die isolierte Geräte-Instrumentierung wurde erweitert und kompiliert; ihre Ausführung und der Konten-/Assetzugriff auf dem Gym Monster folgen später.
+
+### Überschrift 0.9.1
+
+Der Dialog heißt jetzt „Training planen“. Der darunter angezeigte Rückblick und die Muskelgrafik liefern Kontext für die folgenden Planungsfelder. Die feste Fußtaste bleibt unverändert. APK gebaut und lokal gerendert; der Gerätetest bleibt ausstehend.
