@@ -71,7 +71,7 @@ public class FamilyActivity extends CompanionDialogActivity {
       for(int i=0;i<profiles.length();i++) {
         JSONObject profile = profiles.getJSONObject(i);
         String role=profile.getString("role");if(!role.equals("adult")&&!role.equals("child")) throw new JSONException("role");
-        button(body,profile.getString("display_name")+(role.equals("child")?" · Freigegebene Trainings":" · Trainingsauswahl"),() -> showProfile(profile));
+        button(body,profile.getString("display_name")+" · Trainingsauswahl",() -> showProfile(profile));
       }
       body.addView(text("Das Companion-Profil wird hier ausdrücklich gewählt. Die Auswahl wechselt das Speediance-Konto nicht.",14,0xffaebeb8));
     } catch(Exception error) {
@@ -87,13 +87,18 @@ public class FamilyActivity extends CompanionDialogActivity {
       LinearLayout card = new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(20),dp(12),dp(20),dp(16));
       ScrollView scroll = new ScrollView(this);scroll.addView(card);
       boolean child=profile.getString("role").equals("child");
-      card.addView(text(child ? "Neue Trainings benötigen die Freigabe von "+bundle.optString("owner_display_name","einem Elternteil")+"." :
+      boolean approvalRequired=parents==null||parents.childApprovalRequired();
+      card.addView(text(child ? (approvalRequired?"Neue Trainings benötigen die Freigabe von "+bundle.optString("owner_display_name","einem Elternteil")+".":"Elternfreigabe ausgeschaltet · passende Entwürfe sind nach dem Abgleich auswählbar.") :
           "Neue Pläne werden zunächst als Entwurf geprüft.",17,0xff333d39));
       if(!child) button(card,"Neues Training zusammenstellen",()->startActivity(new android.content.Intent(this,WorkoutRequestActivity.class).putExtra("profile_id",profile.optString("profile_id",""))));
       if(!isCurrent() || !profile.optBoolean("context_ready",false)) {
         card.addView(text("Bitte die aktuellen Profilhinweise am verbundenen Rechner prüfen. Gespeicherte Pläne bleiben erhalten.",17,0xff675121));
       } else {
         JSONArray plans=new JSONArray(profile.getJSONArray("approved_plans").toString());
+        JSONArray optional=profile.optJSONArray("optional_plans");
+        if(child&&parents!=null&&optional!=null)for(int i=0;i<optional.length();i++){
+          JSONObject plan=optional.getJSONObject(i);if(parents.optionalPlanAllowed(bundle,profile,plan))plans.put(plan);
+        }
         if(child && parents!=null) {
           JSONArray local=new JSONArray();
           try {local=parents.localPlans(profile.getString("profile_id"),profile.optString("constraints_hash",""));}
@@ -106,11 +111,11 @@ public class FamilyActivity extends CompanionDialogActivity {
             if(!present)plans.put(addition);
           }
         }
-        if(plans.length()==0) card.addView(text("Noch kein freigegebenes Training vorhanden.",18,0xff333d39));
+        if(plans.length()==0) card.addView(text("Noch kein auswählbares Training vorhanden.",18,0xff333d39));
         for(int i=0;i<plans.length();i++) {
           JSONObject plan=plans.getJSONObject(i);
-          if(!plan.optBoolean("approved",false)) continue;
-          button(card,plan.getJSONObject("content").getString("name"),() -> showPlan(plan,profile));
+          if(!plan.optBoolean("approved",false)&&(parents==null||!parents.optionalPlanAllowed(bundle,profile,plan))) continue;
+          button(card,plan.getJSONObject("content").getString("name")+(plan.optBoolean("approved")?"":" · ohne Elternfreigabe"),() -> showPlan(plan,profile));
         }
         if(!child) {
           JSONArray ideas=profile.getJSONArray("exercise_ideas");
@@ -122,10 +127,12 @@ public class FamilyActivity extends CompanionDialogActivity {
     } catch(Exception error) { render(); }
   }
   void showPlan(JSONObject plan,JSONObject profile) {
-    if(!isCurrent()||!plan.optBoolean("approved",false)) { render();return; }
     try {
+      boolean optional=parents!=null&&parents.optionalPlanAllowed(bundle,profile,plan);
+      if(!isCurrent()||(!plan.optBoolean("approved",false)&&!optional)){render();return;}
       JSONObject model=plan.optJSONObject("import_preview");
-      if(model==null)model=ImportPreview.fromPlan(plan,profile.getString("display_name"),profile.getString("role").equals("child"),true,bundle.optLong("expires_at_epoch",0));
+      if(model==null)model=ImportPreview.fromPlan(plan,profile.getString("display_name"),profile.getString("role").equals("child"),plan.optBoolean("approved"),bundle.optLong("expires_at_epoch",0));
+      if(optional)model=new JSONObject(model.toString()).put("parent_approval_required",false).put("approval_optional",true);
       ImportPreview.show(this,model);
     } catch(Exception error) { render(); }
   }

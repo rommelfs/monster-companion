@@ -1,4 +1,4 @@
-# Elternmodus mit optionalem PIN-Schutz · 0.10.2
+# Elternmodus mit optionalem PIN-Schutz und optionaler Freigabepflicht · 0.10.3
 
 Im Detailmenü des Overlays öffnet „Elternmodus öffnen“ die Elternprüfung, bei aktiviertem PIN-Schutz zunächst die PIN-Abfrage. Alternativ ist der Modus über „Familientraining“ erreichbar. Die Freigabe erfolgt am Gym Monster und macht genau diese Planversion unmittelbar in der Companion-Kinderansicht auswählbar. Trainingsstart und allgemeiner Speediance-Planimport bleiben getrennte, bislang nicht implementierte Schritte.
 
@@ -90,3 +90,15 @@ Ohne PIN bleibt die Elternprüfung ein bewusster eigener Schritt. Kein Kinderpla
 Signaturen, Profilbindung, Ausschlüsse, Bestätigungslücken und bestehende Modell-Zielgruppenregeln bleiben erhalten. Die Einstellung aktiviert keine neue KI-Generierung für Kinderprofile und überträgt keine Kinderinformationen. Weder Freigabe noch PIN-Einstellung startet ein Training.
 
 Die Version 0.10.2 wurde installiert; 75 isolierte Geräteprüfungen bestehen. Zusätzliche Fälle prüfen den gespeicherten PIN-Verzicht, Abschalten nur nach PIN bei bestehendem Schutz, Wiederaktivierung, signierte Entwurfsanfragen ohne PIN sowie den vollständigen Kinderplan-Prüf-/Bestätigungsdialog ohne PIN. Es wurden ausschließlich künstliche Testpläne verwendet; keine echten Freigaben, Modellanfragen oder Trainingsaktionen ausgelöst. Alle 177 Python-Tests und die APK-Buildprüfungen bestehen.
+
+## Optionale Kinderplan-Freigabe ab 0.10.3
+
+„Familientraining → PIN-Schutz einstellen“ enthält zwei unabhängige Schalter: „PIN-Schutz verwenden“ und „Neue Kinderpläne nur nach Elternfreigabe“. Die Freigabepflicht bleibt bei bestehenden und neuen Installationen zunächst eingeschaltet. PIN ausschalten verändert sie nicht. Bei eingeschalteter Freigabepflicht bleiben die ausdrückliche Prüfung, Erklärung und Bestätigung jeder neuen Kinderplanversion erforderlich.
+
+Wird die Freigabepflicht ausdrücklich ausgeschaltet, werden geeignete Kinderentwürfe nach dem Rechner-Abgleich direkt auswählbar. Ihre Kennzeichnung lautet „ohne Elternfreigabe“; Status `pending_parent`, fehlender Freigabezeitpunkt und tatsächliche Freigabeereignisse bleiben unverändert. Es wird keine automatische Freigabe vorgetäuscht. Eine manuelle Elternprüfung ist weiterhin möglich.
+
+Die Android-App speichert die Einstellung privat und veröffentlicht eine signierte, revisionsgebundene Richtlinie. Der Helfer und der manuelle Familienabgleich prüfen Signatur, gekoppeltes Gerät, Revision und booleschen Wert. Die lokale Auswahl ohne Freigabe wartet auf den passenden Richtlinienstand des Helfers und auf aktuelle, passende Profil-Ausschlüsse. Beim Wiedereinschalten verschwinden unfreigegebene Entwürfe sofort aus der Auswahl, auch vor dem nächsten Abgleich. Echte Freigaben bleiben erhalten.
+
+Ausgeschlossene Bewegungen und Muskeln, veraltete Quellen, ungeklärte Beschwerden, explizit verlangte Einzelprüfung bei Beschwerden und offene Gewichte bleiben Sperren. Die Importvorschau erfindet keine Lasten; der allgemeine Herstellerimport bleibt gesperrt. Die Einstellung ändert weder die zugelassenen Modell-Zielgruppen noch die Übertragung von Kinderinformationen. Kein Training wird dadurch gestartet.
+
+Prüfstand 0.10.3: 183 Python-Tests und 81 isolierte Geräteprüfungen bestehen. Die neue Version ist installiert; beide Schalter wurden am echten Gerät zurückgelesen, der signierte Richtlinienabgleich bis zur Geräteansicht bestätigt und die Einstellungen per Touch-Ereignis geschlossen. Der Test der ausgeschalteten Kinderplan-Freigabe verwendet ausschließlich künstliche Profile; echte Kinderentwürfe wurden dabei nicht freigegeben. [Prüfprotokoll](optional-child-approval-validation.json).

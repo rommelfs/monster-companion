@@ -235,6 +235,28 @@ class FamilyStore:
         row = self.db.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
         return row[0] if row else None
 
+    def child_approval_required(self):
+        policy=json.loads(self._setting('family_policy') or '{}')
+        return policy.get('child_approval_required',True)
+
+    def import_family_policy(self,envelope,capability):
+        self._owner(capability);device=self._parent_device()
+        if not isinstance(envelope,dict) or set(envelope)!={'payload','mac'} or not isinstance(envelope['payload'],str):raise FamilyError('Invalid family policy envelope')
+        raw=envelope['payload'];expected=hmac.new(base64.b64decode(device['secret']),raw.encode(),hashlib.sha256).hexdigest()
+        if not isinstance(envelope['mac'],str) or not hmac.compare_digest(expected,envelope['mac']):raise FamilyError('Invalid family policy signature')
+        policy=json.loads(raw)
+        if (not isinstance(policy,dict) or set(policy)!={'schema_version','purpose','device_id','revision','child_approval_required'}
+            or type(policy['schema_version']) is not int or policy['schema_version']!=1 or policy['purpose']!='family_policy'
+            or policy['device_id']!=device['device_id'] or type(policy['revision']) is not int or not 1<=policy['revision']<=2147483647
+            or type(policy['child_approval_required']) is not bool):raise FamilyError('Invalid family policy')
+        old=json.loads(self._setting('family_policy') or '{}')
+        if policy['revision']<old.get('revision',0):raise FamilyError('Stale family policy')
+        if policy['revision']==old.get('revision',0):
+            if policy!=old:raise FamilyError('Conflicting family policy revision')
+            return False
+        with self.db:self.db.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',('family_policy',encoded(policy)))
+        return True
+
     def bootstrap(self, manifest, key_path):
         entries = manifest.get('profiles') if isinstance(manifest, dict) else None
         if not isinstance(entries, list) or not entries or len(entries) > 16:
@@ -358,7 +380,7 @@ class FamilyStore:
                 'excluded_muscle_ids': excluded, 'complaint_hash': complaint_hash,
                 'complaint_review': decision,
                 'constraints_hash': constraints_hash, 'blocking_reasons': sorted(set(reasons)),
-                'parent_approval_required': profile['role'] == 'child',
+                'parent_approval_required': profile['role'] == 'child' and self.child_approval_required(),
                 'muscle_freshness_status': 'unknown'}
 
     def review_complaint(self, pid, expected_hash, capability, *, decision, note, muscle_ids=(), movement_ids=()):
@@ -459,7 +481,10 @@ class FamilyStore:
         if (result['status'] == 'approved' and (ctx['complaint_review'] or {}).get('mode') == 'manual_plans_only'
                 and result['approval_constraints_hash'] != ctx['constraints_hash']):
             result['conflicts'].append({'code': 'plan_review_for_current_complaint_required'})
-        result['selectable'] = result['status'] == 'approved' and not result['conflicts']
+        optional=ctx['role']=='child' and not ctx['parent_approval_required'] and result['status']=='pending_parent'
+        if optional and (ctx['complaint_review'] or {}).get('mode')=='manual_plans_only':
+            result['conflicts'].append({'code':'plan_review_for_current_complaint_required'})
+        result['selectable'] = (result['status'] == 'approved' or optional) and not result['conflicts']
         return result
 
     def approve(self, pid, plan_id, version, expected_plan_hash, expected_constraints_hash, capability):
@@ -489,19 +514,22 @@ class FamilyStore:
         latest = {}
         for plan in self.library(pid):
             if plan['selectable']:
-                latest[plan['plan_id']] = plan
-        approved = [p for p in latest.values() if p['selectable']]
+                latest[(plan['plan_id'],plan['status']=='approved')] = plan
+        approved = [p for p in latest.values() if p['selectable'] and p['status']=='approved']
+        optional = [p for p in latest.values() if p['selectable'] and p['status']=='pending_parent']
+        approved_versions={p['plan_id']:p['version'] for p in approved}
+        optional=[p for p in optional if p['version']>approved_versions.get(p['plan_id'],0)]
         pref = ctx['preferences']
         approved.sort(key=lambda p: (p['content']['kind'] != pref.get('kind', p['content']['kind']),
                                      abs(p['content']['duration_minutes'] - pref.get('duration_minutes', p['content']['duration_minutes']))))
         return {'profile_id': pid, 'display_name': ctx['display_name'], 'parent_approval_required': ctx['parent_approval_required'],
-                'blocking_reasons': ctx['blocking_reasons'], 'approved_plans': approved,
+                'blocking_reasons': ctx['blocking_reasons'], 'approved_plans': approved, 'optional_plans':optional,
                 'exercise_options': self.exercise_options(pid, **options),
                 'new_plans_status': 'pending_parent' if ctx['role'] == 'child' else 'draft',
                 'muscle_freshness_status': 'unknown'}
 
     def device_view(self):
-        """Read-only mirror: never export complaints, draft plans or approval capability."""
+        """Display mirror: no complaints or approval capability; optional child drafts stay explicitly unapproved."""
         profiles, deadlines = [], []
         for profile in self.profiles():
             pid = profile['profile_id']
@@ -512,14 +540,15 @@ class FamilyStore:
             else:
                 deadlines.append(0)
             catalog = {x['movement_id']: x for x in ctx['snapshot']['catalog']}
-            plans = []
-            for value in choices['approved_plans']:
+            plans,optional_plans = [],[]
+            for value in choices['approved_plans']+choices['optional_plans']:
                 content = json.loads(encoded(value['content']))
                 for exercise in content['exercises']:
                     exercise['title'] = catalog.get(exercise['movement_id'], {}).get('title', '')
                 from speediance_import import device_preview
-                plans.append({'plan_id': value['plan_id'], 'version': value['version'],
-                              'approved': True, 'content': content,
+                approved=value['status']=='approved'
+                (plans if approved else optional_plans).append({'plan_id': value['plan_id'], 'version': value['version'],
+                              'approved': approved, 'approval_optional':not approved, 'constraints_hash':ctx['constraints_hash'], 'content': content,
                               'import_preview': device_preview(self, pid, value['plan_id'], value['version'])})
             ideas = [{'movement_id': x['movement_id'], 'title': x['title']}
                      for x in choices['exercise_options']]
@@ -528,12 +557,13 @@ class FamilyStore:
                              'parent_approval_required': choices['parent_approval_required'],
                              'training_history_status':ctx['snapshot'].get('training_history',{}).get('status','unavailable'),
                              'context_ready': not choices['blocking_reasons'], 'constraints_hash':ctx['constraints_hash'],
-                             'approved_plans': plans, 'exercise_ideas': ideas,
+                             'approved_plans': plans, 'optional_plans':optional_plans, 'exercise_ideas': ideas,
                              'training_context':display_context(self,pid) if profile['role']=='adult' else None})
         owner = self.profile(self._setting('owner_profile_id'))
         return {'schema_version': 1, 'exported_at_epoch': int(datetime.now(timezone.utc).timestamp()),
                 'expires_at_epoch': min(deadlines) if deadlines else 0,
-                'owner_display_name': owner['display_name'], 'owner_profile_id':owner['profile_id'], 'profiles': profiles}
+                'owner_display_name': owner['display_name'], 'owner_profile_id':owner['profile_id'], 'profiles': profiles,
+                'family_policy':json.loads(self._setting('family_policy') or '{}')}
 
     def import_workout_requests(self, requests, capability):
         """Capture local adult wishes only. Never creates/approves a plan or calls a model."""

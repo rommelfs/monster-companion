@@ -57,7 +57,8 @@ def _prepare(store, profile_id, plan_id, version):
                   'content_hash': plan['content_hash']})
     blockers = [{'code': x} for x in CONTRACT_BLOCKERS]
     blockers.extend(copy.deepcopy(plan['conflicts']))
-    if plan['status'] != 'approved':
+    optional=profile['role']=='child' and not ctx['parent_approval_required'] and plan['selectable']
+    if plan['status'] != 'approved' and not optional:
         blockers.append({'code': 'parent_approval_required' if profile['role'] == 'child'
                          else 'plan_review_and_approval_required'})
     # Approval is tied to current restrictions for import, including adult plans.
@@ -68,8 +69,8 @@ def _prepare(store, profile_id, plan_id, version):
     historical=current(store,profile_id,plan)
     loads={x['position']:x for x in historical['loads']} if historical else {}
     exercises = []
-    # Unapproved child drafts never become transferable content, even in a dry run.
-    if profile['role'] != 'child' or plan['status'] == 'approved':
+    # Child drafts require current approval or an explicit optional-approval policy with valid constraints.
+    if profile['role'] != 'child' or plan['status'] == 'approved' or optional:
         for index, row in enumerate(plan['content']['exercises'], 1):
             item = catalog.get(row['movement_id'], {})
             missing = []
@@ -112,7 +113,7 @@ def _prepare(store, profile_id, plan_id, version):
 
 
 def device_preview(store, profile_id, plan_id, version):
-    """Public display projection. Never contains pending child data or account IDs."""
+    """Display projection. Pending child content requires an explicit optional-approval policy; no account IDs."""
     from family_planner import MAX_SNAPSHOT_AGE, parse_time
     profile = store.profile(profile_id)
     plan = store.plan(profile_id, plan_id, version)
@@ -121,7 +122,8 @@ def device_preview(store, profile_id, plan_id, version):
     bundle = _prepare(store, profile_id, plan_id, version)
     fetched = store.context(profile_id)['snapshot'].get('fetched_at')
     return {'schema_version': 1, 'profile_label': profile['display_name'],
-            'parent_approval_required': profile['role'] == 'child',
+            'parent_approval_required': profile['role'] == 'child' and store.child_approval_required(),
+            'approval_optional': profile['role']=='child' and not store.child_approval_required(),
             'approved': plan['status'] == 'approved',
             'approval_current': plan['status'] == 'approved' and plan['approval_constraints_hash'] == plan['constraints_hash'],
             'expires_at_epoch': int((parse_time(fetched) + MAX_SNAPSHOT_AGE).timestamp()) if fetched else 0,

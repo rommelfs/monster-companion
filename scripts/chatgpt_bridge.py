@@ -44,7 +44,8 @@ def fingerprint(store):
     for query in ('SELECT profile_id,preferences FROM profiles ORDER BY profile_id',
                   'SELECT profile_id,data FROM snapshots ORDER BY profile_id',
                   'SELECT plan_id,version,status,content_hash,approval_constraints_hash FROM plans ORDER BY plan_id,version',
-                  'SELECT request_id,status FROM workout_requests ORDER BY request_id'):
+                  'SELECT request_id,status FROM workout_requests ORDER BY request_id',
+                  "SELECT key,value FROM settings WHERE key='family_policy'"):
         for row in store.db.execute(query):h.update(encoded(list(row)).encode())
     from history_weights import table_exists
     if table_exists(store):
@@ -127,6 +128,8 @@ def main():
                     # No plan-generation call can import or forge an approval. Only authenticated user receipts are accepted.
                     approvals=adb_read(adb,'parent-approvals.json')
                     if approvals is not None:store.import_parent_receipts(approvals,key)
+                    policy=adb_read(adb,'family-policy.json')
+                    if policy is not None:store.import_family_policy(policy,key)
                     if future is None and client.status()['using_chatgpt_plan']:
                         for row in store.db.execute("SELECT request_id,payload FROM workout_requests WHERE status IN ('awaiting_planning','awaiting_context') ORDER BY received_at"):
                             request=json.loads(row['payload'])

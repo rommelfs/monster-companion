@@ -1,0 +1,21 @@
+{
+  "checked_on": "2026-12-02",
+  "app_version": "0.10.3",
+  "version_code": 21,
+  "apk_signature_verified": true,
+  "apk_installed": true,
+  "python_tests_passed": 183,
+  "isolated_device_checks_passed": 81,
+  "pin_disabled_via_device_ui_and_read_back": true,
+  "child_approval_requirement_retained": true,
+  "pin_and_child_approval_independent": true,
+  "policy_signature_and_revision_verified": true,
+  "host_policy_and_device_mirror_match": true,
+  "optional_drafts_preserve_unapproved_status": true,
+  "reenabling_approval_hides_pending_drafts_immediately": true,
+  "restrictions_and_explicit_complaint_review_preserved": true,
+  "actual_family_child_approval_disabled": false,
+  "real_plan_approvals_created": false,
+  "model_requests_created_by_test": false,
+  "training_started": false
+}

@@ -2,18 +2,18 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.10.2.** Auf einem Gym Monster 2 mit Android 13 installiert. Die reale Importvorschau zeigt historische Gewichtsreferenzen und offene Bestätigungen; Schließen und anschließende Speediance-Bedienung sind mit ADB-Touch-Ereignissen geprüft. Ein zusätzlicher Fingertest für diese Version steht aus. Nicht mit Speediance oder Spotify verbunden.
+**Status: Prototyp 0.10.3.** Auf einem Gym Monster 2 mit Android 13 installiert. Die reale Importvorschau zeigt historische Gewichtsreferenzen und offene Bestätigungen; Schließen und anschließende Speediance-Bedienung sind mit ADB-Touch-Ereignissen geprüft. Ein zusätzlicher Fingertest für diese Version steht aus. Nicht mit Speediance oder Spotify verbunden.
 
 ## Aktuelle Version
 
-- Optionaler PIN-Schutz für Entwürfe und Elternmodus unter „Familientraining → PIN-Schutz einstellen“. Neue Kinderpläne benötigen weiterhin eine ausdrückliche Prüfung und Freigabe. Bestehender PIN-Schutz bleibt bis zur bewussten Umstellung aktiv.
+- Unabhängige Schalter für PIN-Schutz und Kinderplan-Freigabe unter „Familientraining → PIN-Schutz einstellen“. Die Kinderplan-Freigabe ist zunächst erforderlich. Wird sie ausdrücklich abgeschaltet, werden passende Entwürfe nach authentifiziertem Rechner-Abgleich ohne Freigabevermerk auswählbar. Ausschlüsse und offene Gewichte bleiben maßgeblich.
 
 - [Historische Gewichte und Bibliotheksvielfalt](docs/historical-weights.md): Referenzen aus passenden absolvierten Sätzen mit Datum, offene Bestätigungen statt Standardgewichten, strukturierter Ohne-Core-Entwurf und rotierende Übungsvorauswahl. Am Gerät installiert und mit der realen Vorschau geprüft; [Geräteprüfung 0.10.1](docs/device-validation-0.10.1.md).
 
 - [Trainingskontext](docs/training-context.md): feste Entwurf-Taste, bis zu drei letzte aufgezeichnete Trainings und Original-Muskelgrafik aus dem installierten Speediance-Paket. Neuer Verlaufs-Leseweg noch nicht live bestätigt; unbekannte Messaktualität bleibt gekennzeichnet.
 - [Native Flow](docs/native-flow.md): gemeinsames dunkles Design für Planung und Importprüfung, direkte Fokusauswahl und aufklappbare Satzdetails. Elternfreigaben bleiben geschützt.
-- [Speediance-Importvorbereitung](docs/speediance-import.md): lokale Importbelege und Importvorschau im Overlay mit Übungen, Phasen und einzelnen Satzvorgaben. Kinderentwürfe bleiben im geschützten Elternmodus; Profilbindung und Elternfreigabe werden berücksichtigt. Ein enger [Besitzer-Testweg mit Kalenderreservierung](docs/speediance-calendar.md) ist live bestätigt: zwölf Übungen, persönliche Gewichte und vollständiger Rücklesevergleich. Speediance schätzt den 60-Minuten-Entwurf auf 68 Minuten. Nach einer fachlichen Nachprüfung wurde der Testeintrag zurückgenommen: Editor-Startgewichte sind keine bestätigte Gewichtshistorie; ungenaue Ganzkörper-Muskelangaben werden bei Ausschlüssen jetzt gesperrt. Der allgemeine Overlay-Import bleibt gesperrt.
-- [Offizielle ChatGPT-Anbindung](docs/chatgpt-integration.md) über den lokalen Rechner: ausdrückliche Erwachsenen-Anfragen erzeugen mit optionaler Kontoinhaber-PIN ungeprüfte Entwürfe. Profil-Ausschlüsse werden vor und nach der Inferenz geprüft; Gewichte und automatische Freigaben werden nicht erzeugt. Kinderprofile bleiben lokal und benötigen weiterhin Elternfreigaben.
+- [Speediance-Importvorbereitung](docs/speediance-import.md): lokale Importbelege und Importvorschau im Overlay mit Übungen, Phasen und einzelnen Satzvorgaben. Kinderentwürfe berücksichtigen die eingestellte Elternfreigabepflicht und bleiben an Profil sowie aktuelle Einschränkungen gebunden. Ein enger [Besitzer-Testweg mit Kalenderreservierung](docs/speediance-calendar.md) ist live bestätigt: zwölf Übungen, persönliche Gewichte und vollständiger Rücklesevergleich. Speediance schätzt den 60-Minuten-Entwurf auf 68 Minuten. Nach einer fachlichen Nachprüfung wurde der Testeintrag zurückgenommen: Editor-Startgewichte sind keine bestätigte Gewichtshistorie; ungenaue Ganzkörper-Muskelangaben werden bei Ausschlüssen jetzt gesperrt. Der allgemeine Overlay-Import bleibt gesperrt.
+- [Offizielle ChatGPT-Anbindung](docs/chatgpt-integration.md) über den lokalen Rechner: ausdrückliche Erwachsenen-Anfragen erzeugen mit optionaler Kontoinhaber-PIN ungeprüfte Entwürfe. Profil-Ausschlüsse werden vor und nach der Inferenz geprüft; Gewichte und automatische Freigaben werden nicht erzeugt. Kinderprofile bleiben lokal; die separate Elternfreigabepflicht ist einstellbar.
 
 - [Einfacher Trainingsdialog](docs/workout-dialog.md): Dauer in 15-Minuten-Schritten, Aufwärmen/Cool-down, Trainingsart, wenig Umbau, 30 Sekunden Pause und optionaler Freitext. Speichert profilgebundene Wünsche und zeigt geprüfte ChatGPT-Entwürfe an. Der Rechner-Helfer muss laufen; die Trainingshistorie bleibt offen.
 - Familien- und Trainingsansichten als begrenzte Dialogfenster mit dauerhaftem Schließen-Knopf. Das Overlay blendet sich während eigener Dialoge aus. Aus dem Overlay gestartete Dialoge kehren direkt zu Speediance zurück. Schließen per ×, Android-Zurück und Außentipp sind am Gerät per ADB geprüft; der Nutzer bestätigt zusätzlich Öffnen/Schließen per Touch und anschließend normal bedienbares Speediance.
@@ -22,7 +22,7 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 
 - [Elternmodus mit optionalem PIN-Schutz](docs/parent-mode.md) direkt aus dem Overlay: vollständige Kinderplan-Prüfung, ausdrückliche Freigabe genau einer Version und automatische Verriegelung. Einmalige Einrichtung mit Code vom Rechner; keine Standard-PIN. Gerätefreigaben werden authentifiziert mit der Familienablage abgeglichen.
 
-- Familienprofile mit eigener lokaler Ablage, profilbezogenen Speediance-Ausschlüssen und Beschwerdeprüfung. Neue Kinderpläne benötigen die Freigabe des Kontoinhabers; passende freigegebene Versionen bleiben erhalten.
+- Familienprofile mit eigener lokaler Ablage, profilbezogenen Speediance-Ausschlüssen und Beschwerdeprüfung. Neue Kinderpläne benötigen bei eingeschalteter Freigabepflicht die Bestätigung des Kontoinhabers; passende freigegebene Versionen bleiben erhalten.
 - Familienansicht aus dem Overlay: manuelle Companion-Profilwahl, freigegebene Pläne und gefilterte Übungsideen für Erwachsene; neue Kinderpläne sind ausschließlich im geschützten Elternmodus prüfbar. Aktualisierung und neue Entwürfe über den verbundenen Rechner; noch kein allgemeiner Speediance-Planimport.
 
 - Kurz sichtbares Feedback mit erkanntem Satz und tatsächlicher Rückmeldung; Medienbefehle werden als angefordert gekennzeichnet.
@@ -71,7 +71,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.10.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.10.3.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

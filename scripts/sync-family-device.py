@@ -28,6 +28,11 @@ def main():
     try:
         store._owner(key);store._parent_device()
         reports=sync_device(store,args.adb,args.serial,args.date)
+        policy=subprocess.run(adb+['shell','cat',REMOTE+'family-policy.json'],capture_output=True,timeout=20)
+        if policy.returncode==0:
+            if len(policy.stdout)>16000:raise FamilyError('Family policy exceeds limit')
+            store.import_family_policy(json.loads(policy.stdout),key)
+        elif b'No such file or directory' not in policy.stderr:raise FamilyError('Could not read family policy')
         remote=subprocess.run(adb+['shell','cat',REMOTE+'parent-approvals.json'],capture_output=True,timeout=20)
         imported={'imported':0,'received':0}
         if remote.returncode==0:

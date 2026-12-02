@@ -67,6 +67,28 @@ final class ParentStore {
   boolean paired() throws Exception {return state().has("device_id");}
   boolean configured() throws Exception {return state().has("pin_hash");}
   boolean pinRequired() throws Exception {return state().optBoolean("pin_required",true);}
+  boolean childApprovalRequired() throws Exception {return state().optBoolean("child_approval_required",true);}
+  void setPolicy(boolean pin,boolean approval) throws Exception {
+    if(!paired())throw new SecurityException("Bitte zuerst mit dem Rechner koppeln.");
+    if(pinRequired()&&configured())require();
+    JSONObject state=state();int revision=state.optInt("policy_revision",0);
+    if(revision==Integer.MAX_VALUE)throw new SecurityException("Einstellungen müssen am Rechner geprüft werden.");
+    state.put("pin_required",pin).put("child_approval_required",approval).put("policy_revision",revision+1);save(state);lock();publishPolicy();
+  }
+  void publishPolicy() throws Exception {
+    JSONObject state=state();if(!state.has("policy_revision"))return;
+    JSONObject policy=new JSONObject().put("schema_version",1).put("purpose","family_policy").put("device_id",state.getString("device_id"))
+        .put("revision",state.getInt("policy_revision")).put("child_approval_required",childApprovalRequired());
+    String raw=policy.toString();File external=context.getExternalFilesDir(null);if(external==null)throw new IOException("Abgleichordner fehlt");
+    write(new File(external,"family-policy.json"),new JSONObject().put("payload",raw).put("mac",mac(raw)).toString());
+  }
+  boolean optionalPlanAllowed(JSONObject bundle,JSONObject profile,JSONObject plan) throws Exception {
+    JSONObject policy=bundle.optJSONObject("family_policy");
+    return !childApprovalRequired()&&profile.optString("role").equals("child")&&!plan.optBoolean("approved")&&plan.optBoolean("approval_optional")
+        &&current(bundle)&&profile.optBoolean("context_ready")&&equal(profile.optString("constraints_hash"),plan.optString("constraints_hash",null))
+        &&policy!=null&&!policy.optBoolean("child_approval_required",true)&&policy.optInt("revision",-1)==state().optInt("policy_revision",0)
+        &&equal(policy.optString("device_id"),state().optString("device_id"));
+  }
   void setPinRequired(boolean required) throws Exception {
     if(!paired())throw new SecurityException("Bitte zuerst mit dem Rechner koppeln.");
     if(pinRequired()&&configured())require();
@@ -78,6 +100,7 @@ final class ParentStore {
   }
   void importInputs() throws Exception {
     File external=context.getExternalFilesDir(null);if(external==null)return;
+    if(paired())publishPolicy();
     File setup=new File(external,"parent-setup.json");
     if(setup.exists()) {
       if(!paired()) {

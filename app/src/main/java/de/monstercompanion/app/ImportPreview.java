@@ -41,7 +41,7 @@ final class ImportPreview {
     if(preview.optBoolean("avoid_core"))body.addView(line(a,"Ohne Bauch-/Core-Übungen",14,NativeFlow.TEXT));
     boolean fresh=preview.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;
     boolean approved=fresh&&preview.optBoolean("approval_current");
-    body.addView(line(a,ImportPreviewText.approval(preview.optBoolean("parent_approval_required"),preview.optBoolean("approved"),approved),14,approved?NativeFlow.MUTED:NativeFlow.WARNING));
+    body.addView(line(a,preview.optBoolean("approval_optional")&&!approved?"Elternfreigabe ausgeschaltet · Entwurf ohne Freigabevermerk.":ImportPreviewText.approval(preview.optBoolean("parent_approval_required"),preview.optBoolean("approved"),approved),14,approved?NativeFlow.MUTED:NativeFlow.WARNING));
     if(!fresh)body.addView(line(a,"Gespeicherte Vorschau · Profilhinweise vor einer Übernahme erneut abgleichen.",14,NativeFlow.WARNING));
     LinkedHashSet<String> notices=new LinkedHashSet<>();JSONArray issues=preview.optJSONArray("blockers");
     if(issues!=null)for(int i=0;i<issues.length();i++){

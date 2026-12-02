@@ -81,11 +81,13 @@ final class ParentMode {
         credentials(false,false,()->settings());return;
       }
       LinearLayout card=card();
-      line(card,"Optionaler PIN-Schutz für Trainingsentwürfe und den Elternmodus – für Erwachsene und Kinder. Neue Kinderpläne benötigen weiterhin deine ausdrückliche Prüfung und Freigabe.");
+      line(card,"PIN-Schutz und Elternfreigabe sind unabhängig einstellbar. Die Einstellungen gelten für alle Familienprofile.");
       CheckBox protect=new CheckBox(activity);protect.setText("PIN-Schutz verwenden");protect.setTextColor(0xff26332c);protect.setChecked(store.pinRequired());card.addView(protect);
-      AlertDialog dialog=show(builder().setTitle("PIN-Schutz").setView(scroll(card)).setNegativeButton("Abbrechen",(d,w)->lock()).setPositiveButton("Speichern",null));
+      CheckBox approval=new CheckBox(activity);approval.setText("Neue Kinderpläne nur nach Elternfreigabe");approval.setTextColor(0xff26332c);approval.setChecked(store.childApprovalRequired());card.addView(approval);
+      line(card,"Ohne Elternfreigabe werden passende Kinderentwürfe nach dem Rechner-Abgleich direkt auswählbar. Sie erhalten keinen Freigabevermerk. Profil-Ausschlüsse und offene Gewichte werden weiterhin geprüft.");
+      AlertDialog dialog=show(builder().setTitle("Familieneinstellungen").setView(scroll(card)).setNegativeButton("Abbrechen",(d,w)->lock()).setPositiveButton("Speichern",null));
       dialog.setOnCancelListener(d->lock());
-      dialog.getButton(-1).setOnClickListener(v->{try{store.setPinRequired(protect.isChecked());lock();activity.render();}catch(Exception e){error("Einstellung nicht gespeichert. Bitte erneut öffnen.");}});
+      dialog.getButton(-1).setOnClickListener(v->{try{store.setPolicy(protect.isChecked(),approval.isChecked());lock();activity.render();}catch(Exception e){lock();error("Einstellungen und Abgleich bitte erneut prüfen.");}});
     }catch(Exception e){lock();error("PIN-Einstellungen konnten nicht geöffnet werden.");}
   }
   void home(){
@@ -163,6 +165,7 @@ final class ParentMode {
       for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);row.put("title",plan.getJSONObject("titles").getString(String.valueOf(row.getLong("movement_id"))));}
       boolean approved=store.locallyApproved(profileId,planId,version,profile.getString("constraints_hash"));
       JSONObject model=ImportPreview.fromPlan(display,profile.getString("display_name"),true,approved,r.optLong("expires_at_epoch",0));
+      model.put("parent_approval_required",store.childApprovalRequired()).put("approval_optional",!store.childApprovalRequired());
       model.put("blockers",plan.getJSONArray("conflicts"));
       // Track this private dialog so backgrounding, timeout and explicit lock dismiss it.
       AlertDialog preview=show(ImportPreview.builder(activity,model));NativeFlow.decorate(preview);
