@@ -22,6 +22,8 @@ public final class TemplateAdapter extends Instrumentation {
   private boolean editable;
   private String action;
   private static final String TEST_NAME = "MC TEST 20261201-2130";
+  private String templateName;
+  private String exerciseName;
   private static final String TEST_EXERCISE = "Sitzender Latzug mit zwei Griffen (Hauptrahmen)";
 
   @Override
@@ -77,6 +79,10 @@ public final class TemplateAdapter extends Instrumentation {
     Bundle result = new Bundle();
     try {
       action = args.getString("action", "inspect");
+      templateName=args.getString("template_name",TEST_NAME);
+      exerciseName=args.getString("exercise",TEST_EXERCISE);
+      if(!templateName.equals(TEST_NAME)&&(!templateName.matches("MC60 [A-Za-z0-9 -]{1,35}")||templateName.length()>40))throw new IllegalArgumentException("Only a marked MC60 import template is allowed");
+      if(exerciseName.length()<1||exerciseName.length()>200||exerciseName.contains("\n"))throw new IllegalArgumentException("Invalid exercise title");
       if (action.equals("open_templates")) {
         wanted = "MEIN BRAUCH\n";
         prefix = true;
@@ -94,17 +100,23 @@ public final class TemplateAdapter extends Instrumentation {
         wanted = "Speichern";
         expected = "Vorlage & Neu";
       } else if (action.equals("open_test_template")) {
-        wanted = TEST_NAME + "\n";
+        wanted = templateName + "\n";
         prefix = true;
         expected = "MEINE VORLAGE";
+      } else if (action.equals("search_exercise")) {
+        editable = true;
+        expected = "Suche";
+      } else if (action.equals("submit_search")) {
+        wanted = "Suche";
+        expected = "Suche";
       } else if (action.equals("select_exercise")) {
-        wanted = TEST_EXERCISE;
-        expected = "ÜBUNG HINZUFÜGEN";
+        wanted = exerciseName;
+        expected = args.containsKey("exercise")?"Übungsdetails":"ÜBUNG HINZUFÜGEN";
       } else if (action.equals("confirm_exercise")) {
         wanted = "Hinzufügen";
-        expected = "ÜBUNG HINZUFÜGEN";
+        expected = args.containsKey("exercise")?"Ausgewählte Bewegung":"ÜBUNG HINZUFÜGEN";
       } else if (action.equals("read_test_template")) {
-        expected = TEST_NAME;
+        expected = templateName;
       } else if (!action.equals("inspect")) throw new IllegalArgumentException("Unknown operation");
       UiAutomation automation =
           getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
@@ -123,7 +135,7 @@ public final class TemplateAdapter extends Instrumentation {
           throw new IllegalStateException("Unexpected template editor page");
         if (matches != 1 || target == null || !target.refresh() || !eligible(target))
           throw new IllegalStateException("No unique visible template navigation target");
-        if (action.equals("save_template") && !nodes.toString().contains(TEST_NAME))
+        if (action.equals("save_template") && !nodes.toString().contains(templateName))
           throw new IllegalStateException(
               "Only the explicitly named new test template may be saved");
         if (editable) {
@@ -133,7 +145,7 @@ public final class TemplateAdapter extends Instrumentation {
             throw new IllegalStateException("Template name field changed before text entry");
           Bundle text = new Bundle();
           text.putCharSequence(
-              AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, TEST_NAME);
+              AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, action.equals("search_exercise")?exerciseName:templateName);
           performed = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text);
         } else performed = target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         if (!performed) throw new IllegalStateException("Speediance rejected the UI action");
@@ -164,8 +176,8 @@ public final class TemplateAdapter extends Instrumentation {
         && node.isClickable()
         && (editable
             ? node.isEditable()
-                && (label.startsWith("Benutzerdefinierte Vorlage") || label.equals(TEST_NAME))
-            : wanted != null && (prefix ? label.startsWith(wanted) : label.equals(wanted)));
+                && (action.equals("search_exercise") || label.startsWith("Benutzerdefinierte Vorlage") || label.equals(templateName))
+            : !node.isEditable() && wanted != null && (prefix ? label.startsWith(wanted) : label.equals(wanted)));
   }
 
   private JSONObject readTemplate() throws Exception {
@@ -178,7 +190,7 @@ public final class TemplateAdapter extends Instrumentation {
     for (int i = 0; i < nodes.length(); i++) {
       JSONObject node = nodes.getJSONObject(i);
       String label = node.getString("text") + node.getString("description");
-      if (label.equals(TEST_NAME) && !node.getBoolean("editable")) name = true;
+      if (label.equals(templateName) && !node.getBoolean("editable")) name = true;
       if (label.equals("Trainingsübersicht\nTab 1 von 2")) overview = true;
       if (label.equals(TEST_EXERCISE + "\nTraining")) exerciseCount++;
       Matcher m = pattern.matcher(label);

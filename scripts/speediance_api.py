@@ -32,6 +32,12 @@ READ_PATHS = frozenset({'/app/userinfo/info', '/app/actionLibraryGroup/page',
                         '/app/userInjuryMuscleLimit/list',
                         '/app/userInjuryMuscleLimit/getInjuryHistoryText',
                         '/app/v3/report/userTrainingDataRecord',
+                        '/app/userActionLibraryAdditionWeight/list',
+                        '/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds',
+                        '/app/actionLibraryGroup/search',
+                        '/app/actionLibraryGroup/list',
+                        '/app/v4/customTrainingTemplate/page',
+                        '/app/v3/customTrainingTemplate/detailByCode',
                         '/app/v4/trainingCalendar/month',
                         '/app/v4/trainingCalendar/dayDataWithTrainingGoal'})
 INJURY_READS = {
@@ -95,9 +101,9 @@ class WebConfig:
         except (urllib.error.URLError, ValueError, UnicodeError, TimeoutError):
             raise ApiReadError('Public client configuration could not be loaded') from None
 
-    def signature(self, path, params, timestamp, nonce):
+    def signature(self, path, params, timestamp, nonce, body_text=''):
         query = '&'.join(key + '=' + str(params[key]) for key in sorted(params))
-        material = self.appid + self.version + '/api' + path + timestamp + nonce + query + self.signing_material
+        material = self.appid + self.version + '/api' + path + timestamp + nonce + query + body_text + self.signing_material
         return hashlib.md5(material.encode('utf-8')).hexdigest().upper()
 
 
@@ -117,7 +123,8 @@ class AccountSession:
 
 
 def validate_read(path, params):
-    if path not in READ_PATHS:
+    group_detail=bool(re.fullmatch(r'/app/actionLibraryGroup/[1-9][0-9]{0,20}',path))
+    if path not in READ_PATHS and not group_detail:
         raise ApiReadError('Endpoint is outside the profile-read allowlist')
     if path == '/app/actionLibraryGroup/page':
         if set(params) != {'pageNo', 'pageSize'} or any(type(v) is not int for v in params.values()):
@@ -132,6 +139,23 @@ def validate_read(path, params):
                 raise ValueError()
         except ValueError:
             raise ApiReadError('Invalid health-data date') from None
+    elif path in ('/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds','/app/userActionLibraryAdditionWeight/list'):
+        ids=params.get('actionLibraryIds')
+        if set(params)!={'actionLibraryIds'} or not isinstance(ids,str) or not re.fullmatch(r'[1-9][0-9]{0,20}(?:,[1-9][0-9]{0,20}){0,15}',ids) or len(set(ids.split(',')))!=len(ids.split(',')):
+            raise ApiReadError('Explicit bounded movement variant IDs required')
+    elif path == '/app/actionLibraryGroup/search':
+        if set(params)!={'pageNo','pageSize','name'} or type(params['pageNo']) is not int or params['pageNo']!=1 or type(params['pageSize']) is not int or not 1<=params['pageSize']<=20 or not isinstance(params['name'],str) or not 1<=len(params['name'])<=200:
+            raise ApiReadError('Explicit bounded exercise search required')
+    elif path == '/app/actionLibraryGroup/list':
+        ids=params.get('ids')
+        if set(params)!={'ids'} or not isinstance(ids,str) or not re.fullmatch(r'[1-9][0-9]{0,20}(?:,[1-9][0-9]{0,20}){0,15}',ids) or len(set(ids.split(',')))!=len(ids.split(',')):
+            raise ApiReadError('Explicit bounded movement group IDs required')
+    elif path == '/app/v4/customTrainingTemplate/page':
+        if set(params)!={'pageNo','pageSize'} or any(type(v) is not int for v in params.values()) or not 1<=params['pageNo']<=100 or not 1<=params['pageSize']<=100:
+            raise ApiReadError('Explicit bounded template pagination required')
+    elif path == '/app/v3/customTrainingTemplate/detailByCode':
+        if set(params) not in ({'code'},{'code','weightUnit'}) or not isinstance(params['code'],str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,128}',params['code']) or ('weightUnit' in params and (type(params['weightUnit']) is not int or params['weightUnit'] not in (0,1))):
+            raise ApiReadError('Exact manufacturer template code required')
     elif path == '/app/v4/trainingCalendar/month':
         month=params.get('date')
         if set(params)!={'date'} or not isinstance(month,str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}',month):

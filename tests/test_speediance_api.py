@@ -76,6 +76,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(cfg.signature('/app/actionLibraryGroup/page', {'pageSize': 200, 'pageNo': 1},
                                        '1700000000000', 'nonce'), expected)
 
+    def test_post_signature_includes_exact_utf8_json_body(self):
+        cfg=api.WebConfig('app','0','key');body='{"name":"Übung","weights":"7.7"}'
+        expected=hashlib.md5(('app0/api/app/v2/customTrainingTemplate1700000000000nonce'+body+'key').encode()).hexdigest().upper()
+        self.assertEqual(cfg.signature('/app/v2/customTrainingTemplate',{},'1700000000000','nonce',body),expected)
+        self.assertNotEqual(cfg.signature('/app/v2/customTrainingTemplate',{},'1700000000000','nonce',body+' '),expected)
+
+    def test_template_and_variant_reads_are_bounded_and_do_not_accept_account_overrides(self):
+        valid=[('/app/v3/customTrainingTemplate/detailByCode',{'code':'synthetic','weightUnit':1}),
+               ('/app/v4/customTrainingTemplate/page',{'pageNo':1,'pageSize':100}),
+               ('/app/actionLibraryGroup/7',{}),('/app/actionLibraryGroup/list',{'ids':'7,8'}),
+               ('/app/actionLibraryGroup/search',{'pageNo':1,'pageSize':20,'name':'Übung'}),
+               ('/app/userActionLibraryAdditionWeight/list',{'actionLibraryIds':'900,901'}),
+               ('/app/userOneRepMax/getUserActionVbtGroupByActionLibraryIds',{'actionLibraryIds':'900'})]
+        for path,params in valid:
+            api.validate_read(path,params)
+            with self.assertRaises(api.ApiReadError):api.validate_read(path,{**params,'appUserId':456})
+        for path,params in [('/app/v3/customTrainingTemplate/detailByCode',{'code':'synthetic','weightUnit':True}),
+                            ('/app/v3/customTrainingTemplate/detailByCode',{'code':'../foreign'}),
+                            ('/app/actionLibraryGroup/list',{'ids':'7,7'}),('/app/actionLibraryGroup/list',{'ids':','.join(map(str,range(1,18)))}),
+                            ('/app/v4/customTrainingTemplate/page',{'pageNo':True,'pageSize':100})]:
+            with self.assertRaises(api.ApiReadError):api.validate_read(path,params)
+
     def test_public_config_rejects_changed_asset(self):
         with self.assertRaises(api.ApiReadError):
             api.WebConfig.parse(b'untrusted or changed config')
