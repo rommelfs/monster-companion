@@ -129,7 +129,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
         text.append(" · Pause ").append(row.optInt("rest_seconds",0)).append(" s\n\n");
       }
       text.append(preview.getJSONArray("conflicts").length()==0?"Aktuelle Katalogausschlüsse sind geprüft. Bitte vor Verwendung selbst prüfen. Es wird kein Training gestartet.":"Die aktuellen Profilhinweise verhindern die Verwendung dieses Entwurfs.");
-      new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(text.toString()).setPositiveButton("Schließen",null).show();
+      new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(text.toString()).setNeutralButton("Importvorschau",(d,w)->{try{JSONObject model=preview.optJSONObject("import_preview");if(model==null)model=ImportPreview.fromPlan(preview,adults.getJSONObject(profile.getSelectedItemPosition()).getString("display_name"),false,false,view.optLong("expires_at_epoch",0));ImportPreview.show(this,model);}catch(Exception unavailable){status.setText("Importvorschau nach dem nächsten Abgleich erneut öffnen.");}}).setPositiveButton("Schließen",null).show();
     }catch(Exception unavailable){status.setText("Entwurf bitte nach dem nächsten Abgleich erneut öffnen.");}
   }
   void save(){

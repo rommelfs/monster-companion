@@ -2,7 +2,21 @@
 
 Der eigene Importvorbereiter `scripts/speediance_import.py` übersetzt eine genaue lokale Planversion in einen privaten Prüfbeleg samt lesbarer Vorschau. Er funktioniert ohne Gym Monster, ADB, Herstellerzugang oder Modellanfrage. Er verändert weder Pläne noch Freigaben. Der vorhandene echte Erwachsenen-Testentwurf wurde mit sieben Übungen vorbereitet; es erfolgte keine Übertragung.
 
-**Dies ist noch kein allgemeiner Speediance-Schreibadapter.** Das Format ist ein eigener Companion-Importwunsch, kein belegtes Hersteller-API-Payload. `execution_supported` und `ready_to_write` sind immer `false`. Es gibt keinen `execute`-Befehl und keine automatische Importwarteschlange. Die Android-App wurde hierfür nicht geändert.
+**Dies ist noch kein allgemeiner Speediance-Schreibadapter.** Das Format ist ein eigener Companion-Importwunsch, kein belegtes Hersteller-API-Payload. `execution_supported` und `ready_to_write` sind immer `false`. Es gibt keinen `execute`-Befehl und keine automatische Importwarteschlange. Seit 0.7.1 enthält die Android-App eine eigene Anzeige dieser Vorschau; ein Schreibweg wurde nicht ergänzt.
+
+## Importvorschau im Overlay · 0.7.1
+
+- **Eigener ChatGPT-Entwurf:** „Training zusammenstellen“ → „Entwurf ansehen“ → „Importvorschau“.
+- **Freigegebene Bibliothekspläne:** „Familientraining“ → Profil → Plan → „Importvorschau“.
+- **Kinderentwürfe:** Elternmodus mit PIN entsperren → Kinderprofil → Plan prüfen → „Importvorschau“. Vor Freigabe bleiben diese Inhalte in der geschützten Elternsitzung. Nach Freigabe kann die normale Kinderbibliothek die passende Version anzeigen.
+
+Die scrollbare Ansicht zeigt Profil, Version, Dauer, Freigabestand, Trainingsphasen sowie jeden Satz mit Wiederholungen bzw. Dauer und Pause. Fehlende Angaben heißen „noch offen“, eine unbekannte Phase wird nicht als Hauptteil ausgegeben. Gewicht, Einheit, Seitenzuordnung und Widerstandsmodus bleiben sichtbar unbestätigt. Es gibt ausschließlich einen Schließen-/Zurück-Knopf; die Ansicht erteilt keine Freigabe und schreibt nichts nach Speediance.
+
+Private Kinder-Vorschauen werden durch dieselbe Elternsitzung wie die Planprüfung verwaltet: gesperrt ohne PIN, `FLAG_SECURE`, beim Verlassen und nach Inaktivität geschlossen. Die öffentliche Übertragung enthält keine unfreigegebenen Kinderentwürfe. Der Rechner liefert eine reduzierte Anzeigeprojektion ohne Herstellerkonto-IDs, private Plan-IDs, Tokens oder rohe Beschwerden. Bereits lokal auf dem Gerät erteilte Kinderfreigaben können vor dem Rechnerabgleich ebenfalls angezeigt werden. Für ältere Übertragungsdateien gibt es eine ausdrücklich unvollständige Vorschau aus den vorhandenen Planwerten.
+
+Abgelaufene Profilinformationen werden als gespeicherte Vorschau gekennzeichnet. Die Anzeige ersetzt weder den erneuten Profilabgleich noch die spätere Importprüfung.
+
+**Auslieferungsstand:** APK `dist/monster-companion-0.7.1.apk` gebaut und signaturgeprüft, noch nicht installiert. Sobald das Gerät wieder erreichbar ist, die APK installieren und den laufenden Rechner-Helfer mit `start-chatgpt-bridge.py stop` und anschließend `start --serial DEVICE:PORT` neu starten. Der Helfer überträgt die neue Anzeigeprojektion über den bestehenden Abgleich. Nach einem Rechner-Neustart genügt normales Starten. Für den eigentlichen Import bleibt der oben beschriebene Gerätetest erforderlich.
 
 ## Lokale Bedienung
 
@@ -77,4 +91,4 @@ Der bisherige [Einzelvorlagen-Test](chatgpt-training-plans.md) belegt grundsätz
 
 ## Offline geprüft
 
-13 neue Importtests prüfen Profiltrennung, Elternfreigaben, Planrevisionen, geänderte Einschränkungen, veraltete Quellen, große Kennungen, Satzreihenfolge, fehlende Angaben, manipulierte Belege und Rückleseabweichungen. Insgesamt bestehen 114 Python-Tests. Der echte lokale Erwachsenen-Testentwurf wurde zusätzlich ohne Datenbankänderung vorbereitet und gegen seine aktuelle lokale Planversion geprüft. Kein Gerät wurde dafür kontaktiert.
+13 neue Importtests prüfen Profiltrennung, Elternfreigaben, Planrevisionen, geänderte Einschränkungen, veraltete Quellen, große Kennungen, Satzreihenfolge, fehlende Angaben, manipulierte Belege und Rückleseabweichungen. Mit den zusätzlichen Prüfungen für Anzeigeprojektion und Kinderfreigaben bestehen insgesamt 118 Python-Tests. Der APK-Build prüft zusätzlich 13 reine Darstellungsfälle für offene Angaben, Zeit/Wiederholungen, Pausen und Freigabehinweise. Die Instrumentierung wurde um private Importdialoge und unveränderte Freigaben erweitert und kompiliert; ihre Ausführung sowie die visuelle und physische Touchprüfung von 0.7.1 am Gerät stehen noch aus. Der echte lokale Erwachsenen-Testentwurf wurde zusätzlich ohne Datenbankänderung vorbereitet und gegen seine aktuelle lokale Planversion geprüft. Kein Gerät wurde dafür kontaktiert.

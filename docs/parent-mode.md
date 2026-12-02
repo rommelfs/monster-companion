@@ -72,3 +72,7 @@ Ein getrennt gebauter Instrumentation-Test hat auf dem Gym Monster 38 Prüfungen
 ### Korrektur 0.5.1
 
 Speediance verwendet auch Übungskennungen außerhalb des 32-Bit-Bereichs. Elternprüfung und lokale Freigabeansicht lesen diese nun als `long`, damit der Titelabgleich die vollständige Kennung verwendet. Der isolierte Gerätetest nutzt dafür die künstliche Kennung `900000000000123` und prüft sowohl die vollständige Entwurfsansicht als auch die Darstellung nach einer synthetischen Freigabe.
+
+### Importvorschau 0.7.1
+
+In der Prüfung einer Planversion öffnet „Importvorschau“ die einzelnen Satzvorgaben in einer scrollbaren Ansicht. Bei Kinderentwürfen gehört auch dieser Dialog zur PIN-Sitzung, blockiert Screenshots und wird beim Sperren geschlossen. Die Vorschau verändert keine Freigabe. Die bisherige eigene Bestätigung mit Prüfungserklärung bleibt erforderlich. Die neuen Geräteprüfungen sind vorbereitet und kompiliert, aber wegen des derzeit nicht verfügbaren Gym Monster noch nicht ausgeführt. Details: [Importvorschau](speediance-import.md).

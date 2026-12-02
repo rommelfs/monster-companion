@@ -54,3 +54,7 @@ Auf dem Gym Monster wurden Öffnen, Dauer-Vorschau ohne Speichern, Schließen pe
 ## Prüfung
 
 84 Python-Tests einschließlich sieben neuer Anfrageprüfungen bestehen: Profiltrennung, idempotenter Import, unveränderte Einschränkungen, keine Planerzeugung/Freigabe/Modellaufrufe, abgelehnte Kinderanfragen, nicht verfügbare Historienauswahl und Freitext als reine Anfragedaten. Der Android-Build kompiliert die neuen Dialoge und prüft zusätzlich 18 Eingabefälle sowie die bestehenden 60 Sprach- und 26 Trainings-/Kontextfälle. Die neue UI wurde im ausdrücklich beauftragten Folgetest auf dem Gym Monster visuell und per ADB-Eingabe geprüft. ADB-Ergebnisse und die getrennte physische Touch-Bestätigung des Nutzers stehen in [Dialog-Geräteprüfung](overlay-dialog-test.json).
+
+### Importvorschau 0.7.1
+
+Bei einem ChatGPT-Entwurf führt „Entwurf ansehen“ → „Importvorschau“ zur geordneten Übungs- und Satzprüfung. Die Ansicht zeigt fehlende Werte und den Freigabestand; ein tatsächlicher Import wird nicht ausgelöst. APK gebaut, Installation und Touchprüfung ausstehend. [Details](speediance-import.md).

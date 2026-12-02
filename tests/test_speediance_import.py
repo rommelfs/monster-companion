@@ -159,5 +159,45 @@ class ImportTests(unittest.TestCase):
             self.assertNotIn(value, text)
         self.assertNotIn('age', bundle['source'])
 
+    def test_device_preview_adult_draft_has_no_account_or_private_plan_identifiers(self):
+        plan = self.draft(); before = self.store.db.total_changes
+        view = imp.device_preview(self.store, plan['profile_id'], plan['plan_id'], 1)
+        self.assertEqual(self.store.db.total_changes, before)
+        self.assertFalse(view['approved']); self.assertFalse(view['ready_to_write'])
+        self.assertEqual(len(view['exercises'][0]['sets']), 2)
+        self.assertEqual(view['exercises'][0]['sets'][0]['rest_seconds'], 30)
+        text = json.dumps(view)
+        for value in (self.cap, plan['plan_id'], plan['profile_id'], 'target_account', 'app_user_id', 'complaint_text'):
+            self.assertNotIn(value, text)
+
+    def test_pending_child_is_not_exposed_in_public_device_import_preview(self):
+        plan = self.draft(201)
+        with self.assertRaises(f.FamilyError):
+            imp.device_preview(self.store, plan['profile_id'], plan['plan_id'], 1)
+        public = self.store.device_view()
+        child = next(x for x in public['profiles'] if x['profile_id'] == plan['profile_id'])
+        self.assertEqual(child['approved_plans'], [])
+        self.assertNotIn('Synthetic import review', json.dumps(child))
+
+    def test_approved_child_preview_keeps_parent_status_and_exact_version(self):
+        plan = self.approve(self.draft(201))
+        public = self.store.device_view()
+        child = next(x for x in public['profiles'] if x['profile_id'] == plan['profile_id'])
+        preview = child['approved_plans'][0]['import_preview']
+        self.assertTrue(preview['parent_approval_required']); self.assertTrue(preview['approval_current'])
+        self.assertEqual(preview['version'], 1); self.assertFalse(preview['ready_to_write'])
+        revision = self.store.draft(plan['profile_id'], fixtures.payload(), plan['plan_id'])
+        with self.assertRaises(f.FamilyError):
+            imp.device_preview(self.store, plan['profile_id'], revision['plan_id'], revision['version'])
+
+    def test_changed_child_exclusion_hides_old_preview(self):
+        plan = self.approve(self.draft(201))
+        self.store.sync(plan['profile_id'], fixtures.snapshot(201, movements=[2]))
+        with self.assertRaises(f.FamilyError):
+            imp.device_preview(self.store, plan['profile_id'], plan['plan_id'], 1)
+        public = self.store.device_view()
+        child = next(x for x in public['profiles'] if x['profile_id'] == plan['profile_id'])
+        self.assertEqual(child['approved_plans'], [])
+
 
 if __name__ == '__main__': unittest.main()

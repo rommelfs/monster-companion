@@ -122,6 +122,7 @@ final class ParentMode {
         if(e.has("rest_seconds"))detail+=" · Pause: "+e.getInt("rest_seconds")+" s";
         detail+="\nGewicht: "+(e.has("weight_kg")?e.getDouble("weight_kg")+" kg":"nicht festgelegt");line(card,detail);
       }
+      activity.button(card,"Importvorschau",()->importPreview(profileId,planId,version));
       list(card,"Ausgeschlossene Muskeln",profile.getJSONArray("excluded_muscles"));list(card,"Ausgeschlossene Übungen",profile.getJSONArray("blocked_movements"));
       line(card,"Weitere Beschwerden: "+(profile.getString("complaint_text").trim().isEmpty()?"Keine Angaben hinterlegt.":profile.getString("complaint_text")));
       boolean approved=store.locallyApproved(profileId,planId,version,profile.getString("constraints_hash"));
@@ -132,6 +133,19 @@ final class ParentMode {
       line(card,"Die Freigabe macht genau diese Version in Companion auswählbar. Das Training wird separat am Gym Monster geöffnet und gestartet.");
       show(builder().setTitle(content.getString("name")).setView(scroll(card)).setNegativeButton("Zurück",null));
     }catch(Exception e){error("Prüfstand nicht verfügbar. Bitte erneut öffnen.");}
+  }
+  void importPreview(String profileId,String planId,int version){
+    try {
+      store.require();JSONObject r=store.review();if(!store.current(r))throw new SecurityException();
+      JSONObject profile=store.child(r,profileId),plan=store.findPlan(profile,planId,version);
+      JSONObject display=new JSONObject(plan.toString());JSONArray rows=display.getJSONObject("content").getJSONArray("exercises");
+      for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);row.put("title",plan.getJSONObject("titles").getString(String.valueOf(row.getLong("movement_id"))));}
+      boolean approved=store.locallyApproved(profileId,planId,version,profile.getString("constraints_hash"));
+      JSONObject model=ImportPreview.fromPlan(display,profile.getString("display_name"),true,approved,r.optLong("expires_at_epoch",0));
+      model.put("blockers",plan.getJSONArray("conflicts"));
+      // Track this private dialog so backgrounding, timeout and explicit lock dismiss it.
+      show(builder().setTitle("Importvorschau · "+display.getJSONObject("content").getString("name")).setView(ImportPreview.content(activity,model)).setPositiveButton("Zurück",null));
+    }catch(Exception unavailable){lock();error("Bitte den Elternmodus und die aktuellen Prüfunterlagen erneut öffnen.");}
   }
   void confirm(JSONObject r,JSONObject profile,JSONObject plan){
     try {

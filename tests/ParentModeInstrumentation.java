@@ -88,6 +88,11 @@ public class ParentModeInstrumentation extends Instrumentation {
         activity.parents=store;activity.parentMode=new ParentMode(activity,store);
         activity.parentMode.reviewPlan("test-child","ui-plan",1);
         android.app.AlertDialog reviewDialog=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
+        android.widget.Button previewButton=findButton(reviewDialog.getWindow().getDecorView(),"Importvorschau");
+        ok(previewButton!=null,"protected plan offers import preview");int beforePreview=store.receipts().length();previewButton.performClick();
+        android.app.AlertDialog importDialog=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
+        ok((importDialog.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0,"child import preview blocks screenshots");
+        ok(store.receipts().length()==beforePreview,"preview cannot approve a child plan");importDialog.getButton(-1).performClick();
         android.widget.Button complete=findButton(reviewDialog.getWindow().getDecorView(),"Prüfung abschließen");
         ok(complete!=null,"full plan review offers explicit completion");complete.performClick();
         android.app.AlertDialog confirm=activity.parentMode.dialogs.get(activity.parentMode.dialogs.size()-1);
@@ -97,6 +102,8 @@ public class ParentModeInstrumentation extends Instrumentation {
         ok(store.locallyApproved("test-child","ui-plan",1,"constraints-v1")&&!store.active(),"UI approval commits synthetic version and relocks");
         activity.parentMode.lock();store.login(newPin);activity.parentMode.home();
         ok((activity.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0,"parent view blocks screenshots");
+        activity.parentMode.importPreview("test-child","ui-plan",1);
+        ok(activity.parentMode.dialogs.size()>1,"import preview belongs to parent session");
         callActivityOnPause(activity);ok(!store.active()&&activity.parentMode.dialogs.isEmpty(),"leaving locks and dismisses private views");activity.finish();
       }catch(Throwable failure){uiFailure[0]=failure;}});
       if(uiFailure[0]!=null)throw new AssertionError("Parent UI lifecycle",uiFailure[0]);

@@ -30,6 +30,9 @@ class GenerationTests(unittest.TestCase):
         sent=json.dumps(client.infer.call_args.args[2]);self.assertNotIn(self.cap,sent);self.assertNotIn(self.ids[101],sent);self.assertNotIn('Owner',sent)
         self.assertEqual(result['content']['exercises'][0]['rest_seconds'],30)
         self.assertNotIn('weight_kg',result['content']['exercises'][0])
+        preview=p.request_status(self.store)[0]['preview']['import_preview']
+        self.assertEqual(preview['exercises'][0]['sets'][0]['repetitions'],6)
+        self.assertFalse(preview['parent_approval_required']);self.assertFalse(preview['ready_to_write'])
         again=p.generate(self.store,r['request_id'],client,self.cap,owner_initiated=True)
         self.assertEqual(again['plan_id'],result['plan_id']);self.assertEqual(client.infer.call_count,1)
     def test_automatic_generation_requires_request_specific_owner_authorization(self):

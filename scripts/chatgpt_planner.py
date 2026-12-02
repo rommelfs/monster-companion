@@ -174,6 +174,8 @@ def request_status(store):
                     content=json.loads(encoded(plan['content']))
                     for exercise in content['exercises']:exercise['title']=catalog.get(exercise['movement_id'],{}).get('title','Unbekannte Übung')
                     result['preview']={'content':content,'version':plan['version'],'status':'draft','conflicts':plan['conflicts']}
+                    from speediance_import import device_preview
+                    result['preview']['import_preview']=device_preview(store,row['profile_id'],link[0],link[1])
         results.append(result)
     return results
 

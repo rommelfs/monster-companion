@@ -492,8 +492,10 @@ class FamilyStore:
                 content = json.loads(encoded(value['content']))
                 for exercise in content['exercises']:
                     exercise['title'] = catalog.get(exercise['movement_id'], {}).get('title', '')
+                from speediance_import import device_preview
                 plans.append({'plan_id': value['plan_id'], 'version': value['version'],
-                              'approved': True, 'content': content})
+                              'approved': True, 'content': content,
+                              'import_preview': device_preview(self, pid, value['plan_id'], value['version'])})
             ideas = [{'movement_id': x['movement_id'], 'title': x['title']}
                      for x in choices['exercise_options']]
             profiles.append({'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],

@@ -109,7 +109,7 @@ public class FamilyActivity extends CompanionDialogActivity {
         for(int i=0;i<plans.length();i++) {
           JSONObject plan=plans.getJSONObject(i);
           if(!plan.optBoolean("approved",false)) continue;
-          button(card,plan.getJSONObject("content").getString("name"),() -> showPlan(plan));
+          button(card,plan.getJSONObject("content").getString("name"),() -> showPlan(plan,profile));
         }
         if(!child) {
           JSONArray ideas=profile.getJSONArray("exercise_ideas");
@@ -120,8 +120,8 @@ public class FamilyActivity extends CompanionDialogActivity {
       new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(profile.getString("display_name")).setView(scroll).setPositiveButton("Schließen",null).show();
     } catch(Exception error) { render(); }
   }
-  void showPlan(JSONObject plan) {
-    if(!isCurrent()) { render();return; }
+  void showPlan(JSONObject plan,JSONObject profile) {
+    if(!isCurrent()||!plan.optBoolean("approved",false)) { render();return; }
     try {
       JSONObject content=plan.getJSONObject("content");JSONArray exercises=content.getJSONArray("exercises");StringBuilder details=new StringBuilder();
       details.append(content.getInt("duration_minutes")).append(" Minuten · Version ").append(plan.getInt("version")).append("\n\n");
@@ -135,7 +135,7 @@ public class FamilyActivity extends CompanionDialogActivity {
         details.append("\n\n");
       }
       details.append("Planvorschau. Das Training wird am Gym Monster selbst geöffnet und gestartet.");
-      new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(details.toString()).setPositiveButton("Schließen",null).show();
+      new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(content.getString("name")).setMessage(details.toString()).setNeutralButton("Importvorschau",(d,w)->{try{if(!isCurrent())return;JSONObject model=plan.optJSONObject("import_preview");if(model==null)model=ImportPreview.fromPlan(plan,profile.getString("display_name"),profile.getString("role").equals("child"),true,bundle.optLong("expires_at_epoch",0));ImportPreview.show(this,model);}catch(Exception unavailable){render();}}).setPositiveButton("Schließen",null).show();
     } catch(Exception error) { render(); }
   }
 }

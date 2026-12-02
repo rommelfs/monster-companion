@@ -39,6 +39,10 @@ def verify_bundle(value):
 def prepare(store, profile_id, plan_id, version, capability):
     """Compile an immutable, local review document; do not approve or enqueue anything."""
     store._owner(capability)
+    return _prepare(store, profile_id, plan_id, version)
+
+
+def _prepare(store, profile_id, plan_id, version):
     if type(version) is not int or version < 1:
         raise FamilyError('An exact positive plan version is required')
     plan = store.plan(profile_id, plan_id, version)
@@ -98,6 +102,28 @@ def prepare(store, profile_id, plan_id, version, capability):
                                          'inactive_training_and_load', 'no_existing_import_key',
                                          'explicit_owner_transfer_confirmation',
                                          'complete_saved_template_readback']})
+
+
+def device_preview(store, profile_id, plan_id, version):
+    """Public display projection. Never contains pending child data or account IDs."""
+    from family_planner import MAX_SNAPSHOT_AGE, parse_time
+    profile = store.profile(profile_id)
+    plan = store.plan(profile_id, plan_id, version)
+    if profile['role'] == 'child' and not plan['selectable']:
+        raise FamilyError('Child import preview requires current parent approval')
+    bundle = _prepare(store, profile_id, plan_id, version)
+    fetched = store.context(profile_id)['snapshot'].get('fetched_at')
+    return {'schema_version': 1, 'profile_label': profile['display_name'],
+            'parent_approval_required': profile['role'] == 'child',
+            'approved': plan['status'] == 'approved',
+            'approval_current': plan['status'] == 'approved' and plan['approval_constraints_hash'] == plan['constraints_hash'],
+            'expires_at_epoch': int((parse_time(fetched) + MAX_SNAPSHOT_AGE).timestamp()) if fetched else 0,
+            'name': plan['content']['name'], 'version': version,
+            'duration_minutes': bundle['duration_minutes'],
+            'exercises': [{k: row[k] for k in ('position', 'title', 'phase', 'accessories', 'sets')}
+                          for row in bundle['exercises']],
+            'blockers': copy.deepcopy(bundle['blockers']),
+            'ready_to_write': False}
 
 
 def validate_current(store, bundle, capability):

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "prepared_on": "2026-12-02",
+  "app_version": "0.7.1",
+  "python_tests_passed": 118,
+  "import_preview_display_cases_passed": 13,
+  "existing_command_cases_passed": 60,
+  "existing_training_policy_and_context_cases_passed": 26,
+  "existing_workout_input_cases_passed": 18,
+  "apk_built_and_signature_verified": true,
+  "existing_real_adult_preview_exercises": 7,
+  "public_pending_child_preview_rejected": true,
+  "private_parent_dialog_uses_existing_session": true,
+  "parent_instrumentation_compiled": true,
+  "new_parent_instrumentation_executed": false,
+  "new_apk_installed": false,
+  "visual_and_physical_touch_test_pending": true,
+  "device_contacted": false,
+  "manufacturer_import_performed": false,
+  "real_plan_approval_performed": false
+}
