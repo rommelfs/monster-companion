@@ -17,6 +17,7 @@ REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--import-workout-requests',action='store_true',help='Explicitly capture device wishes without creating plans or calling a model')
     p.add_argument('--serial',required=True);p.add_argument('--owner-key',type=Path,required=True)
     p.add_argument('--db',type=Path,default=Path('diagnostics/family/family.sqlite'))
     p.add_argument('--adb',default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
@@ -34,6 +35,13 @@ def main():
             imported=store.import_parent_receipts(json.loads(remote.stdout),key)
         elif b'No such file or directory' not in remote.stderr:
             raise FamilyError('Could not read the device approval outbox')
+        wishes={'imported':0}
+        if args.import_workout_requests:
+            incoming=subprocess.run(adb+['shell','cat',REMOTE+'workout-requests.json'],capture_output=True,timeout=20)
+            if incoming.returncode==0:
+                if len(incoming.stdout)>4000000:raise FamilyError('Workout request batch exceeds limit')
+                wishes=store.import_workout_requests(json.loads(incoming.stdout),key)
+            elif b'No such file or directory' not in incoming.stderr:raise FamilyError('Could not read workout requests')
         views={'family-profiles.json':store.device_view(),'parent-review.json':store.parent_review(key)}
         subprocess.run(adb+['shell','mkdir','-p',REMOTE],check=True,capture_output=True,timeout=20)
         with tempfile.TemporaryDirectory(prefix='companion-family-') as folder:
@@ -42,7 +50,7 @@ def main():
                 subprocess.run(adb+['push',str(file),REMOTE+name+'.incoming'],check=True,capture_output=True,timeout=30)
                 subprocess.run(adb+['shell','mv',REMOTE+name+'.incoming',REMOTE+name],check=True,capture_output=True,timeout=20)
         print(json.dumps({'profiles_refreshed':len(reports),'approvals_imported':imported['imported'],
-                          'views_published':True,'next_step':'Open family training on the device to refresh its private review.'}))
+                          'views_published':True,'workout_requests_imported':wishes['imported'],'next_step':'Open family training on the device to refresh its private review.'}))
     finally:store.close()
 
 

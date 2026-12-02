@@ -1,6 +1,6 @@
 # Familienprofile und eingeschränkte Trainingsauswahl
 
-## Implementierter Stand: 0.5.0
+## Implementierter Stand: 0.6.0
 
 Der eigene Host-Adapter bindet Familienprofile dauerhaft an `(serverType, appUserId)`. Namen dienen nur der Anzeige. Die vier vorhandenen Konten wurden getrennt synchronisiert; persönliche Kennungen und Gesundheitsdaten bleiben außerhalb des Repositorys. Die Android-App zeigt über „Familientraining“ die Auswahl dieser Profile und einen [PIN-geschützten Elternmodus](parent-mode.md).
 
@@ -97,3 +97,7 @@ Die Profilwahl ist derzeit eine ausdrückliche Companion-Auswahl und wechselt da
 ## Prüfung
 
 Die automatisierten Tests verwenden ausschließlich künstliche Profile und prüfen unter anderem Kontentrennung, Haupt-/Nebenmuskel-Ausschlüsse, Beschwerdeänderungen, Aktualität, unveränderliche Versionen, dauerhaft gespeicherte Freigaben, fehlende Berechtigung, geänderte Freigabehashes und den bereinigten Geräteexport. Der reale Integrationsabgleich prüfte vier getrennte Konten und die Filterung ihrer Kataloge; dabei wurde kein echter Kinderplan erstellt oder freigegeben und keine Herstellerpräferenz verändert.
+
+## Lokale Trainingswünsche
+
+Der [einfache Trainingsdialog](workout-dialog.md) erfasst seit 0.6.0 profilgebundene Erwachsenenwünsche einschließlich Dauer, Aufwärmen, Cool-down, Split, Umbaupräferenz, Pausen und zusätzlichem Freitext. Sie liegen getrennt von Planversionen und benötigen eine spätere ausdrückliche Planung. Der bestehende Elternmodus und seine Freigaben werden dadurch nicht umgangen.

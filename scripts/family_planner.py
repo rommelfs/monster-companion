@@ -154,6 +154,26 @@ def clean_plan(payload, role):
     return {'name': name.strip(), 'kind': kind, 'duration_minutes': duration, 'exercises': clean}
 
 
+REQUEST_KINDS={'push','pull','legs','upper_body','core','full_body'}
+
+
+def clean_workout_options(value):
+    fields={'duration_minutes','warm_up','cool_down','kind','low_setup','rest_seconds','notes'}
+    if not isinstance(value,dict) or set(value)!=fields:
+        raise FamilyError('Unsupported workout request options')
+    if type(value['duration_minutes']) is not int or value['duration_minutes'] not in range(15,181,15):
+        raise FamilyError('Duration must use 15-minute steps from 15 to 180')
+    if any(type(value[k]) is not bool for k in ('warm_up','cool_down','low_setup')):
+        raise FamilyError('Explicit warm-up, cool-down and setup choices required')
+    if not isinstance(value['kind'],str) or value['kind'] not in REQUEST_KINDS:
+        raise FamilyError('Training kind is unavailable; verified history is not connected yet')
+    if type(value['rest_seconds']) is not int or value['rest_seconds'] not in (0,15,30,45,60,90,120):
+        raise FamilyError('Unsupported rest duration')
+    if not isinstance(value['notes'],str) or len(value['notes'])>2000:
+        raise FamilyError('Notes must contain at most 2000 characters')
+    return {**value,'notes':value['notes'].strip()}
+
+
 class FamilyStore:
     def __init__(self, path):
         self.path = Path(path)
@@ -176,6 +196,9 @@ class FamilyStore:
           CREATE TABLE IF NOT EXISTS reviews(
             profile_id TEXT NOT NULL REFERENCES profiles(profile_id), complaint_hash TEXT NOT NULL,
             reviewed_at TEXT NOT NULL, decision TEXT NOT NULL, PRIMARY KEY(profile_id, complaint_hash));
+          CREATE TABLE IF NOT EXISTS workout_requests(
+            request_id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(profile_id),
+            request_hash TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL, received_at TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS plans(
             plan_id TEXT NOT NULL, version INTEGER NOT NULL, profile_id TEXT NOT NULL REFERENCES profiles(profile_id),
             content TEXT NOT NULL, content_hash TEXT NOT NULL, status TEXT NOT NULL,
@@ -468,12 +491,50 @@ class FamilyStore:
                      for x in choices['exercise_options']]
             profiles.append({'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
                              'parent_approval_required': choices['parent_approval_required'],
+                             'training_history_status':'unavailable',
                              'context_ready': not choices['blocking_reasons'], 'constraints_hash':ctx['constraints_hash'],
                              'approved_plans': plans, 'exercise_ideas': ideas})
         owner = self.profile(self._setting('owner_profile_id'))
         return {'schema_version': 1, 'exported_at_epoch': int(datetime.now(timezone.utc).timestamp()),
                 'expires_at_epoch': min(deadlines) if deadlines else 0,
-                'owner_display_name': owner['display_name'], 'profiles': profiles}
+                'owner_display_name': owner['display_name'], 'owner_profile_id':owner['profile_id'], 'profiles': profiles}
+
+    def import_workout_requests(self, requests, capability):
+        """Capture local adult wishes only. Never creates/approves a plan or calls a model."""
+        self._owner(capability)
+        if not isinstance(requests,list) or len(requests)>500:
+            raise FamilyError('Invalid workout request batch')
+        imported=0
+        for request in requests:
+            if not isinstance(request,dict) or set(request)!={'schema_version','request_id','profile_id','created_at_epoch','options'}:
+                raise FamilyError('Invalid workout request fields')
+            if type(request['schema_version']) is not int or request['schema_version']!=1:
+                raise FamilyError('Unsupported workout request schema')
+            try:
+                if str(uuid.UUID(request['request_id']))!=request['request_id']:raise ValueError()
+            except (ValueError,TypeError,AttributeError):raise FamilyError('Invalid request identity') from None
+            if type(request['created_at_epoch']) is not int or not 946684800<=request['created_at_epoch']<=time.time()+300:
+                raise FamilyError('Invalid request timestamp')
+            if not isinstance(request['profile_id'],str):raise FamilyError('Invalid request profile')
+            profile=self.profile(request['profile_id'])
+            if profile['role']!='adult':raise FamilyError('This request flow is reserved for adult profiles')
+            clean={**request,'options':clean_workout_options(request['options'])}
+            key=digest(clean)
+            with self.db:
+                existing=self.db.execute('SELECT request_hash FROM workout_requests WHERE request_id=?',(request['request_id'],)).fetchone()
+                if existing:
+                    if existing[0]!=key:raise FamilyError('Request identity reused with different content')
+                    continue
+                status='awaiting_context' if self.context(profile['profile_id'])['blocking_reasons'] else 'awaiting_planning'
+                self.db.execute('INSERT INTO workout_requests VALUES(?,?,?,?,?,?)',
+                                (request['request_id'],profile['profile_id'],key,encoded(clean),status,now_iso()))
+                imported+=1
+        return {'imported':imported,'received':len(requests),'model_calls':0,'plans_created':0}
+
+    def workout_requests(self, pid):
+        self.profile(pid)
+        return [{'request_id':r['request_id'],'status':r['status'],'received_at':r['received_at'],
+                 'request':json.loads(r['payload'])} for r in self.db.execute('SELECT * FROM workout_requests WHERE profile_id=? ORDER BY received_at',(pid,))]
 
     def pair_parent_device(self, capability, setup_path, code_path):
         """Owner-authorized first pairing; setup file is consumed into Android private storage."""
@@ -593,6 +654,8 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     boot = sub.add_parser('bootstrap');boot.add_argument('bindings', type=Path);boot.add_argument('--new-owner-key', type=Path, required=True)
     sub.add_parser('profiles')
+    wishes=sub.add_parser('import-workout-requests');wishes.add_argument('input',type=Path);wishes.add_argument('--owner-key',type=Path,required=True)
+    wishes_list=sub.add_parser('workout-requests');wishes_list.add_argument('profile_id')
     pair=sub.add_parser('pair-parent-device');pair.add_argument('--owner-key',type=Path,required=True);pair.add_argument('--setup-output',type=Path,required=True);pair.add_argument('--code-output',type=Path,required=True)
     review_export=sub.add_parser('export-parent-review');review_export.add_argument('output',type=Path);review_export.add_argument('--owner-key',type=Path,required=True)
     receipts=sub.add_parser('import-parent-receipts');receipts.add_argument('input',type=Path);receipts.add_argument('--owner-key',type=Path,required=True)
@@ -621,6 +684,8 @@ def main():
     try:
         if args.command == 'bootstrap':result = store.bootstrap(json.loads(args.bindings.read_text()), args.new_owner_key)
         elif args.command == 'profiles':result = store.profiles()
+        elif args.command == 'import-workout-requests':result=store.import_workout_requests(json.loads(args.input.read_text()),key())
+        elif args.command == 'workout-requests':result=store.workout_requests(args.profile_id)
         elif args.command == 'pair-parent-device':result=store.pair_parent_device(key(),args.setup_output,args.code_output)
         elif args.command == 'export-parent-review':
             private_file(args.output,encoded(store.parent_review(key())));result={'exported':True}

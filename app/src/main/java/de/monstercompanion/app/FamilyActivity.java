@@ -11,7 +11,7 @@ import java.util.Date;
 import org.json.*;
 
 /** Family library and protected parent review. Never starts training or writes to Speediance. */
-public class FamilyActivity extends Activity {
+public class FamilyActivity extends CompanionDialogActivity {
   LinearLayout body;
   JSONObject bundle;
   boolean current;
@@ -42,9 +42,8 @@ public class FamilyActivity extends Activity {
     ScrollView scroll = new ScrollView(this);body = new LinearLayout(this);
     body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(24),dp(20),dp(24),dp(24));
     body.setBackgroundColor(Color.rgb(17,23,29));scroll.setBackgroundColor(Color.rgb(17,23,29));
-    scroll.addView(body);setContentView(scroll);
-    body.addView(text("Familientraining",28,Color.WHITE));
-    button(body,"Zurück",() -> finish());
+    scroll.addView(body);dialogContent("Familientraining",scroll);
+
     button(body,"Elternmodus · Gesperrt",() -> {if(parentMode!=null)parentMode.open();});
     try {
       File root = getExternalFilesDir(null);
@@ -89,6 +88,7 @@ public class FamilyActivity extends Activity {
       boolean child=profile.getString("role").equals("child");
       card.addView(text(child ? "Neue Trainings benötigen die Freigabe von "+bundle.optString("owner_display_name","einem Elternteil")+"." :
           "Neue Pläne werden zunächst als Entwurf geprüft.",17,0xff333d39));
+      if(!child) button(card,"Neues Training zusammenstellen",()->startActivity(new android.content.Intent(this,WorkoutRequestActivity.class).putExtra("profile_id",profile.optString("profile_id",""))));
       if(!isCurrent() || !profile.optBoolean("context_ready",false)) {
         card.addView(text("Bitte die aktuellen Profilhinweise am verbundenen Rechner prüfen. Gespeicherte Pläne bleiben erhalten.",17,0xff675121));
       } else {

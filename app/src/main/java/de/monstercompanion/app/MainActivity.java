@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
           state.setText("Overlay gestartet. Am Griff verschieben, mit × schließen.");
         });
     button(body, "Spotify öffnen", () -> state.setText(MusicCommands.run(this, "open")));
+    button(body, "Training zusammenstellen", () -> startActivity(new Intent(this, WorkoutRequestActivity.class)));
     button(body, "Familientraining", () -> startActivity(new Intent(this, FamilyActivity.class)));
     button(
         body,

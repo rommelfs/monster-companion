@@ -67,9 +67,10 @@ def main():
     tests = CACHE / 'tests'
     tests.mkdir(exist_ok=True)
     test_cp = os.pathsep.join(map(str, [classes, android]))
-    run(JAVA / 'bin/javac', '-encoding', 'UTF-8', '-classpath', test_cp, '-d', tests, ROOT / 'tests/CommandTest.java', ROOT / 'tests/TrainingControlsTest.java')
+    run(JAVA / 'bin/javac', '-encoding', 'UTF-8', '-classpath', test_cp, '-d', tests, ROOT / 'tests/CommandTest.java', ROOT / 'tests/TrainingControlsTest.java', ROOT / 'tests/WorkoutOptionsTest.java')
     run(JAVA / 'bin/java', '-classpath', str(tests) + os.pathsep + test_cp, 'CommandTest')
     run(JAVA / 'bin/java', '-classpath', str(tests) + os.pathsep + test_cp, 'de.monstercompanion.app.TrainingControlsTest')
+    run(JAVA / 'bin/java', '-classpath', str(tests) + os.pathsep + test_cp, 'de.monstercompanion.app.WorkoutOptionsTest')
     dex = CACHE / 'dex'
     dex.mkdir(exist_ok=True)
     run(JAVA11 / 'bin/java', '-cp', CACHE / 'r8.jar', 'com.android.tools.r8.D8', '--min-api', '26', '--lib', android, '--output', dex, CACHE / 'app.jar', *jars)
