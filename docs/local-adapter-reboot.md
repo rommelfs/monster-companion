@@ -74,6 +74,9 @@ bestanden bei jeweils getrennter externer ADB-Verbindung:
 - Gewichtsauftrag auf der Startseite: natives Profil im aktuellen
   Android-Start bestätigt, fehlende Last-aus-Ansicht erkannt und Auftrag
   nachweislich vor jeder Gewichtseingabe blockiert.
+- Nachdem der Benutzer selbst „Freies Training“ mit ausgeschalteter Last
+  geöffnet hatte: **13 → 12 → 13 kg** über den produktiven dekodierten
+  Sprachbefehlspfad. Beide Ziele und Last aus wurden unabhängig zurückgelesen.
 
 Die Rückstellung funktioniert damit auch auf der Startseite nach einem
 vollständigen Neustart. Profil- und Last-/Gewichtsprüfungen wurden für die
@@ -85,7 +88,8 @@ ist gebunden, die eigene Mikrofonaufnahme aktiv und nicht stummgeschaltet,
 Speediance im Vordergrund. Alle ursprünglichen Dreheinstellungen sind
 wiederhergestellt. Der zuvor laufende Rechner-Helfer wurde anschließend für
 Planung und Spotify wieder gestartet; während aller Offline-Testfenster war
-er beendet. Es wurde nach den Neustarts kein Gewicht verändert.
+er beendet. Erst nach Öffnen der Trainingsansicht durch den Benutzer wurden
+die zwei bestätigten Gewichtsänderungen bei Last aus ausgeführt.
 
 ## Aussagegrenzen
 
@@ -93,11 +97,10 @@ Die App startet das Overlay nach dem Booten weiterhin nicht automatisch.
 Die vorhandene App muss geöffnet und das Overlay gestartet werden. Ein
 Boot-Empfänger oder eine automatische Mikrofonfreigabe wurde nicht ergänzt.
 
-Für einen echten Gewichtswechsel nach Neustart muss der Benutzer selbst
-eine Trainingsansicht mit ausgeschalteter Last öffnen. Der Test navigiert
-nicht in ein Training. Der negative Gewichtstest ersetzt diesen positiven
-Gewichtswechsel nicht. Ein real gesprochener BOYA-Befehl ist ebenfalls eine
-separate Prüfung.
+Für den positiven Gewichtswechsel hat der Benutzer selbst die Trainingsansicht
+mit ausgeschalteter Last geöffnet. Der Test navigierte nicht in ein Training.
+Die Eingaben waren dekodierte Sprachbefehle durch das produktive Overlay; ein
+real gesprochener BOYA-Befehl bleibt eine separate Prüfung.
 
 Es handelt sich um vollständige Android-Neustarts, keinen Test mit getrenntem
 Netzstrom. Längerfristiger Standby und der bekannte USB-Ausfall werden dadurch
