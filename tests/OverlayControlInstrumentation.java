@@ -16,6 +16,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
   @Override public void onCreate(Bundle args){super.onCreate(args);runId=args==null?"":args.getString("run_id","");mode=args==null?"":args.getString("mode","");restoreKg=args==null?null:args.getString("restore_kg");start();}
   OverlayService service()throws Exception{Field field=OverlayService.class.getDeclaredField("running");field.setAccessible(true);return (OverlayService)field.get(null);}
   boolean submit(String phrase)throws Exception{
+    long began=SystemClock.elapsedRealtime();
     CommandParser.Command command=CommandParser.parse(phrase);
     if(!command.action.equals("weight_set")&&!command.action.equals("rotate"))throw new SecurityException("Non-load test allowlist");
     long before=System.currentTimeMillis()/1000;String previous="";try{previous=ParentStore.read(new File(root,"voice-command-status.json"));}catch(Exception ignored){}
@@ -37,8 +38,9 @@ public final class OverlayControlInstrumentation extends Instrumentation {
     if(receipt!=null)check.put("at_epoch",receipt.optLong("at_epoch"));
     if(command.action.equals("weight_set")){
       JSONObject nativeState=new JSONObject(TrainingAccessibilityService.weightState());check.put("native_kg",nativeState.optDouble("current_kg",-1)).put("load_off",nativeState.optBoolean("load_off"));success=success&&nativeState.optBoolean("load_off")&&nativeState.optDouble("current_kg",-1)==command.kilograms;
+      try{JSONObject record=new JSONObject(ParentStore.read(new File(getTargetContext().getFilesDir(),"local-control-last.json")));check.put("confirmed_steps",record.optJSONArray("confirmed_steps"));}catch(Exception ignored){}
     }else check.put("display_rotation",((android.view.WindowManager)getTargetContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRotation());
-    check.put("passed",success);results.put(check);
+    check.put("passed",success).put("elapsed_ms",SystemClock.elapsedRealtime()-began);results.put(check);
     return success;
   }
   @Override public void onStart(){Bundle result=new Bundle();
@@ -46,9 +48,10 @@ public final class OverlayControlInstrumentation extends Instrumentation {
       if(mode.equals("display_state")){
         Context c=getTargetContext();File f=new File(c.getFilesDir(),"local-control-rotation.json");
         JSONObject state=new JSONObject().put("current",new LocalDeviceControl(c).display()).put("saved",f.isFile()?new JSONObject(ParentStore.read(f)):JSONObject.NULL);
+        state.put("voice_enabled",c.getSharedPreferences("overlay",0).getBoolean("voice_enabled",true)).put("autostart",BootStart.enabled(c)).put("input",c.getSharedPreferences("overlay",0).getInt("input",0)).put("microphone_permission",new MicrophoneMonitor(c,()->{}).permitted()).put("usb_audio_available",new MicrophoneMonitor(c,()->{}).find(SpeechEngine.INPUT_USB)!=null);
         result.putString("display_state",state.toString());finish(-1,result);return;
       }
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
@@ -57,13 +60,38 @@ public final class OverlayControlInstrumentation extends Instrumentation {
       if(!go)throw new IllegalStateException("Host did not confirm fresh preconditions");
       // Allows the host to disconnect after the gate; commands themselves run locally.
       SystemClock.sleep(5000);
-      if(mode.equals("local_checks")){
-        for(int i=0;i<3;i++){
+      if(mode.equals("key_probe")){
+        LocalDeviceControl control=new LocalDeviceControl(c);control.deadline=SystemClock.elapsedRealtime()+20000;
+        JSONObject before,after,firstProfile;long keyMs,changeMs;long began=SystemClock.elapsedRealtime();
+        File probeJournal=new File(c.getFilesDir(),"key-probe-last.json");
+        try(LocalAdb lease=LocalAdb.lease()){
+          if(!LocalAdb.read("id").startsWith("uid=2000(shell)"))throw new SecurityException("Shell UID mismatch");
+          control.focus();firstProfile=control.profile();before=control.snapshot();double initial=before.getDouble("current_kg");LocalControlRules.plan(before,initial,initial);
+          if(initial<=1||initial>100)throw new SecurityException("Probe weight outside bounded range");
+          if(!LocalControlRules.sameProfile(firstProfile,control.profile()))throw new SecurityException("Native profile changed");
+          before=control.snapshot();LocalControlRules.plan(before,initial,initial);long readAt=SystemClock.elapsedRealtime();control.focus();control.live();
+          if(SystemClock.elapsedRealtime()-readAt>400)throw new SecurityException("Snapshot too old");
+          ParentStore.write(probeJournal,new JSONObject().put("request_id",runId).put("status","running").put("key_code",20).put("before_kg",initial).toString());
+          long keyAt=SystemClock.elapsedRealtime();LocalAdb.shell("input keyevent KEYCODE_DPAD_DOWN");keyMs=SystemClock.elapsedRealtime()-keyAt;
+          long settleUntil=SystemClock.elapsedRealtime()+1500;
+          do{SystemClock.sleep(40);after=control.snapshot();LocalControlRules.plan(after,after.getDouble("current_kg"),after.getDouble("current_kg"));if(after.getDouble("current_kg")!=initial)break;}while(SystemClock.elapsedRealtime()<settleUntil);
+          changeMs=SystemClock.elapsedRealtime()-keyAt;
+          if(!LocalControlRules.sameProfile(firstProfile,control.profile()))throw new SecurityException("Native profile changed after key");
+          ParentStore.write(probeJournal,new JSONObject().put("request_id",runId).put("status","read_back").put("before_kg",initial).put("after_kg",after.getDouble("current_kg")).put("load_off",true).toString());
+        }
+        double initial=before.getDouble("current_kg"),value=after.getDouble("current_kg"),delta=value-initial;String restored="No weight change";
+        if(delta!=0){LocalControlRules.plan(after,value,initial);restored=control.execute(CommandParser.parse("Gewicht auf "+initial+" Kilo"));}
+        JSONObject finalState=new JSONObject(TrainingAccessibilityService.weightState());
+        boolean success=(delta==-.5||delta==-1)&&restored.contains("zurückgelesen")&&finalState.optBoolean("load_off")&&finalState.optDouble("current_kg",-1)==initial;
+        results.put(new JSONObject().put("action","key_probe").put("before_kg",initial).put("after_key_kg",value).put("delta_kg",delta).put("key_roundtrip_ms",keyMs).put("key_to_readback_ms",changeMs).put("elapsed_ms",SystemClock.elapsedRealtime()-began).put("restored_kg",finalState.optDouble("current_kg",-1)).put("load_off",finalState.optBoolean("load_off")).put("restore_message",restored).put("passed",success).put("at_epoch",System.currentTimeMillis()/1000));
+      }else if(mode.equals("local_checks")||mode.equals("long_lease")){
+        for(int i=0;i<(mode.equals("long_lease")?2:3);i++){
           long began=SystemClock.elapsedRealtime();
           try(LocalAdb lease=LocalAdb.lease()){
             if(!LocalAdb.read("id").startsWith("uid=2000(shell)"))throw new SecurityException("Local shell mismatch");
             JSONObject profile=new LocalControlProfiles(c).current();if(profile.optString("profile_id").isEmpty())throw new SecurityException("No bound native profile");
             if(!new LocalDeviceControl(c).runner("--check").equals("own_runner_ready uid=2000 no_input_sent"))throw new SecurityException("Own runner unavailable");
+            if(mode.equals("long_lease")&&i==0)SystemClock.sleep(13000);
           }
           results.put(new JSONObject().put("action","local_checks").put("passed",true).put("at_epoch",System.currentTimeMillis()/1000).put("elapsed_ms",SystemClock.elapsedRealtime()-began));
         }
@@ -82,6 +110,9 @@ public final class OverlayControlInstrumentation extends Instrumentation {
             &&record.optInt("boot_count",-1)==android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-2);
         check.put("action","weight_guard").put("passed",blocked).put("native_profile_verified_before_guard",blocked).put("weight_input_blocked",blocked);
         check.remove("load_off");check.put("load_state","not_confirmed");
+      }else if(mode.equals("single_weight")){
+        double target=Double.parseDouble(restoreKg);LocalControlRules.kg(target);
+        submit("Gewicht auf "+target+" Kilo");
       }else if(mode.equals("weights")){
         JSONObject state=new JSONObject(TrainingAccessibilityService.weightState());double initial=state.getDouble("current_kg");
         if(!state.optBoolean("load_off")||initial<12||initial>105)throw new IllegalStateException("Native OFF state or bounded test weight missing");
@@ -89,7 +120,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         if(restoreKg!=null){double restore=Double.parseDouble(restoreKg);if(!Double.isFinite(restore)||restore<12||restore>105||restore*2!=Math.rint(restore*2))throw new SecurityException("Invalid restore target");if(restore!=initial){proceed=submit("Gewicht auf "+restore+" Kilo");if(proceed)initial=restore;}}
         if(proceed&&submit("Gewicht auf "+(initial-1)+" Kilo"))submit("Gewicht auf "+initial+" Kilo");
       }else if(submit("Bildschirm drehen"))submit("Bildschirm drehen");
-      result.putString("cases",results.toString());result.putBoolean("load_activated",false);result.putBoolean("training_started",false);result.putString("scope",mode.equals("local_checks")?"Production local lease, native profile and runner readiness; no input":"Decoded speech through production OverlayService; no actual microphone stimulus");finish(-1,result);
+      result.putString("cases",results.toString());result.putBoolean("load_activated",false);result.putBoolean("training_started",false);result.putString("scope",mode.equals("local_checks")||mode.equals("long_lease")?"Production local lease, native profile and runner readiness; no input":mode.equals("key_probe")?"One Android DPAD_DOWN key with production profile/load guards; no voice stimulus":"Decoded speech through production OverlayService; no actual microphone stimulus");finish(-1,result);
     }catch(Throwable failure){result.putString("error",failure.toString());result.putString("cases",results.toString());finish(0,result);}
   }
 }

@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 final class LocalAdb implements Closeable {
   static int word(String s){return ByteBuffer.wrap(s.getBytes(StandardCharsets.US_ASCII)).order(ByteOrder.LITTLE_ENDIAN).getInt();}
   final Socket socket=new Socket(); final DataInputStream input;
-  final OutputStream output; final long deadline=SystemClock.elapsedRealtime()+12000;
+  final OutputStream output; long deadline=SystemClock.elapsedRealtime()+12000;
   int remote;boolean acknowledged,lease;byte[] buffered=new byte[0];int offset;
   static final class Packet{int command,a,b;byte[] data;}
   LocalAdb()throws Exception{
@@ -91,7 +91,7 @@ final class LocalAdb implements Closeable {
       c.open("shell:exec 9>/data/local/tmp/monster-companion-native-ui.lock; flock -n 9 9>&9 || exit 73; echo MONSTER_LOCKED; read -r -t 25 monster_release");
       byte[] expected="MONSTER_LOCKED".getBytes(StandardCharsets.US_ASCII);
       // shell PTY may produce CRLF; only consume the fixed prefix.
-      if(!java.util.Arrays.equals(expected,c.exact(expected.length)))throw new EOFException();c.lease=true;return c;
+      if(!java.util.Arrays.equals(expected,c.exact(expected.length)))throw new EOFException();c.lease=true;c.deadline=SystemClock.elapsedRealtime()+26000;return c;
       }catch(EOFException busy){c.close();if(attempt==3)throw new IOException("Gerätebedienung bereits belegt · keine Änderung");SystemClock.sleep(80);}
       catch(Exception e){c.close();throw e;}
     }throw new IOException("Gerätebedienung bereits belegt · keine Änderung");

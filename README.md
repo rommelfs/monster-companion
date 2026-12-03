@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.14.1.** Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden jetzt einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.15.0.** Das Overlay startet nach einem vollständigen Neustart ohne Rechner und übernimmt die gespeicherte Mikrofoneinstellung. [Autostart und Neustarttests](docs/boot-autostart-0.15.0.md). Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Große absolute Gewichtssprünge innerhalb von 0,5 Sekunden sind weiterhin nicht umgesetzt; die [GMVoice-Analyse](docs/gmvoice-native-path.md) dokumentiert die untersuchten Wege. Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
@@ -80,7 +80,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.14.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.15.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

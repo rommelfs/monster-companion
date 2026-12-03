@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     state.setTextColor(Color.rgb(100, 230, 180));
     state.setPadding(0, dp(20), 0, dp(12));
     body.addView(state);
+    Switch autostart=new Switch(this);autostart.setText("Nach Neustart automatisch starten");autostart.setTextColor(Color.LTGRAY);
+    autostart.setChecked(BootStart.enabled(this));autostart.setOnCheckedChangeListener((v,checked)->getSharedPreferences("overlay",0).edit().putBoolean("autostart",checked).apply());body.addView(autostart);
     button(body, "1 · Mikrofon erlauben", () -> permissions());
     button(
         body,

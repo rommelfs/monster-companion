@@ -559,6 +559,7 @@ public class OverlayService extends Service {
 
   @Override
   public int onStartCommand(Intent i, int flags, int id) {
+    if(i!=null&&i.getBooleanExtra("boot_start",false))BootStart.status(this,"overlay_started",null);
     if (i != null && "close".equals(i.getAction())) stopSelf();
     return START_NOT_STICKY;
   }

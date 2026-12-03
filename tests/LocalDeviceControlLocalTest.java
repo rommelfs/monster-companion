@@ -67,4 +67,14 @@ public class LocalDeviceControlLocalTest {
     }
   }
   @Test public void restoresLatchedHomeDisplayBeforeReleasingPolicies()throws Exception{LatchedDisplay f=new LatchedDisplay();JSONObject original=new JSONObject("{user:'free',fixed:'default',rotation:0,auto_setting:1,user_setting:0}");f.restore(original);Assert.assertTrue(f.seeded);Assert.assertTrue(LocalDeviceControl.sameDisplay(original,f.display()));}
+  @Test public void bootRequiresPermissionsAndCanBeDisabled()throws Exception{
+    android.content.Context c=RuntimeEnvironment.getApplication();c.getSharedPreferences("overlay",0).edit().putBoolean("autostart",false).commit();
+    new BootReceiver().onReceive(c,new android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED));Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity());
+    c.getSharedPreferences("overlay",0).edit().putBoolean("autostart",true).commit();new BootReceiver().onReceive(c,new android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED));Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity());
+  }
+  @Test public void bootStartsOnlyOwnBootstrapNotACommand()throws Exception{
+    android.content.Context c=RuntimeEnvironment.getApplication();org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
+    c.getSharedPreferences("overlay",0).edit().putBoolean("autostart",true).commit();BootReceiver receiver=new BootReceiver();receiver.onReceive(c,new android.content.Intent("other"));Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity());
+    receiver.onReceive(c,new android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED));android.content.Intent start=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();Assert.assertNotNull(start);Assert.assertEquals(BootStartActivity.class.getName(),start.getComponent().getClassName());Assert.assertNull(start.getExtras());Assert.assertTrue((start.getFlags()&android.content.Intent.FLAG_ACTIVITY_NEW_TASK)!=0);
+  }
 }
