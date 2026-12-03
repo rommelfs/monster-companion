@@ -71,3 +71,20 @@ class SpotifyWrapperTests(unittest.TestCase):
   with patch('active_profile.device',return_value={'profile_id':self.ids[101]}),patch.object(sw,'NativeUi') as cls:
    cls.return_value.prepare.return_value='Owner';result=sw.run(self.path,'fake','fake',self.cap,rid);cls.return_value.media.assert_called_once_with('play',rid);cls.return_value.restore.assert_called_once()
   self.assertTrue(result['spotify_account_verified']);self.assertEqual(sw.state(self.store)['requests'][0]['action'],'play')
+
+ def test_failed_check_return_does_not_send_an_empty_shell_argument(self):
+  ui=sw.NativeUi('fake','fake')
+  with patch.object(ui,'run') as run:
+   ui.restore();args=run.call_args.args;self.assertNotIn('',args);self.assertNotIn('spotify_verified_label',args)
+
+ def test_primary_check_error_survives_a_second_return_error(self):
+  env=self.envelope();sw.accept(self.store,[env],self.cap);rid=json.loads(env['payload'])['request']['request_id']
+  with patch('active_profile.device',return_value={'profile_id':self.ids[101]}),patch.object(sw,'NativeUi') as cls:
+   cls.return_value.prepare.side_effect=FamilyError('spotify_ui_interrupted');cls.return_value.restore.side_effect=RuntimeError('return failed');result=sw.run(self.path,'fake','fake',self.cap,rid)
+  self.assertEqual(result['error'],'spotify_ui_interrupted');self.assertTrue(result['return_to_speediance_failed']);self.assertEqual(self.store.db.execute('SELECT error FROM spotify_requests WHERE request_id=?',(rid,)).fetchone()[0],'spotify_ui_interrupted')
+
+ def test_shell_transport_preserves_full_account_names_and_literal_punctuation(self):
+  import shlex
+  ui=sw.NativeUi('fake','fake');args=['am','start','--es','spotify_verified_label',"Child A's Name"]
+  with patch.object(sw.subprocess,'check_output',return_value=b'ok') as call:
+   ui.run('shell',*args);self.assertEqual(call.call_args.args[0],['fake','-s','fake','shell',shlex.join(args)])

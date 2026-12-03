@@ -2,7 +2,7 @@
 
 No tokens/passwords, no PIN entry, no training UI actions. Each operation restores Speediance.
 """
-import base64,hashlib,hmac,json,re,subprocess,time,uuid
+import base64,hashlib,hmac,json,re,shlex,subprocess,time,uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from family_planner import FamilyError,FamilyStore,encoded
@@ -52,7 +52,10 @@ def account_target(root,label):
 
 class NativeUi:
  def __init__(self,adb,serial):self.adb=[adb,'-s',serial]
- def run(self,*args,timeout=20):return subprocess.check_output(self.adb+list(args),timeout=timeout)
+ def run(self,*args,timeout=20):
+  # adb shell otherwise drops empty arguments and splits account labels with spaces.
+  command=['shell',shlex.join(args[1:])] if args and args[0]=='shell' else list(args)
+  return subprocess.check_output(self.adb+command,timeout=timeout)
  def tree(self):
   focus=self.run('shell','dumpsys','window').decode()
   if not any('mCurrentFocus=' in l and 'com.spotify.music' in l for l in focus.splitlines()):raise FamilyError('spotify_ui_interrupted')
@@ -91,7 +94,9 @@ class NativeUi:
   raise FamilyError('spotify_account_switch_not_verified')
  def restore(self):
   self.run('shell','am','start','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n','com.speediance.faraday/.MainActivity')
-  self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls','true','--es','spotify_verified_label',getattr(self,'verified_label',''))
+  command=['shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls','true']
+  if getattr(self,'verified_label',''):command+=['--es','spotify_verified_label',self.verified_label]
+  self.run(*command)
 
  def media(self,action,rid):
   self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--es','spotify_media_action',action,'--es','media_request_id',rid)
@@ -131,7 +136,9 @@ def run(db,adb,serial,key,rid):
    try:ui.restore()
    except Exception:
     result['return_to_speediance_failed']=True
-    with store.db:store.db.execute("UPDATE spotify_requests SET status='blocked',error='spotify_return_failed' WHERE request_id=?",(rid,))
+    # Preserve the primary check failure instead of masking it with a return error.
+    if result.get('spotify_account_verified'):
+     with store.db:store.db.execute("UPDATE spotify_requests SET status='blocked',error='spotify_return_failed' WHERE request_id=?",(rid,))
   store.close()
  return result
 

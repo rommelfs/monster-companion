@@ -6,6 +6,8 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 
 ## Aktuelle Version
 
+- [Eigener Gewichtsadapter für Speediance 3.15.02](docs/weight-control-3.15.02.md): getrennt von der Overlay-APK über den vorhandenen WLAN-ADB-Zugang geprüft; kleine absolute Änderungen bei ausgeschalteter Last mit tatsächlichem Rücklesen. Keine Lastaktivierung und keine Steuerung unter Last. [Wiederholbare Befehlstestsuite](docs/command-test-suite.md) mit getrennten lokalen und ausdrücklich aktivierten Geräteprüfungen; fehlgeschlagene oder nicht ausgeführte Funktionen bleiben gekennzeichnet.
+
 - [Sprach- und Spotify-Korrekturen 0.13.1](docs/voice-0.13.1.md): Stille erzeugt im Nutzer-Hörtest kein „nun“ mehr; zwei gesprochene Befehle wurden nacheinander erkannt. Spotify-Wiedergabe und Pause wurden ohne manuellen Kontowechsel im Android-Wiedergabestatus zurückgelesen. Gewichtsänderungen bleiben bis zum erfolgreichen Rücklesen unbestätigt.
 
 - Leere Beschwerdelisten lösen durch ihren wechselnden Antwortzeitstempel keinen falschen Profilwechsel mehr aus. Echte Beschwerden, Verarbeitungsflags und Ausschlüsse bleiben prüfpflichtig. Planungsfehler erscheinen einmal im festen Fußbereich; ältere Fehler überdecken neue fertige Entwürfe nicht.
