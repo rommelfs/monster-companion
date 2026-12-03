@@ -163,7 +163,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
   }
 
   public static String execute(CommandParser.Command command) {
-    if(command.action.equals("weight_set"))return "Gewichtssteuerung benötigt den verbundenen eigenen Rechner-Adapter";
+    if(command.action.equals("weight_set"))return "Gewichtssteuerung benötigt den eigenen lokalen Adapter";
     TrainingAccessibilityService service = instance;
     return call(() -> service.apply(command));
   }

@@ -596,8 +596,10 @@ import threading
 _DEVICE_SESSION_LOCK=threading.Lock()
 
 def load_device_sessions(adb, serial):
+    from device_actions import RemoteUiLease
     with _DEVICE_SESSION_LOCK:
-        return _load_device_sessions_locked(adb, serial)
+        with RemoteUiLease(adb,serial):
+            return _load_device_sessions_locked(adb, serial)
 
 def _load_device_sessions_locked(adb, serial):
     spec = importlib.util.spec_from_file_location('profile_cache', Path(__file__).with_name('probe-profile-cache.py'))

@@ -16,7 +16,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 from family_planner import FamilyStore,encoded,private_file
-from device_actions import NATIVE_UI_LOCK
+from device_actions import NATIVE_UI_LOCK,RemoteUiLease
 import weight_ui_adapter as weight
 
 REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
@@ -171,9 +171,10 @@ class Bridge:
         if req['boot_count']!=self.boot():raise Rejected('control_boot_changed')
         if not NATIVE_UI_LOCK.acquire(blocking=False):raise Rejected('native_ui_busy')
         try:
-            if req['action']=='weight_set':return self.set_weight(req,expires)
-            if req['action']=='rotate':return self.rotate(expires)
-            raise Rejected('control_action_not_allowed')
+            with RemoteUiLease(self.adb,self.serial):
+                if req['action']=='weight_set':return self.set_weight(req,expires)
+                if req['action']=='rotate':return self.rotate(expires)
+                raise Rejected('control_action_not_allowed')
         finally:NATIVE_UI_LOCK.release()
     def status(self,req,row):
         # A completed operation can outlast the idle heartbeat. Renew readiness

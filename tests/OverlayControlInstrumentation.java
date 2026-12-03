@@ -26,7 +26,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
       public void result(String text){delivered[0]=true;new Handler(Looper.getMainLooper()).post(()->overlay.execute(CommandParser.parse(text),text));}
     });
     if(!delivered[0])throw new IllegalStateException("Decoder rejected fixture");
-    long deadline=SystemClock.elapsedRealtime()+19000;JSONObject receipt=null;
+    long deadline=SystemClock.elapsedRealtime()+35000;JSONObject receipt=null;
     while(SystemClock.elapsedRealtime()<deadline){
       try{String raw=ParentStore.read(new File(root,"voice-command-status.json"));JSONObject row=new JSONObject(raw);
         if(!raw.equals(previous)&&row.optLong("at_epoch")>=before&&command.action.equals(row.optString("action"))&&(command.kilograms==null||command.kilograms.doubleValue()==row.optDouble("target_kg",-1))){receipt=row;break;}
@@ -34,6 +34,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
     }
     boolean success=receipt!=null&&(command.action.equals("rotate")?receipt.optString("result").contains("geprüft"):receipt.optString("result").contains("zurückgelesen"));
     JSONObject check=new JSONObject().put("action",command.action).put("target_kg",command.kilograms==null?JSONObject.NULL:command.kilograms).put("message",receipt==null?"No fresh final receipt":receipt.optString("result"));
+    if(receipt!=null)check.put("at_epoch",receipt.optLong("at_epoch"));
     if(command.action.equals("weight_set")){
       JSONObject nativeState=new JSONObject(TrainingAccessibilityService.weightState());check.put("native_kg",nativeState.optDouble("current_kg",-1)).put("load_off",nativeState.optBoolean("load_off"));success=success&&nativeState.optBoolean("load_off")&&nativeState.optDouble("current_kg",-1)==command.kilograms;
     }else check.put("display_rotation",((android.view.WindowManager)getTargetContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRotation());
@@ -42,14 +43,26 @@ public final class OverlayControlInstrumentation extends Instrumentation {
   }
   @Override public void onStart(){Bundle result=new Bundle();
     try{
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("rotation"))throw new SecurityException("Unknown test mode");
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("rotation")&&!mode.equals("local_checks"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
       deadline=SystemClock.elapsedRealtime()+30000;boolean go=false;
       while(SystemClock.elapsedRealtime()<deadline){try{JSONObject gate=new JSONObject(ParentStore.read(new File(root,"control-test-go.json")));if(runId.equals(gate.optString("run_id"))){go=true;break;}}catch(Exception ignored){}SystemClock.sleep(100);}
       if(!go)throw new IllegalStateException("Host did not confirm fresh preconditions");
-      if(mode.equals("weights")){
+      // Allows the host to disconnect after the gate; commands themselves run locally.
+      SystemClock.sleep(5000);
+      if(mode.equals("local_checks")){
+        for(int i=0;i<3;i++){
+          long began=SystemClock.elapsedRealtime();
+          try(LocalAdb lease=LocalAdb.lease()){
+            if(!LocalAdb.read("id").startsWith("uid=2000(shell)"))throw new SecurityException("Local shell mismatch");
+            JSONObject profile=new LocalControlProfiles(c).current();if(profile.optString("profile_id").isEmpty())throw new SecurityException("No bound native profile");
+            if(!new LocalDeviceControl(c).runner("--check").equals("own_runner_ready uid=2000 no_input_sent"))throw new SecurityException("Own runner unavailable");
+          }
+          results.put(new JSONObject().put("action","local_checks").put("passed",true).put("at_epoch",System.currentTimeMillis()/1000).put("elapsed_ms",SystemClock.elapsedRealtime()-began));
+        }
+      }else if(mode.equals("weights")){
         JSONObject state=new JSONObject(TrainingAccessibilityService.weightState());double initial=state.getDouble("current_kg");
         if(!state.optBoolean("load_off")||initial<12||initial>105)throw new IllegalStateException("Native OFF state or bounded test weight missing");
         boolean proceed=true;

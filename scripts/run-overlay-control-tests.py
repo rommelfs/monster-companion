@@ -18,21 +18,29 @@ from weight_ui_adapter import Device,bounds
 
 ROOT=Path(__file__).resolve().parents[1];OWN='de.monstercompanion.app';REMOTE='/sdcard/Android/data/'+OWN+'/files/'
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','rotation'],required=True);parser.add_argument('--restore-kg',type=float);args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','rotation','local_checks'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
     if args.restore_kg is not None and args.mode!='weights':parser.error('Weight restore requires weights mode')
     d=Device(str(Path.home()/'Library/Android/sdk/platform-tools/adb'),args.serial)
     before=d.read();print('Native precondition: load OFF, '+str(before['current_kg'])+' kg',flush=True)
     def repair():subprocess.run([sys.executable,str(ROOT/'scripts/install-device.py'),'--serial',args.serial,'--enable-companion-accessibility'],cwd=ROOT,check=True)
-    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0132'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
+    if args.offline:
+        health=json.loads(subprocess.check_output([sys.executable,'scripts/start-chatgpt-bridge.py','status'],cwd=ROOT,text=True))
+        if health.get('running'):raise RuntimeError('Stop host helper before offline tests')
+    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0140'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
     d.run('install','-r',str(ROOT/'dist/monster-companion-overlay-control-tests.apk'),timeout=50)
-    process=None;raw=''
+    process=None;raw='';disconnected_at=None;reconnected_at=None;remote_log='/data/local/tmp/monster-overlay-test-'+run_id+'.txt'
     try:
         with (out/'instrumentation.txt').open('w') as stream:
             command=d.base+['shell','am','instrument','-w','-e','run_id',run_id,'-e','mode',args.mode]
             if args.restore_kg is not None:command+=['-e','restore_kg',str(args.restore_kg)]
-            command+=['de.monstercompanion.controltests/de.monstercompanion.app.OverlayControlInstrumentation'];process=subprocess.Popen(command,stdout=stream,stderr=subprocess.STDOUT)
+            command+=['de.monstercompanion.controltests/de.monstercompanion.app.OverlayControlInstrumentation']
+            if args.offline:
+                import shlex
+                script='nohup '+shlex.join(command[len(d.base)+1:])+' > '+shlex.quote(remote_log)+' 2>&1 < /dev/null &'
+                d.run('shell',script)
+            else:process=subprocess.Popen(command,stdout=stream,stderr=subprocess.STDOUT)
             deadline=time.monotonic()+15;ready=False
-            while time.monotonic()<deadline and process.poll() is None:
+            while time.monotonic()<deadline and (process is None or process.poll() is None):
                 result=subprocess.run(d.base+['shell','cat',REMOTE+'control-test-ready.json'],capture_output=True,timeout=3)
                 try:row=json.loads(result.stdout);ready=row.get('run_id')==run_id and row.get('ready')
                 except ValueError:ready=False
@@ -42,7 +50,13 @@ def main():
             repair()
             with tempfile.TemporaryDirectory() as folder:
                 file=Path(folder)/'control-test-go.json';file.write_text(json.dumps({'run_id':run_id}));d.run('push',str(file),REMOTE+file.name)
-            process.wait(timeout=65)
+            if args.offline:
+                disconnected_at=time.time();subprocess.run([d.base[0],'disconnect',args.serial],check=True,capture_output=True,timeout=5)
+                try:time.sleep(45)
+                finally:
+                    reconnected_at=time.time();subprocess.run([d.base[0],'connect',args.serial],check=True,capture_output=True,timeout=8)
+                stream.write(d.run('shell','cat',remote_log).decode())
+            else:process.wait(timeout=65)
         raw=(out/'instrumentation.txt').read_text();print(raw,flush=True)
     finally:
         if process is not None and process.poll() is None:process.terminate();process.wait(timeout=5)
@@ -56,9 +70,10 @@ def main():
         b=bounds(choices[0]);d.run('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2));d.run('shell','rm','-f','/sdcard/companion-restart.xml')
     match=re.search(r'^INSTRUMENTATION_RESULT: cases=(.+)$',raw,re.M)
     cases=json.loads(match.group(1)) if match else []
-    expected=2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
+    expected=3 if args.mode=='local_checks' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
     passed=len(cases)==expected and all(c.get('passed') for c in cases)
+    if args.offline:passed=passed and all(disconnected_at<=c.get('at_epoch',0)<reconnected_at for c in cases)
     if args.mode=='rotation':passed=passed and [c.get('display_rotation') for c in cases] in ([2,0],[0,2])
-    (out/'report.json').write_text(json.dumps({'passed':passed,'cases':cases,'actual_microphone_stimulus':False,'training_started':False,'load_activated':False},indent=2,ensure_ascii=False))
+    (out/'report.json').write_text(json.dumps({'passed':passed,'cases':cases,'actual_microphone_stimulus':False,'training_started':False,'load_activated':False,'offline':args.offline,'host_disconnected_at_epoch':disconnected_at,'host_reconnected_at_epoch':reconnected_at},indent=2,ensure_ascii=False))
     print('Report: '+str(out/'report.json'));return 0 if passed else 1
 if __name__=='__main__':raise SystemExit(main())

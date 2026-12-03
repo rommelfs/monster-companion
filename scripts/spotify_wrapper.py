@@ -52,6 +52,9 @@ def account_target(root,label):
 
 class NativeUi:
  def __init__(self,adb,serial):self.adb=[adb,'-s',serial]
+ def lease(self):
+  from device_actions import RemoteUiLease
+  return RemoteUiLease(self.adb[0],self.adb[2])
  def run(self,*args,timeout=20):
   # adb shell otherwise drops empty arguments and splits account labels with spaces.
   command=['shell',shlex.join(args[1:])] if args and args[0]=='shell' else list(args)
@@ -115,12 +118,13 @@ def run(db,adb,serial,key,rid):
 
 def _run(db,adb,serial,key,rid):
  from active_profile import device
- store=FamilyStore(db);tables(store);ui=NativeUi(adb,serial);result={};ui_started=False
+ store=FamilyStore(db);tables(store);ui=NativeUi(adb,serial);result={};ui_started=False;lease=None
  try:
   store._owner(key);row=store.db.execute('SELECT * FROM spotify_requests WHERE request_id=?',(rid,)).fetchone();req=json.loads(row['payload'])
   if row['status']=='completed':return {'spotify_account_verified':True,'reused':True,'training_started':False}
   if row['status']=='blocked':return {'spotify_account_verified':False,'error':row['error'],'training_started':False}
   if int(time.time())-req['created_at_epoch']>120:raise FamilyError('spotify_authorization_expired')
+  candidate=ui.lease();candidate.__enter__();lease=candidate
   if device(store,adb,serial)['profile_id']!=row['profile_id']:raise FamilyError('active_speediance_profile_changed')
   label=bindings(store).get(row['profile_id'])
   if not label:raise FamilyError('spotify_account_not_linked')
@@ -143,6 +147,7 @@ def _run(db,adb,serial,key,rid):
     # Preserve the primary check failure instead of masking it with a return error.
     if result.get('spotify_account_verified'):
      with store.db:store.db.execute("UPDATE spotify_requests SET status='blocked',error='spotify_return_failed' WHERE request_id=?",(rid,))
+  if lease is not None:lease.__exit__(None,None,None)
   store.close()
  return result
 
