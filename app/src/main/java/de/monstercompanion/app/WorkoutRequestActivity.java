@@ -14,6 +14,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   WorkoutRequestStore store;
   JSONObject view;
   JSONArray adults=new JSONArray();
+  ActiveProfileStore activeStore;String boundProfile="";boolean bindingFresh;
   Spinner profile,rest;
   Switch warm,cool,lowSetup;
   EditText notes;
@@ -38,9 +39,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   LinearLayout previews;
   String lastRequestId="",lastStatusContent="";
   final Handler updates=new Handler();
-  final Runnable poll=()->{refreshPlanning();if(foreground)updates.postDelayed(this.poll,2000);};
+  final Runnable poll=()->{refreshBinding();refreshPlanning();if(foreground)updates.postDelayed(this.poll,2000);};
   int dp(int value){return units(value);}
-  @Override public void onCreate(Bundle state){super.onCreate(state);store=new WorkoutRequestStore(this);try{parent=new ParentStore(this);parent.importInputs();ownerGate=new OwnerGate(this,parent);}catch(Exception unavailable){}render();}
+  @Override public void onCreate(Bundle state){super.onCreate(state);store=new WorkoutRequestStore(this);activeStore=new ActiveProfileStore(this);try{parent=new ParentStore(this);parent.importInputs();ownerGate=new OwnerGate(this,parent);}catch(Exception unavailable){}render();}
   @Override public void onResume(){super.onResume();foreground=true;if(ownerGate!=null)ownerGate.resume();updates.post(poll);}
   @Override public void onPause(){foreground=false;updates.removeCallbacks(poll);if(ownerGate!=null)ownerGate.pause();super.onPause();}
   TextView label(String value){TextView t=NativeFlow.text(this,value,14,NativeFlow.MUTED);t.setPadding(0,dp(4),0,dp(4));return t;}
@@ -54,18 +55,20 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     });return s;
   }
   void render(){
+    connection=null;previews=null;submit=null;lastStatusContent="";
     LinearLayout body=NativeFlow.column(this);body.setPadding(dp(20),dp(2),dp(20),dp(16));ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(body);
     try {
       if(view==null)view=new JSONObject(ParentStore.read(new File(getExternalFilesDir(null),"family-profiles.json")));
+      JSONObject active=activeStore.current();bindingFresh=active!=null;if(active==null)throw new IllegalStateException("active profile unavailable");
+      boundProfile=active.getString("profile_id");
       adults=new JSONArray();JSONArray profiles=view.getJSONArray("profiles");
-      for(int i=0;i<profiles.length();i++)if(profiles.getJSONObject(i).getString("role").equals("adult"))adults.put(profiles.getJSONObject(i));
-      if(adults.length()==0)throw new IllegalStateException();
+      for(int i=0;i<profiles.length();i++)if(profiles.getJSONObject(i).getString("profile_id").equals(boundProfile)&&profiles.getJSONObject(i).getString("role").equals("adult"))adults.put(profiles.getJSONObject(i));
+      if(adults.length()==0)throw new IllegalStateException("Dieses Speediance-Profil ist nicht für die Erwachsenen-ChatGPT-Planung freigegeben.");
       String[] names=new String[adults.length()];for(int i=0;i<names.length;i++)names[i]=adults.getJSONObject(i).getString("display_name");
-      profile=spinner(names);profile.setContentDescription("Companion-Profil wählen");
+      profile=spinner(names);profile.setEnabled(false);profile.setContentDescription("Aktives Speediance-Profil");
       LinearLayout footer=NativeFlow.column(this);footer.setPadding(dp(20),dp(10),dp(20),dp(10));NativeFlow.rule(footer);NativeFlow.gap(footer,8);
-      NativeFlow.window(this,profile,scroll,footer);
-      String initial=getIntent().getStringExtra("profile_id");if(initial==null)initial=getPreferences(0).getString("profile_id",view.optString("owner_profile_id",""));
-      int selected=0;for(int i=0;i<adults.length();i++)if(adults.getJSONObject(i).getString("profile_id").equals(initial))selected=i;profile.setSelection(selected);
+      NativeFlow.window(this,NativeFlow.heading(this,names[0]+" · Speediance",17),scroll,footer);
+      profile.setSelection(0);
       body.addView(NativeFlow.heading(this,"Training planen",24));
       historyText=label("");historyText.setTextSize(13);muscleCaption=label("");muscleCaption.setTextSize(12);
       muscleCaption.setMinimumHeight(dp(44));muscleCaption.setGravity(Gravity.CENTER_VERTICAL);muscleCaption.setClickable(true);muscleCaption.setFocusable(true);
@@ -117,9 +120,13 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       LinearLayout footnote=new LinearLayout(this);footnote.setGravity(Gravity.CENTER_VERTICAL);
       connection=NativeFlow.text(this,"Verbindung prüfen …",12,NativeFlow.MUTED);footnote.addView(connection,new LinearLayout.LayoutParams(0,-2,1));
       Button usage=button("Nutzung",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")));}catch(Exception missingBrowser){status.setText("Nutzung am Rechner verwalten: chatgpt.com/settings/usage");}});usage.setTextSize(12);usage.setContentDescription("ChatGPT-Nutzung verwalten");usage.setBackground(NativeFlow.background(this,NativeFlow.PANEL,12));footnote.addView(usage,new LinearLayout.LayoutParams(dp(86),dp(48)));footer.addView(footnote);
-      profile.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int position,long id){restore();refreshPlanning();}});
       restore();refreshPlanning();
-    }catch(Exception unavailable){body.removeAllViews();NativeFlow.window(this,NativeFlow.heading(this,"Monster Companion",16),scroll);body.addView(label("Familienprofile bitte einmal über den verbundenen Rechner übernehmen. Danach kannst du hier einen Trainingswunsch zusammenstellen."));}
+    }catch(Exception unavailable){body.removeAllViews();NativeFlow.window(this,NativeFlow.heading(this,"Monster Companion",16),scroll);body.addView(label(bindingFresh?"Für dieses angemeldete Profil ist die Erwachsenen-ChatGPT-Planung nicht verfügbar. Freigegebene Kinderpläne bleiben im Familientraining erreichbar.":"Angemeldetes Speediance-Profil wird geprüft. Der Rechner-Helfer muss dafür erreichbar sein. Es wird kein anderes Familienprofil ausgewählt."));body.addView(button("Speediance öffnen",()->{SpeedianceNavigation.open(this);finish();}));}
+  }
+  void refreshBinding(){
+    if(activeStore==null)return;JSONObject active=activeStore.current();boolean fresh=active!=null;
+    if(fresh&&!active.optString("profile_id").equals(boundProfile)){view=null;render();return;}
+    bindingFresh=fresh;
   }
   void updateChoices(){
     if(durationText!=null){String value=String.valueOf(duration);android.text.SpannableString display=new android.text.SpannableString(value+" min");display.setSpan(new android.text.style.RelativeSizeSpan(.36f),value.length(),display.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);durationText.setText(display);durationText.setContentDescription(duration+" Minuten Trainingsdauer");}
@@ -132,7 +139,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       String id=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");JSONObject saved=store.defaults(id);
       duration=saved==null?30:saved.getInt("duration_minutes");warm.setChecked(saved==null||saved.getBoolean("warm_up"));cool.setChecked(saved==null||saved.getBoolean("cool_down"));lowSetup.setChecked(saved==null||saved.getBoolean("low_setup"));kindIndex=5;rest.setSelection(2);
       if(saved!=null){for(int i=0;i<WorkoutOptions.KINDS.length;i++)if(WorkoutOptions.KINDS[i].equals(saved.getString("kind")))kindIndex=i;for(int i=0;i<WorkoutOptions.REST.length;i++)if(WorkoutOptions.REST[i]==saved.getInt("rest_seconds"))rest.setSelection(i);}
-      notes.setText("");updateChoices();getPreferences(0).edit().putString("profile_id",id).apply();
+      notes.setText("");updateChoices();
     }catch(Exception unavailable){duration=30;kindIndex=5;warm.setChecked(true);cool.setChecked(true);lowSetup.setChecked(true);rest.setSelection(2);notes.setText("");updateChoices();}
     finally{updateTrainingContext();}
   }
@@ -194,22 +201,28 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       JSONObject state=store.planningState();
       boolean fresh=Math.abs(System.currentTimeMillis()/1000-state.getLong("updated_at_epoch"))<45;
       connected=fresh&&state.getJSONObject("chatgpt").optBoolean("using_chatgpt_plan",false);
-      connection.setText(connected?(parent!=null&&parent.pinRequired()?"ChatGPT-Plan · PIN-Bestätigung":"ChatGPT-Plan · verbunden"):"Offline · Wunsch bleibt lokal");
+      connection.setText(connected?(parent!=null&&parent.pinRequired()?"ChatGPT-Plan · PIN-Bestätigung":"ChatGPT-Plan · verbunden"):fresh?"ChatGPT-Anmeldung am Rechner prüfen":"Rechner-Helfer nicht verbunden");
       String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
       refreshProgress(state.optJSONArray("requests"));
       String signature=selected+String.valueOf(state.optJSONArray("requests"));if(signature.equals(lastStatusContent))return;lastStatusContent=signature;previews.removeAllViews();
       JSONArray requests=state.optJSONArray("requests");if(requests==null)return;
-      int shown=0;
-      for(int i=0;i<requests.length()&&shown<5;i++){
-        JSONObject request=requests.getJSONObject(i);if(!selected.equals(request.optString("profile_id")))continue;shown++;
+      LinearLayout older=NativeFlow.column(this);int ready=0;
+      for(int i=0;i<requests.length()&&ready<5;i++){
+        JSONObject request=requests.getJSONObject(i);if(!selected.equals(request.optString("profile_id")))continue;
         String stage=request.optString("status");
         if(stage.equals("draft_ready")&&request.has("preview")){
-          JSONObject preview=request.getJSONObject("preview");Button open=button(preview.getJSONObject("content").getString("name")+" · Entwurf ansehen",()->preview(preview));previews.addView(open,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(previews,8);
+          JSONObject preview=request.getJSONObject("preview");String stamp=draftDate(request);LinearLayout target=ready++==0?previews:older;
+          target.addView(label((ready==1?"Zuletzt erstellt · ":"Gespeichert · ")+stamp+" · "+preview.getJSONObject("content").optInt("duration_minutes")+" min"));
+          target.addView(label(preview.getJSONObject("content").getString("name")));
+          Button open=button("Prüfen & im Kalender planen",()->preview(preview));target.addView(open,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(target,8);
         }
       }
-    }catch(Exception unavailable){connected=false;connection.setText("Offline · Wunsch bleibt lokal");refreshProgress(new JSONArray());}
+      if(ready>1)previews.addView(ImportPreview.disclosure(this,"Ältere Entwürfe ("+(ready-1)+")",older));
+    }catch(Exception unavailable){connected=false;connection.setText("Rechner-Helfer nicht verbunden");refreshProgress(new JSONArray());}
   }
+  String draftDate(JSONObject row){try{java.time.ZonedDateTime date=row.has("generated_at")?java.time.OffsetDateTime.parse(row.getString("generated_at")).atZoneSameInstant(java.time.ZoneId.of("Europe/Berlin")):java.time.Instant.ofEpochSecond(row.getLong("requested_at_epoch")).atZone(java.time.ZoneId.of("Europe/Berlin"));return date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM., HH:mm"));}catch(Exception absent){return "Datum unbekannt";}}
   void refreshProgress(JSONArray requests){
+    if(submit==null)return;
     try{
       String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
       if(!selected.equals(progressProfile)){status.setText("");progressProfile=selected;}
@@ -222,7 +235,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       }else if(requests!=null){
         for(int i=0;i<requests.length();i++){JSONObject row=requests.getJSONObject(i);if(!selected.equals(row.optString("profile_id")))continue;
           String stage=row.optString("status");
-          String message="draft_ready".equals(stage)?"Dein Entwurf ist bereit · über „Entwurf ansehen“ prüfen.":PlanningProgress.finished(stage)?"Erstellung nicht abgeschlossen: "+row.optString("message","Bitte Auswahl oder Anmeldung prüfen und bei Bedarf neu anfordern."):"";
+          String message="draft_ready".equals(stage)?"Gespeicherter Entwurf · prüfen, Gewichte bestätigen und im Kalender planen.":PlanningProgress.finished(stage)?"Erstellung nicht abgeschlossen: "+row.optString("message","Bitte Auswahl oder Anmeldung prüfen und bei Bedarf neu anfordern."):"";
           if(!message.contentEquals(status.getText()))status.setText(message);
           break;
         }
@@ -230,9 +243,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     }catch(Exception failure){progressUnreadable=true;status.setText("Anfragestatus nicht lesbar · bitte Ansicht erneut öffnen. Keine weitere Anfrage gesendet.");}
     boolean authorizing=ownerGate!=null&&(ownerGate.busy||(ownerGate.dialog!=null&&ownerGate.dialog.isShowing()));
     boolean waiting=pendingRequest!=null;
-    submit.setEnabled(!saving&&!waiting&&!authorizing&&!progressUnreadable);
+    submit.setEnabled(connected&&bindingFresh&&!saving&&!waiting&&!authorizing&&!progressUnreadable);
     submit.setAlpha(submit.isEnabled()?1f:.55f);
-    submit.setText(waiting?"Entwurf wird erstellt …":authorizing?"Anfrage bestätigen …":connected?"Entwurf erstellen  →":"Wunsch lokal speichern");
+    submit.setText(waiting?"Entwurf wird erstellt …":authorizing?"Anfrage bestätigen …":"Neuen Entwurf erstellen  →");
     progress.setVisibility(waiting?View.VISIBLE:View.GONE);progress.setContentDescription(waiting?PlanningProgress.label(pendingRequest.optString("status"),connected):"");
     if(waiting&&!connected)connection.setText("Verbindung unterbrochen · Anfrage bleibt erhalten");
   }
@@ -245,6 +258,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   }
   void save(){
     refreshProgress(store.planningRequests());
+    JSONObject active=activeStore.current();
+    if(active==null||!active.optString("profile_id").equals(boundProfile)){bindingFresh=false;status.setText("Speediance-Profil muss erneut bestätigt werden. Bitte kurz warten.");refreshProgress(store.planningRequests());return;}
+    if(!connected){status.setText("Rechner-Helfer ist nicht verbunden. Ein neuer Entwurf kann gerade nicht erstellt werden.");return;}
     if(saving||pendingRequest!=null||progressUnreadable)return;
     try {
       JSONObject target=adults.getJSONObject(profile.getSelectedItemPosition()),options=options();

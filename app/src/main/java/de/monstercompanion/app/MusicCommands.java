@@ -10,17 +10,7 @@ public final class MusicCommands {
 
   public static String run(Context c, String action) {
     AudioManager audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-    if (action.equals("open")) {
-      Intent i = c.getPackageManager().getLaunchIntentForPackage("com.spotify.music");
-      if (i == null) return "Spotify ist noch nicht installiert";
-      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-      try {
-        c.startActivity(i);
-        return "Spotify-Start angefordert";
-      } catch (RuntimeException e) {
-        return "Spotify lässt sich gerade nicht öffnen";
-      }
-    }
+    if (action.equals("open")) return SpotifyWrapper.controls(c);
     if (action.equals("up") || action.equals("down")) {
       int before = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
       audio.adjustStreamVolume(
@@ -31,6 +21,15 @@ public final class MusicCommands {
       return after == before
           ? "Medienlautstärke unverändert · Grenze oder feste Ausgabe"
           : "Medienlautstärke " + after + "/" + audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+    }
+    if(!action.equals("pause")){
+      org.json.JSONObject profile=new ActiveProfileStore(c).current();
+      if(profile==null)return "Speediance-Profil nicht bestätigt · Musik unverändert";
+      SpotifyControlStore wrapper=new SpotifyControlStore(c);String pid=profile.optString("profile_id");
+      if(!wrapper.ready(pid)){
+        try{wrapper.request(pid,action,true);return "Spotify-Konto wird geprüft · kurz warten";}
+        catch(Exception missing){return "Spotify-Konto noch nicht verbunden · Spotify-Steuerung öffnen";}
+      }
     }
     int key =
         action.equals("play_pause")

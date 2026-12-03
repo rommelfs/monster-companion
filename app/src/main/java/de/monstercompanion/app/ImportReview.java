@@ -41,28 +41,30 @@ final class ImportReview {
     submit=NativeFlow.button(activity,"Übernehmen & im Kalender planen",true,()->send());submit.setEnabled(false);submit.setAlpha(.55f);box.addView(submit,new LinearLayout.LayoutParams(-1,NativeFlow.dp(activity,52)));return box;
   }
   void chooseDate(){java.time.LocalDate current=java.time.LocalDate.parse(date);DatePickerDialog picker=new DatePickerDialog(activity,(v,y,m,d)->{date=java.time.LocalDate.of(y,m+1,d).toString();day.setText("Kalender: "+date);remember();if(calendarCaption!=null)calendarCaption.setText("Kalenderziel: "+preview.optString("profile_label")+" · "+date);reviewed.setChecked(false);refresh();},current.getYear(),current.getMonthValue()-1,current.getDayOfMonth());picker.getDatePicker().setMinDate(java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).atStartOfDay(java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli());picker.getDatePicker().setMaxDate(java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).plusDays(365).atStartOfDay(java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli());picker.show();}
-  boolean valid(){if(reviewed==null||!reviewed.isChecked())return false;try{java.time.LocalDate d=java.time.LocalDate.parse(date),today=java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"));if(d.isBefore(today)||d.isAfter(today.plusDays(365)))return false;for(String p:weights.keySet()){ImportRequestStore.weight(weights.get(p).getText().toString());if(!checks.get(p).isChecked())return false;}return preview.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;}catch(Exception invalid){return false;}}
+  boolean valid(){if(!source.optBoolean("eligible"))return false;if(reviewed==null||!reviewed.isChecked())return false;try{java.time.LocalDate d=java.time.LocalDate.parse(date),today=java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"));if(d.isBefore(today)||d.isAfter(today.plusDays(365)))return false;for(String p:weights.keySet()){ImportRequestStore.weight(weights.get(p).getText().toString());if(!checks.get(p).isChecked())return false;}return preview.optLong("expires_at_epoch",0)>System.currentTimeMillis()/1000;}catch(Exception invalid){return false;}}
   void refresh(){
     if(submit==null||closed)return;
     try{
       if(submitting&&gate.dialog!=null&&!gate.dialog.isShowing()&&!gate.busy)submitting=false;
+      JSONObject active=new ActiveProfileStore(store.context).current();boolean accountMatches=active!=null&&source.optString("profile_id").equals(active.optString("profile_id"));
       JSONObject remote=store.remote(source),local=store.local(source);if(remote==null)remote=preview.optJSONObject("transfer");
       String state=remote==null?(local==null?"idle":"queued"):remote.optString("status");
       JSONObject result=remote==null?null:remote.optJSONObject("result");
       boolean busy=submitting||state.equals("queued")||state.equals("importing")||state.equals("booking");boolean complete=state.equals("completed")&&result!=null&&result.optBoolean("reservation_verified"),reconcile=state.equals("needs_reconciliation")||(state.equals("completed")&&!complete);
       boolean locked=busy||complete||reconcile;
       for(View v:controls)v.setEnabled(!locked);
-      boolean enabled=!submitting&&(reconcile||(!complete&&!busy&&valid()));submit.setEnabled(enabled);submit.setAlpha(enabled?1f:.55f);progress.setVisibility(busy?View.VISIBLE:View.GONE);
+      boolean enabled=accountMatches&&!submitting&&(reconcile||(!complete&&!busy&&valid()));submit.setEnabled(enabled);submit.setAlpha(enabled?1f:.55f);progress.setVisibility(busy?View.VISIBLE:View.GONE);
       submit.setText(complete?"Im Kalender gespeichert":reconcile?"Übernahme erneut prüfen":busy?"Wird übernommen …":"Übernehmen & im Kalender planen");
       String text=complete?"Vorlage und Kalendereintrag wurden zurückgelesen. Kein Training gestartet.":reconcile?"Die Übernahme ist noch nicht bestätigt. Bitte prüfen; es wird nicht blind erneut gespeichert.":state.equals("booking")?"Vorlage geprüft · Kalendereintrag wird gespeichert und kontrolliert …":busy?"Bestätigung gespeichert · Vorlage wird übertragen und kontrolliert …":state.equals("rejected")?"Die Profil- oder Gewichtsdaten passen nicht mehr. Bitte Vorschau neu öffnen.":"Gewichte in kg wie am Gym Monster · Standardmodus · 0,5-kg-Schritte";
       if(complete)text="Im Kalender: "+result.optString("date")+" · Speediance: "+result.optInt("native_duration_minutes")+" Min · Version "+result.optInt("confirmed_version")+". Kein Training gestartet.";
       if(busy&&!store.connected())text="Verbindung unterbrochen · Bestätigung bleibt gespeichert. Keine zweite Übernahme senden.";
       if(state.equals("rejected")&&remote!=null&&"import_date_expired".equals(remote.optString("error")))text="Das Kalenderdatum ist vergangen. Bitte ein aktuelles Datum wählen und erneut bestätigen.";
       if(!busy&&!complete&&!reconcile&&errorText!=null)text=errorText;
+      if(!complete&&!busy&&!accountMatches)text="Angemeldetes Speediance-Profil wird geprüft. Rechner-Helfer muss erreichbar sein.";
       if(!text.contentEquals(status.getText()))status.setText(text);if(local!=null&&!complete)store.export();
     }catch(Exception error){submit.setEnabled(false);status.setText("Übernahmestatus nicht lesbar. Bitte Ansicht erneut öffnen.");}
   }
-  void send(){if(submitting||closed)return;errorText=null;try{
+  void send(){if(submitting||closed)return;errorText=null;try{JSONObject active=new ActiveProfileStore(store.context).current();if(active==null||!source.optString("profile_id").equals(active.optString("profile_id"))){errorText="Speediance-Profil hat gewechselt oder ist nicht bestätigt.";refresh();return;}
     JSONObject remote=store.remote(source);boolean retry=remote!=null&&"needs_reconciliation".equals(remote.optString("status"));if(!retry&&!valid())return;
     JSONObject values=new JSONObject();if(!retry)for(String p:weights.keySet())values.put(p,ImportRequestStore.weight(weights.get(p).getText().toString()));submitting=true;refresh();
     gate.requestImport(()->{try{if(retry)store.reconcile(source,parent);else store.enqueue(source,values,date,parent);}finally{submitting=false;refresh();}});

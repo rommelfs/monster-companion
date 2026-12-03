@@ -1,0 +1,21 @@
+{
+  "version": "0.12.0",
+  "date": "2026-12-03",
+  "python_tests": 216,
+  "android_local_tests": 12,
+  "device_isolated_checks": 115,
+  "apk_installed": true,
+  "native_active_adult_binding_verified": true,
+  "profile_picker_removed": true,
+  "training_dialog_close_verified": true,
+  "import_preview_calendar_action_visible": true,
+  "compact_music_window_verified": true,
+  "native_spotify_current_adult_account_verified": true,
+  "automatic_return_to_compact_controls_verified": true,
+  "overlay_home_return_verified": true,
+  "child_spotify_switch_live_tested": false,
+  "second_adult_spotify_login_pending": true,
+  "model_calls": 0,
+  "calendar_writes": 0,
+  "training_started": false
+}

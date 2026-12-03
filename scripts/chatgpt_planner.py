@@ -232,9 +232,11 @@ def request_status(store):
     exists=store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_drafts'").fetchone()
     for row in store.db.execute('SELECT request_id,profile_id,status,payload FROM workout_requests ORDER BY received_at DESC LIMIT 100'):
         result={key:row[key] for key in ('request_id','profile_id','status')}
+        result['requested_at_epoch']=json.loads(row['payload'])['created_at_epoch']
         if exists:
-            link=store.db.execute('SELECT plan_id,version FROM ai_drafts WHERE request_id=?',(row['request_id'],)).fetchone()
+            link=store.db.execute('SELECT plan_id,version,generated_at FROM ai_drafts WHERE request_id=?',(row['request_id'],)).fetchone()
             if link:
+                result['generated_at']=link['generated_at']
                 plan=store.plan(row['profile_id'],link[0],link[1])
                 # No child draft details leave the protected parent review path.
                 if store.profile(row['profile_id'])['role']=='adult':

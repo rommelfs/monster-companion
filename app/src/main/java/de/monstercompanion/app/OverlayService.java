@@ -195,7 +195,7 @@ public class OverlayService extends Service {
       ControlIcon grip = icon(dock, "grip", "Overlay verschieben", 12, () -> {});
       drag(grip, () -> {});
       mic = icon(dock, "mic", "Mikrofon starten oder Aufnahme beenden", 40, () -> listen());
-      icon(dock, "previous", "Vorheriger Titel", 36, () -> media("previous"));
+      icon(dock, "home", "Zurück zu Speediance", 36, () -> showStatus(SpeedianceNavigation.open(this),true));
       icon(dock, "play_pause", "Spotify Wiedergabe oder Pause", 44, () -> media("play_pause"));
       icon(dock, "next", "Nächster Titel", 36, () -> media("next"));
       ControlIcon more =
@@ -278,13 +278,13 @@ public class OverlayService extends Service {
       details.addView(microphoneStatus);
       LinearLayout links = new LinearLayout(this);
       details.addView(links);
-      smallButton(links, "Spotify öffnen", () -> media("open"));
+      smallButton(links, "Spotify-Steuerung", () -> media("open"));
       smallButton(
           links, "Bildschirm drehen", () -> execute(CommandParser.parse("Bildschirm drehen"), ""));
       TextView workout = text("Training zusammenstellen", 12, 0xffb6ccc2);
       workout.setPadding(dp(7), dp(12), dp(7), dp(8));
-      workout.setOnClickListener(v -> startActivity(new android.content.Intent(this, WorkoutRequestActivity.class)
-          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
+      workout.setOnClickListener(v -> {SpeedianceNavigation.open(this);startActivity(new android.content.Intent(this, WorkoutRequestActivity.class)
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));});
       details.addView(workout);
       TextView family = text("Familientraining öffnen", 12, 0xffb6ccc2);
       family.setPadding(dp(7), dp(12), dp(7), dp(8));

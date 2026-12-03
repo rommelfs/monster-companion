@@ -18,6 +18,7 @@ final class ImportReviewChecks {
     checks=0;ParentStore parent=new ParentStore(context,namespace+"-owner");ImportRequestStore store=new ImportRequestStore(context,namespace);WorkoutRequestActivity activity=null;
     JSONObject source=new JSONObject().put("profile_id",UUID.randomUUID().toString()).put("plan_id",UUID.randomUUID().toString()).put("version",1).put("role","adult").put("eligible",true)
         .put("content_hash",new String(new char[64]).replace('\0','a')).put("constraints_hash",new String(new char[64]).replace('\0','b')).put("configuration_hash",new String(new char[64]).replace('\0','c'));
+    ParentStore.write(new File(context.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",source.getString("profile_id")).put("role","adult").put("observed_at_epoch",System.currentTimeMillis()/1000).put("expires_at_epoch",System.currentTimeMillis()/1000+18).toString());
     String draftKey=source.getString("profile_id")+source.getString("plan_id")+1+source.getString("content_hash")+source.getString("constraints_hash")+source.getString("configuration_hash");
     SharedPreferences prefs=context.getSharedPreferences(WorkoutRequestActivity.class.getSimpleName(),0);String oldProfile=prefs.getString("profile_id",null);
     try {

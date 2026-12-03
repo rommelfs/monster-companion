@@ -49,7 +49,8 @@ final class WorkoutProgressChecks {
       instrumentation.runOnMainSync(()->{try{
         a.store=store;a.parent=parent;a.ownerGate=new OwnerGate(a,parent);
         a.view=new JSONObject().put("owner_profile_id",profile.getString("profile_id")).put("expires_at_epoch",System.currentTimeMillis()/1000+3600).put("profiles",new JSONArray().put(profile));
-        a.render();
+        ParentStore.write(new File(context.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",profile.getString("profile_id")).put("role","adult").put("observed_at_epoch",System.currentTimeMillis()/1000).put("expires_at_epoch",System.currentTimeMillis()/1000+18).toString());
+        a.activeStore=new ActiveProfileStore(context);a.render();
         ok(!a.submit.isEnabled()&&a.submit.getAlpha()<1f&&a.progress.getVisibility()==View.VISIBLE&&a.progress.isIndeterminate(),"reopened real form dims and disables button and displays animated progress");
         a.save();a.submit.performClick();ok(store.requests().length()==1,"repeated real button activation cannot enqueue again");
         publish(context,status(profile,null,""));a.refreshPlanning();
@@ -58,7 +59,7 @@ final class WorkoutProgressChecks {
         ok(!a.submit.isEnabled()&&a.status.getText().toString().contains("Verbindung unterbrochen"),"disconnection preserves lock and explains wait");
         publish(context,status(profile,request,"draft_ready"));a.refreshPlanning();
         ok(a.submit.isEnabled()&&a.submit.getAlpha()==1f&&a.progress.getVisibility()==View.GONE,"completed request hides progress and permits new draft");
-        ok(a.status.getText().toString().contains("bereit"),"completion is explicit");
+        ok(a.status.getText().toString().contains("im Kalender planen"),"completion is explicit");
         ok(new WorkoutRequestStore(context,namespace).pending(profile.getString("profile_id"),new JSONArray())==null,"completed request stays completed across reopen and absent status");
         JSONObject second=store.enqueue(profile,options,parent);publish(context,status(profile,second,"error"));a.refreshPlanning();
         ok(a.submit.isEnabled()&&store.pending(profile.getString("profile_id"),store.planningRequests())==null,"error releases pending request");
@@ -69,7 +70,7 @@ final class WorkoutProgressChecks {
         ok(a.submit.isEnabled(),"expired authorization allows new explicit request");
         store.enqueue(profile,options);ok(store.pending(profile.getString("profile_id"),new JSONArray())==null,"unsigned offline wish has no false generation progress");
       }catch(Throwable error){failure[0]=error;}});
-      if(failure[0]!=null)throw new AssertionError("Workout progress UI",failure[0]);
+      if(failure[0]!=null)throw new AssertionError("Workout progress UI: "+failure[0].getClass().getSimpleName()+": "+failure[0].getMessage(),failure[0]);
       return checks;
     }finally{
       if(activity!=null){final WorkoutRequestActivity a=activity;instrumentation.runOnMainSync(()->a.finish());}

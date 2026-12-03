@@ -28,6 +28,7 @@ public class ImportReviewLocalTest {
     controller=Robolectric.buildActivity(WorkoutRequestActivity.class);activity=controller.get();activity.setTheme(android.R.style.Theme_Material_Dialog_NoActionBar);controller.create().start().resume().visible();Shadows.shadowOf(Looper.getMainLooper()).idle();
     store=new ImportRequestStore(activity,"local-ui-"+UUID.randomUUID());parent=new ParentStore(activity,"local-parent-"+UUID.randomUUID());
     source=new JSONObject().put("profile_id",pid).put("plan_id",UUID.randomUUID().toString()).put("version",1).put("content_hash","a").put("constraints_hash","b").put("configuration_hash","c").put("eligible",true).put("role","adult");
+    activeBinding(pid);
     JSONArray exercises=new JSONArray();for(int i=1;i<=3;i++)exercises.put(new JSONObject().put("movement_id",900000000000100L+i).put("title","Beispielübung "+i).put("sets",2).put("repetitions",6).put("rest_seconds",30).put("phase","main"));
     model=ImportPreview.fromPlan(new JSONObject().put("version",1).put("content",new JSONObject().put("name","Beispieltraining").put("duration_minutes",45).put("exercises",exercises)),"Beispielprofil",false,false,System.currentTimeMillis()/1000+3600).put("import_review",source);
     model.getJSONArray("exercises").getJSONObject(0).put("load",new JSONObject().put("status","history_reference").put("weight_kg",8).put("source_date","2026-01-01").put("side_count",1));
@@ -132,6 +133,27 @@ public class ImportReviewLocalTest {
     try{MainActivity main=setup.get();setupButton(main.findViewById(android.R.id.content),"Overlay starten").performClick();Assert.assertFalse(main.isFinishing());Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
       Button close=setupButton(main.findViewById(android.R.id.content),"×");Assert.assertEquals("Einrichtung schließen",close.getContentDescription().toString());close.performClick();Assert.assertTrue(main.isFinishing());
     }finally{setup.pause().stop().destroy();}
+  }
+
+  void activeBinding(String pid)throws Exception{ParentStore.write(new File(activity.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",pid).put("role","adult").put("observed_at_epoch",System.currentTimeMillis()/1000).put("expires_at_epoch",System.currentTimeMillis()/1000+18).toString());}
+  @Test public void loggedInProfileOverridesSavedChoiceAndSwitchClearsForm()throws Exception {
+    String sascha=source.getString("profile_id"),daniela=UUID.randomUUID().toString();
+    activity.view=new JSONObject().put("owner_profile_id",daniela).put("expires_at_epoch",System.currentTimeMillis()/1000+3600).put("profiles",new JSONArray().put(new JSONObject().put("profile_id",daniela).put("display_name","Daniela").put("role","adult")).put(new JSONObject().put("profile_id",sascha).put("display_name","Sascha").put("role","adult")));
+    activity.getPreferences(0).edit().putString("profile_id",daniela).commit();activity.activeStore=new ActiveProfileStore(activity);activeBinding(sascha);activity.render();
+    Assert.assertEquals(sascha,activity.boundProfile);Assert.assertEquals(1,activity.adults.length());Assert.assertNull(activity.profile.getParent());activity.notes.setText("Only Sascha");
+    activeBinding(daniela);ParentStore.write(new File(activity.getExternalFilesDir(null),"family-profiles.json"),activity.view.toString());activity.refreshBinding();
+    Assert.assertEquals(daniela,activity.boundProfile);Assert.assertEquals("",activity.notes.getText().toString());
+  }
+  @Test public void expiredNativeIdentityNeverFallsBackToOwner()throws Exception {
+    ParentStore.write(new File(activity.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",source.getString("profile_id")).put("observed_at_epoch",0).put("expires_at_epoch",0).toString());
+    activity.activeStore=new ActiveProfileStore(activity);activity.render();Assert.assertFalse(activity.bindingFresh);Assert.assertNull(activity.submit);
+  }
+  @Test public void changedAccountBlocksReviewedImport()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);editor.weights.get("2").setText("6");editor.checks.get("1").setChecked(true);editor.checks.get("2").setChecked(true);editor.reviewed.setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
+    activeBinding(UUID.randomUUID().toString());editor.refresh();Assert.assertFalse(editor.submit.isEnabled());editor.submit.performClick();Assert.assertEquals(0,store.requests().length());dialog.dismiss();
+  }
+  @Test public void spotifyOpenTargetsOwnCompactActivity()throws Exception {
+    String feedback=MusicCommands.run(activity,"open");android.content.Intent intent=Shadows.shadowOf(activity).getNextStartedActivity();Assert.assertNotNull(intent);Assert.assertEquals(MusicActivity.class.getName(),intent.getComponent().getClassName());Assert.assertTrue(feedback.contains("Steuerung"));
   }
 
 }

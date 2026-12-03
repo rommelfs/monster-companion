@@ -69,7 +69,7 @@ class GenerationTests(unittest.TestCase):
                 observed.append(self.store.db.execute('SELECT status FROM workout_requests WHERE request_id=?',(rid,)).fetchone()[0])
                 self.assertEqual(observed[-1],'generating')
                 if unavailable:raise ApiReadError('Synthetic missing history')
-            with patch.object(bridge,'ChatGPT',return_value=client),patch.object(bridge,'sync_device'),patch('history_weights.device_reader',return_value=object()),patch('history_weights.refresh_candidates'),patch('history_weights.refresh',side_effect=weights):
+            with patch('active_profile.device',return_value={'profile_id':signed['profile_id']}),patch.object(bridge,'ChatGPT',return_value=client),patch.object(bridge,'sync_device'),patch('history_weights.device_reader',return_value=object()),patch('history_weights.refresh_candidates'),patch('history_weights.refresh',side_effect=weights):
                 result=bridge.job(self.path,'synthetic-adb','synthetic-device',self.cap,rid)
             self.assertTrue(result['draft_ready']);self.assertEqual(observed,['generating'])
             self.assertEqual(self.store.db.execute('SELECT status FROM workout_requests WHERE request_id=?',(rid,)).fetchone()[0],'draft_ready')

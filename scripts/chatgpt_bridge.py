@@ -60,6 +60,7 @@ def code(error):
 
 
 def friendly(value):
+    if value=='active_speediance_profile_changed':return 'Speediance-Benutzer hat gewechselt. Bitte den Dialog neu öffnen.'
     if value.startswith('owner_authorization'):return 'Bitte eine neue Anfrage mit deiner PIN bestätigen.'
     if value in ('sign_in_required','http_401','registration_mismatch'):return 'ChatGPT bitte am Rechner erneut anmelden.'
     if 'usage' in value:return 'ChatGPT-Nutzungslimit erreicht. Bitte Nutzung verwalten.'
@@ -76,6 +77,8 @@ def job(db_path,adb_path,serial,key,request_id):
     try:
         request=store.db.execute('SELECT profile_id,payload FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
         if not request:raise FamilyError('unknown_workout_request')
+        from active_profile import device as active_device
+        if active_device(store,adb_path,serial)['profile_id']!=request['profile_id']:raise FamilyError('active_speediance_profile_changed')
         def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat(),profile_id=request['profile_id'])
         refresh()
         from history_weights import device_reader,refresh_candidates,refresh as refresh_weights
@@ -101,6 +104,20 @@ def job(db_path,adb_path,serial,key,request_id):
     finally:store.close()
 
 
+def prepare_profile(db_path,adb_path,serial,pid):
+    store=FamilyStore(db_path)
+    try:
+        sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat(),profile_id=pid)
+        if store.profile(pid)['role']=='adult' and store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_drafts'").fetchone():
+            latest=store.db.execute("SELECT d.plan_id,d.version FROM ai_drafts d JOIN workout_requests r ON d.request_id=r.request_id WHERE r.profile_id=? AND r.status='draft_ready' ORDER BY d.generated_at DESC LIMIT 1",(pid,)).fetchone()
+            if latest:
+                from history_weights import refresh_device
+                refresh_device(store,pid,latest['plan_id'],latest['version'],adb_path,serial)
+        return {'profile_preview_refresh':'ready','model_calls':0}
+    except (FamilyError,ApiReadError,OSError,TimeoutError):return {'profile_preview_refresh':'unavailable','model_calls':0}
+    finally:store.close()
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',required=True);p.add_argument('--owner-key',type=Path,required=True)
     p.add_argument('--db',type=Path,default=Path('diagnostics/family/family.sqlite'));p.add_argument('--adb',default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
@@ -113,6 +130,9 @@ def main():
     key=args.owner_key.read_text().strip();store=FamilyStore(args.db);store._owner(key);store._parent_device()
     from adult_imports import tables as import_tables,accept as import_accept,run as import_job
     import_tables(store)
+    from spotify_wrapper import tables as spotify_tables,accept as spotify_accept,run as spotify_job,state as spotify_state
+    spotify_tables(store)
+    with store.db:store.db.execute("UPDATE spotify_requests SET status='blocked',error='spotify_operation_interrupted' WHERE status='preparing'")
     with store.db:store.db.execute("UPDATE adult_imports SET status='queued' WHERE status IN ('importing','booking')")
     store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
     # Interrupted paid calls are never automatically repeated after a worker restart.
@@ -122,7 +142,7 @@ def main():
             store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('error',row[0]))
             store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(row[0],'generation_interrupted'))
     adb=[args.adb,'-s',args.serial];client=ChatGPT();last='';future=None
-    started_at=time.time()
+    started_at=time.time();active_checked=0;active_prepared=set()
     atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
     print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -132,6 +152,15 @@ def main():
                 if stop_file.exists() and json.loads(stop_file.read_text()).get('at',0)>=started_at:break
                 try:
                     if future is not None and future.done():print(json.dumps(future.result()),flush=True);future=None
+                    if time.monotonic()-active_checked>=6:
+                        from active_profile import device as active_device
+                        try:active=active_device(store,args.adb,args.serial)
+                        except Exception:active={'status':'unavailable','observed_at_epoch':int(time.time()),'expires_at_epoch':0}
+                        publish(adb,'active-profile.json',active);active_checked=time.monotonic()
+                        if active.get('status')=='bound' and active['profile_id'] not in active_prepared and future is None:
+                            active_prepared.add(active['profile_id'])
+                            future=executor.submit(prepare_profile,args.db,args.adb,args.serial,active['profile_id'])
+
                     incoming=adb_read(adb,'workout-requests.json')
                     if incoming is not None:store.import_workout_requests(incoming,key)
                     # No plan-generation call can import or forge an approval. Only authenticated user receipts are accepted.
@@ -139,13 +168,23 @@ def main():
                     if approvals is not None:store.import_parent_receipts(approvals,key)
                     policy=adb_read(adb,'family-policy.json')
                     if policy is not None:store.import_family_policy(policy,key)
+                    music=adb_read(adb,'spotify-requests.json')
+                    if music is not None:spotify_accept(store,music,key)
+                    publish(adb,'spotify-status.json',spotify_state(store))
+                    if future is None:
+                        music=store.db.execute("SELECT request_id FROM spotify_requests WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
+                        if music:
+                            with store.db:store.db.execute("UPDATE spotify_requests SET status='preparing' WHERE request_id=?",(music['request_id'],))
+                            future=executor.submit(spotify_job,args.db,args.adb,args.serial,key,music['request_id'])
                     transfers=adb_read(adb,'import-requests.json')
                     if transfers is not None:import_accept(store,transfers,key)
                     if future is None:
                         transfer=store.db.execute("SELECT request_id FROM adult_imports WHERE status='queued' ORDER BY updated_at LIMIT 1").fetchone()
                         if transfer is not None:
+                            from active_profile import device as active_device
+                            current_native_profile=active_device(store,args.adb,args.serial)['profile_id']
                             with store.db:store.db.execute("UPDATE adult_imports SET status='importing' WHERE request_id=?",(transfer['request_id'],))
-                            future=executor.submit(import_job,args.db,args.adb,args.serial,key,transfer['request_id'])
+                            future=executor.submit(import_job,args.db,args.adb,args.serial,key,transfer['request_id'],active_profile_id=current_native_profile)
                     if future is None and client.status()['using_chatgpt_plan']:
                         for row in store.db.execute("SELECT request_id,payload FROM workout_requests WHERE status IN ('awaiting_planning','awaiting_context') ORDER BY received_at"):
                             request=json.loads(row['payload'])

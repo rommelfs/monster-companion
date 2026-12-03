@@ -61,6 +61,8 @@ final class ControlIcon extends View {
         p.setStyle(Paint.Style.FILL);
         canvas.drawCircle(9, -9, 2.5f, p);
       }
+    } else if (icon.equals("home")) {
+      Path path=new Path();path.moveTo(-9,-1);path.lineTo(0,-9);path.lineTo(9,-1);canvas.drawPath(path,p);canvas.drawRect(-6,-1,6,9,p);canvas.drawRect(-2,3,2,9,p);
     } else if (icon.equals("previous") || icon.equals("next")) {
       if (icon.equals("previous")) canvas.scale(-1, 1);
       Path path = new Path();

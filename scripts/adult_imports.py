@@ -119,7 +119,7 @@ def accept(store,envelopes,capability):
     return count
 
 
-def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/automatic')):
+def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/automatic'),*,active_profile_id=None):
     from history_weights import device_reader,current as historical
     from calendar_delivery import prepare as calendar_intent,book_once
     store=FamilyStore(db_path);tables(store)
@@ -132,6 +132,7 @@ def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/au
         if not row:raise FamilyError('unknown_import_request')
         if row['status']=='completed':return {'import_completed':True,'reused':True}
         if row['status']=='rejected':return {'import_completed':False,'error':row['error'],'training_started':False}
+        if active_profile_id is not None and row['profile_id']!=active_profile_id:raise FamilyError('active_speediance_profile_changed')
         req=json.loads(row['payload']);src=req['review'];pid=src['profile_id'];source=store.plan(pid,src['plan_id'],src['version'])
         if source['content_hash']!=src['content_hash'] or store.profile(pid)['role']!='adult':raise FamilyError('import_review_outdated')
         stage('importing');reader=device_reader(store,pid,adb_path,serial)

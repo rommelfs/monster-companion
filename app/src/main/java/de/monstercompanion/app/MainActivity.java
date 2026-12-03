@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
   @Override
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    if(getIntent().getBooleanExtra("open_music_controls",false)){startActivity(new Intent(this,MusicActivity.class));finish();return;}
     LinearLayout body = new LinearLayout(this);
     body.setOrientation(LinearLayout.VERTICAL);
     body.setPadding(dp(24), dp(32), dp(24), dp(24));
@@ -93,7 +94,7 @@ public class MainActivity extends Activity {
           finish();
         });
     button(body, "Spotify öffnen", () -> state.setText(MusicCommands.run(this, "open")));
-    button(body, "Training zusammenstellen", () -> startActivity(new Intent(this, WorkoutRequestActivity.class)));
+    button(body, "Training zusammenstellen", () -> {SpeedianceNavigation.open(this);startActivity(new Intent(this, WorkoutRequestActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));finish();});
     button(body, "Familientraining", () -> startActivity(new Intent(this, FamilyActivity.class)));
     button(
         body,
@@ -124,6 +125,8 @@ public class MainActivity extends Activity {
     if (android.os.Build.VERSION.SDK_INT >= 31) p.add("android.permission.BLUETOOTH_CONNECT");
     requestPermissions(p.toArray(new String[0]), 1);
   }
+
+  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("open_music_controls",false)){startActivity(new Intent(this,MusicActivity.class));finish();}}
 
   @Override
   public void onResume() {

@@ -220,6 +220,12 @@ final class ParentStore {
   JSONObject signImport(JSONObject request) throws Exception {
     return signRequest("adult_plan_import",request);
   }
+  JSONObject signMusic(JSONObject request) throws Exception {
+    if(!paired())throw new SecurityException("Gerät nicht gekoppelt.");
+    long now=System.currentTimeMillis()/1000;
+    JSONObject claim=new JSONObject().put("purpose","spotify_account_prepare").put("device_id",state().getString("device_id")).put("request",new JSONObject(request.toString())).put("issued_at_epoch",now).put("expires_at_epoch",now+120);
+    String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));
+  }
   JSONObject signRequest(String purpose,JSONObject request) throws Exception {
     if(pinRequired())require();
     if(!paired())throw new SecurityException("Gerät nicht gekoppelt.");

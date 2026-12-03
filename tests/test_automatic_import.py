@@ -118,6 +118,13 @@ class AutomaticImportTests(unittest.TestCase):
         with self.assertRaises(FamilyError):transfers.accept(self.store,[self.envelope(req)],self.cap)
 
 
+    def test_native_account_mismatch_rejects_before_manufacturer_reads_or_writes(self):
+        req=self.request(101);transfers.accept(self.store,[self.envelope(req)],self.cap)
+        with patch('history_weights.device_reader') as reader:
+            result=transfers.run(self.path,'fake-adb','fake-device',self.cap,req['request_id'],self.root/'transfers',active_profile_id=self.ids[102]);reader.assert_not_called()
+        self.assertEqual(result['error'],'active_speediance_profile_changed')
+
+
 class NativePayloadTests(unittest.TestCase):
     def test_odd_side_seconds_preserve_requested_total(self):
         content=self.content(True);content['exercises'][0]['duration_seconds']=45
