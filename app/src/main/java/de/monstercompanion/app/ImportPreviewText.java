@@ -11,8 +11,8 @@ final class ImportPreviewText {
     if("not_required".equals(status))return "Ohne Gerätegewicht";
     if("confirmed".equals(status)&&weight!=null&&Double.isFinite(weight)&&weight>0)return String.format(java.util.Locale.GERMAN,"%s kg · bestätigt",new java.math.BigDecimal(weight.toString()).stripTrailingZeros().toPlainString().replace('.',','));
     if("history_reference".equals(status)&&weight!=null&&Double.isFinite(weight)&&weight>0&&date!=null&&date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
-      return String.format(java.util.Locale.GERMAN,"%s kg · Verlauf %s · bestätigen",new java.math.BigDecimal(weight.toString()).stripTrailingZeros().toPlainString().replace('.',','),date);
-    return "Gewicht offen · bitte bestätigen";
+      return String.format(java.util.Locale.GERMAN,"%s kg · Verlauf %s · historische Referenz",new java.math.BigDecimal(weight.toString()).stripTrailingZeros().toPlainString().replace('.',','),date);
+    return "Gewicht offen · kg ergänzen";
   }
   static String phase(String phase){
     if("warm_up".equals(phase))return "Aufwärmen";

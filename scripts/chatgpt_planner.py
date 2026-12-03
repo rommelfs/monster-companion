@@ -80,6 +80,7 @@ def candidate_pool(store,ctx,options,limit=180,*,seed=None):
     groups=defaultdict(list)
     for item in ctx['snapshot']['catalog']:
         if store._issues(ctx,{'exercises':[{'movement_id':item['movement_id']}],'avoid_core':options.get('avoid_core',False)}):continue
+        if options.get('muscle_ids') and not set(item['main_muscle_ids'])&set(options['muscle_ids']):continue
         part=item.get('training_part_id');kind=options['kind']
         if kind in kinds and not set(item['main_muscle_ids'])&kinds[kind]:continue
         if kind=='upper_body' and part not in {11,12,13,16}:continue
@@ -206,7 +207,10 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
     if existing:return store.plan(pid,existing[0],existing[1])
     if ctx['blocking_reasons']:raise FamilyError('profile_context_requires_review')
     if (ctx['complaint_review'] or {}).get('mode')=='manual_plans_only':raise FamilyError('manual_plans_only')
-    options=request['options'];pool=candidate_pool(store,ctx,options,seed=request_id)
+    options=request['options']
+    known_muscles={i for e in ctx['snapshot']['catalog'] for i in (e.get('main_muscle_ids') or [])+(e.get('auxiliary_muscle_ids') or [])}
+    if set(options.get('muscle_ids',[]))-known_muscles:raise FamilyError('unknown_selected_muscle')
+    pool=candidate_pool(store,ctx,options,seed=request_id)
     if not pool:raise FamilyError('no_eligible_catalog_movements')
     content_input=model_input(store,ctx,options,pool)
     model,effort=model_policy(client.models(),model)

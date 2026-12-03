@@ -109,5 +109,11 @@ def display_context(store,pid):
         order += [r['kind'] for r in reversed(rows) if r['kind'] in allowed]
         if order:suggestion={'kind':order[0],'label':LABELS[order[0]],'basis':'history_rotation',
                              'note':'Nur Verlaufsrotation aus Trainingsnamen; Erholung und Einschränkungen prüfen.'}
-    return {'training_history':history,'muscle_display':normalized_muscles(snapshot.get('muscle_display')),
+    display=normalized_muscles(snapshot.get('muscle_display'))
+    known={r['muscle_config_id']:r for r in display['muscles']}
+    ids={i for e in snapshot['catalog'] for i in (e.get('main_muscle_ids') or [])+(e.get('auxiliary_muscle_ids') or [])}|set(known)
+    muscles=[{'muscle_config_id':i,'name':snapshot.get('muscle_catalog_names',{}).get(str(i)) or known.get(i,{}).get('name','Muskel '+str(i)),
+              'label_de':known.get(i,{}).get('label_de','Nicht verfügbar'),'state':known.get(i,{}).get('state','unknown'),
+              'excluded':i in ctx['excluded_muscle_ids'],'time_basis':'undated_server_snapshot'} for i in sorted(ids)]
+    return {'training_history':history,'muscle_display':display,'muscle_options':muscles,
             'fetched_at':snapshot.get('fetched_at'),'rotation_suggestion':suggestion}

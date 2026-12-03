@@ -56,6 +56,11 @@ class TrainingContextTests(unittest.TestCase):
         view=t.normalized_muscles(source);self.assertEqual(view['muscles'][0]['state'],'recovering');self.assertEqual(view['muscles'][1]['state'],'unknown')
         self.assertFalse(view['planning_usable']);self.assertEqual(view['freshness_status'],'unknown');self.assertIsNone(view['source_updated_at'])
         source['muscles'].append(source['muscles'][0]);self.assertEqual(t.normalized_muscles(source)['status'],'unavailable')
+    def test_picker_covers_catalog_muscles_with_freshness_and_exclusions(self):
+        data=fixtures.snapshot(101,muscles=[1]);data['muscle_freshness']={'status':'available','muscles':[{'muscle_config_id':1,'raw_status':3,'name':'Lats'}]}
+        data['muscle_catalog_names']={'2':'Brust'};self.store.sync(self.ids[101],data);out=t.display_context(self.store,self.ids[101]);rows={r['muscle_config_id']:r for r in out['muscle_options']}
+        self.assertEqual(rows[1]['label_de'],'Bereit');self.assertTrue(rows[1]['excluded']);self.assertEqual(rows[1]['time_basis'],'undated_server_snapshot')
+        self.assertTrue(any(r['state']=='unknown' for r in rows.values()));self.assertEqual(rows[2]['name'],'Brust')
     def test_legacy_snapshots_have_no_invented_history_or_muscle_states(self):
         view=t.display_context(self.store,self.ids[101]);self.assertEqual(view['training_history']['status'],'unavailable');self.assertEqual(view['muscle_display']['status'],'unavailable');self.assertIsNone(view['rotation_suggestion'])
     def test_model_only_gets_type_hints_not_personal_titles_or_muscle_codes(self):

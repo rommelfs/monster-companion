@@ -17,7 +17,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   ActiveProfileStore activeStore;String boundProfile="";boolean bindingFresh;
   Spinner profile,rest;
   Switch warm,cool,lowSetup;
-  EditText notes;
+  EditText notes;Button muscleSelect;final java.util.LinkedHashSet<Integer> selectedMuscles=new java.util.LinkedHashSet<>();
   TextView durationText,status,connection,historyText,muscleCaption,muscleExplanation;
   boolean muscleHintsExpanded,muscleReadFailed,historyHintsExpanded;
   TextView historyTitle,historyExplanation;
@@ -102,15 +102,16 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       String[] labels={"Push","Pull","Legs","Oberkörper","Core","Ganzkörper"};
       for(int row=0;row<2;row++){LinearLayout line=new LinearLayout(this);for(int col=0;col<3;col++){final int index=row*3+col;Button b=button(labels[index],()->{kindIndex=index;updateChoices();});b.setTextSize(14);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);kindButtons[index]=b;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);if(col>0)lp.setMargins(dp(6),0,0,0);line.addView(b,lp);}body.addView(line);NativeFlow.gap(body,6);}
       NativeFlow.gap(body,8);
+      notes=new EditText(this);notes.setTextColor(NativeFlow.TEXT);notes.setHintTextColor(NativeFlow.MUTED);notes.setHint("Heute etwas ruhiger, gerne mit Langhantel …");notes.setTextSize(16);notes.setGravity(Gravity.TOP);notes.setMinLines(2);notes.setMaxLines(6);notes.setBackground(NativeFlow.background(this,NativeFlow.FIELD,12));notes.setPadding(dp(12),dp(12),dp(12),dp(12));notes.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);notes.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});notes.setHint("Optional: Was möchtest du heute trainieren? …");notes.setContentDescription("Optionaler Trainingsfokus als Freitext");body.addView(notes,new LinearLayout.LayoutParams(-1,-2));
+      muscleSelect=button("Muskelgruppen wählen · optional",()->chooseMuscles());body.addView(muscleSelect,new LinearLayout.LayoutParams(-1,dp(48)));
+      body.addView(label("Profilausschlüsse gelten auch für Freitext und Muskelwahl."));
+      NativeFlow.gap(body,8);
       lowSetup=NativeFlow.toggle(this,"Wenig Umbau");
       LinearLayout preferenceRow=new LinearLayout(this);preferenceRow.setGravity(Gravity.CENTER_VERTICAL);preferenceRow.setOrientation(narrow?1:0);
       LinearLayout pauses=new LinearLayout(this);pauses.setGravity(Gravity.CENTER_VERTICAL);pauses.addView(NativeFlow.text(this,"Pause",14,NativeFlow.TEXT),new LinearLayout.LayoutParams(0,-2,1));
       String[] pauseNames=new String[WorkoutOptions.REST.length];for(int i=0;i<pauseNames.length;i++)pauseNames[i]=WorkoutOptions.REST[i]+" s";rest=spinner(pauseNames);rest.setContentDescription("Pause zwischen Sätzen");rest.setSelection(2);pauses.addView(rest,new LinearLayout.LayoutParams(dp(90),dp(48)));
       if(narrow){preferenceRow.addView(lowSetup,new LinearLayout.LayoutParams(-1,-2));NativeFlow.gap(preferenceRow,6);preferenceRow.addView(pauses,new LinearLayout.LayoutParams(-1,-2));}
       else{preferenceRow.addView(lowSetup,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(10),0,0,0);preferenceRow.addView(pauses,lp);}body.addView(preferenceRow);NativeFlow.gap(body,8);
-      LinearLayout extras=NativeFlow.column(this);extras.setVisibility(View.GONE);
-      Button expand=button("Weitere Wünsche  +",()->{});expand.setOnClickListener(v->{boolean show=extras.getVisibility()!=View.VISIBLE;extras.setVisibility(show?View.VISIBLE:View.GONE);expand.setText(show?"Weitere Wünsche  −":"Weitere Wünsche  +");expand.setSelected(show);expand.setContentDescription(show?"Weitere Trainingswünsche zuklappen":"Weitere Trainingswünsche aufklappen");});expand.setContentDescription("Weitere Trainingswünsche aufklappen");body.addView(expand,new LinearLayout.LayoutParams(-1,-2));
-      notes=new EditText(this);notes.setTextColor(NativeFlow.TEXT);notes.setHintTextColor(NativeFlow.MUTED);notes.setHint("Heute etwas ruhiger, gerne mit Langhantel …");notes.setTextSize(16);notes.setGravity(Gravity.TOP);notes.setMinLines(2);notes.setMaxLines(6);notes.setBackground(NativeFlow.background(this,NativeFlow.FIELD,12));notes.setPadding(dp(12),dp(12),dp(12),dp(12));notes.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);notes.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});extras.addView(notes,new LinearLayout.LayoutParams(-1,-2));extras.addView(label("Bitte keine Angaben über Kinder eingeben. Wünsche gelten nur für diesen Entwurf."));body.addView(extras);
       body.addView(label("Deine Profil-Ausschlüsse werden berücksichtigt."));
       previews=NativeFlow.column(this);body.addView(previews);NativeFlow.gap(body,8);
       status=label("");status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);status.setVisibility(View.GONE);status.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int a,int c,int f){}public void onTextChanged(CharSequence t,int start,int before,int count){status.setVisibility(t.length()==0?View.GONE:View.VISIBLE);status.setContentDescription(t);}public void afterTextChanged(android.text.Editable t){}});footer.addView(status);
@@ -139,7 +140,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       String id=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");JSONObject saved=store.defaults(id);
       duration=saved==null?30:saved.getInt("duration_minutes");warm.setChecked(saved==null||saved.getBoolean("warm_up"));cool.setChecked(saved==null||saved.getBoolean("cool_down"));lowSetup.setChecked(saved==null||saved.getBoolean("low_setup"));kindIndex=5;rest.setSelection(2);
       if(saved!=null){for(int i=0;i<WorkoutOptions.KINDS.length;i++)if(WorkoutOptions.KINDS[i].equals(saved.getString("kind")))kindIndex=i;for(int i=0;i<WorkoutOptions.REST.length;i++)if(WorkoutOptions.REST[i]==saved.getInt("rest_seconds"))rest.setSelection(i);}
-      notes.setText("");updateChoices();
+      notes.setText("");selectedMuscles.clear();if(saved!=null){JSONArray ids=saved.optJSONArray("muscle_ids");if(ids!=null)for(int i=0;i<ids.length();i++)selectedMuscles.add(ids.getInt(i));}muscleSelectionCaption();updateChoices();
     }catch(Exception unavailable){duration=30;kindIndex=5;warm.setChecked(true);cool.setChecked(true);lowSetup.setChecked(true);rest.setSelection(2);notes.setText("");updateChoices();}
     finally{updateTrainingContext();}
   }
@@ -190,10 +191,25 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       android.app.AlertDialog dialog=NativeFlow.builder(this).setTitle("Muskelbelastung · Speediance").setView(frame).setPositiveButton("Schließen",null).create();dialog.show();NativeFlow.decorate(dialog);
     }catch(Exception unavailable){status.setText("Muskelgrafik bitte nach dem nächsten Abgleich erneut öffnen.");}
   }
+  JSONArray muscleOptions(){try{JSONObject c=adults.getJSONObject(0).optJSONObject("training_context");JSONArray rows=c==null?null:c.optJSONArray("muscle_options");if(rows!=null)return rows;return lastMuscles==null?new JSONArray():lastMuscles.optJSONArray("muscles");}catch(Exception e){return new JSONArray();}}
+  void muscleSelectionCaption(){if(muscleSelect!=null)muscleSelect.setText(selectedMuscles.isEmpty()?"Muskelgruppen wählen · optional":"Muskelgruppen · "+selectedMuscles.size()+" ausgewählt");}
+  void chooseMuscles(){
+    final String account=boundProfile;final java.util.LinkedHashSet<Integer> chosen=new java.util.LinkedHashSet<>(selectedMuscles);LinearLayout body=NativeFlow.column(this);body.setPadding(dp(16),dp(8),dp(16),dp(8));
+    body.addView(label("Optionaler Fokus innerhalb der Trainingsart. Speediance-Status je Muskel · Messzeitpunkt unbekannt."));
+    JSONArray rows=muscleOptions();if(rows==null||rows.length()==0)body.addView(label("Muskelgruppen noch nicht abgeglichen. Bitte den Rechner-Helfer verbinden."));
+    if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;int id=row.optInt("muscle_config_id");if(id<=0)continue;boolean excluded=row.optBoolean("excluded");
+      LinearLayout line=NativeFlow.column(this);CheckBox choice=new CheckBox(this);choice.setText(row.optString("name","Muskel "+id));choice.setTextColor(NativeFlow.TEXT);choice.setMinHeight(dp(44));choice.setChecked(!excluded&&chosen.contains(id));choice.setEnabled(!excluded);if(excluded)chosen.remove(id);
+      choice.setOnCheckedChangeListener((v,on)->{if(on)chosen.add(id);else chosen.remove(id);});line.addView(choice);
+      String state=row.optString("state");int color=state.equals("ready")?0xff68c6aa:state.equals("recovering")?0xffe6c45a:state.equals("overload")?0xffe48276:NativeFlow.MUTED;
+      line.addView(NativeFlow.text(this,row.optString("label_de","Nicht verfügbar")+" · Zeitpunkt unbekannt"+(excluded?" · im Profil ausgeschlossen":""),12,color));body.addView(line);NativeFlow.rule(body);
+    }
+    ScrollView scroll=new ScrollView(this);scroll.addView(body);LinearLayout frame=NativeFlow.column(this);frame.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(440),(int)(getResources().getDisplayMetrics().heightPixels*.48))));
+    android.app.AlertDialog d=NativeFlow.builder(this).setTitle("Muskelgruppen & Frische").setView(frame).setPositiveButton("Auswahl übernehmen",(v,w)->{JSONObject active=activeStore.current();if(active==null||!account.equals(active.optString("profile_id")))return;selectedMuscles.clear();selectedMuscles.addAll(chosen);muscleSelectionCaption();}).setNeutralButton("Alle abwählen",(v,w)->{selectedMuscles.clear();muscleSelectionCaption();}).setNegativeButton("Abbrechen",null).create();d.show();NativeFlow.decorate(d);
+  }
   JSONObject options()throws Exception {
     if(kindIndex<0||kindIndex>=WorkoutOptions.KINDS.length)throw new IllegalArgumentException("Bitte eine verfügbare Trainingsart wählen.");
     return new JSONObject().put("duration_minutes",duration).put("warm_up",warm.isChecked()).put("cool_down",cool.isChecked()).put("kind",WorkoutOptions.KINDS[kindIndex])
-        .put("low_setup",lowSetup.isChecked()).put("rest_seconds",WorkoutOptions.REST[rest.getSelectedItemPosition()]).put("notes",notes.getText().toString());
+        .put("low_setup",lowSetup.isChecked()).put("rest_seconds",WorkoutOptions.REST[rest.getSelectedItemPosition()]).put("notes",notes.getText().toString()).put("muscle_ids",new JSONArray(selectedMuscles));
   }
   void refreshPlanning(){
     if(connection==null||previews==null)return;

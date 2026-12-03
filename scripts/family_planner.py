@@ -132,6 +132,7 @@ def normalized_snapshot(context, profile):
     # The current API has no verified individual measurement time; never rank it as fresh.
     return {'fetched_at': fetched, 'blacklisted_movement_ids': blocked, 'excluded_muscle_ids': excluded,
             'complaint': complaint, 'catalog': clean, 'muscle_freshness_status': 'unknown',
+            'muscle_catalog_names':{k:v for k,v in context.get('muscle_catalog_names',{}).items() if isinstance(k,str) and k.isdecimal() and int(k)>0 and isinstance(v,str) and 0<len(v)<=120},
             'excluded_muscle_names': {str(x['muscle_config_id']): str(x.get('name') or '') for x in (body.get('excluded_muscles', []) if excluded is not None else [])},
             'muscle_freshness_source_updated_at': freshness.get('source_updated_at'),
             'muscle_display':normalized_muscles(freshness),
@@ -180,7 +181,7 @@ REQUEST_KINDS={'push','pull','legs','upper_body','core','full_body'}
 
 def clean_workout_options(value):
     fields={'duration_minutes','warm_up','cool_down','kind','low_setup','rest_seconds','notes'}
-    if not isinstance(value,dict) or not fields<=set(value) or set(value)-fields-{'avoid_core'}:
+    if not isinstance(value,dict) or not fields<=set(value) or set(value)-fields-{'avoid_core','muscle_ids'}:
         raise FamilyError('Unsupported workout request options')
     if type(value['duration_minutes']) is not int or value['duration_minutes'] not in range(15,181,15):
         raise FamilyError('Duration must use 15-minute steps from 15 to 180')
@@ -193,6 +194,9 @@ def clean_workout_options(value):
         raise FamilyError('Unsupported rest duration')
     if not isinstance(value['notes'],str) or len(value['notes'])>2000:
         raise FamilyError('Notes must contain at most 2000 characters')
+    if 'muscle_ids' in value:
+        ids=value['muscle_ids']
+        if not isinstance(ids,list) or len(ids)>64 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):raise FamilyError('Invalid selected muscles')
     return {**value,'notes':value['notes'].strip()}
 
 

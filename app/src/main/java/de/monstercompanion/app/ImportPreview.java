@@ -106,7 +106,7 @@ final class ImportPreview {
     NativeFlow.gap(body,20);
     TextView caveats=line(a,"Gewichtsreferenzen stammen aus vollständig absolvierten Speediance-Sätzen derselben Übung und Konfiguration. Datum und geänderte Satzvorgaben prüfen. Fehlende Werte bleiben offen; es werden keine Standardgewichte ergänzt. Die Vorschau aktiviert keine Last.",14,NativeFlow.WARNING);
     body.addView(disclosure(a,"Vor dem Import noch zu klären",caveats));
-    NativeFlow.gap(body,10);body.addView(line(a,editor==null?"Nur Vorschau · noch kein Import":"Gewichte ausdrücklich bestätigen, dann geprüfte Vorlage und Kalender speichern.",14,NativeFlow.MUTED));body.addView(line(a,"Es wird kein Training gestartet.",13,NativeFlow.MUTED));
+    NativeFlow.gap(body,10);body.addView(line(a,editor==null?"Nur Vorschau · noch kein Import":"Historische Gewichte sind vorausgefüllt. Offene kg ergänzen und unten einmal gemeinsam bestätigen.",14,NativeFlow.MUTED));body.addView(line(a,"Es wird kein Training gestartet.",13,NativeFlow.MUTED));
     LinearLayout frame=NativeFlow.column(a);frame.setBackground(NativeFlow.background(a,NativeFlow.PANEL,24));
     int height=Math.min(NativeFlow.dp(a,720),(int)(a.getResources().getDisplayMetrics().heightPixels*.70));
     frame.addView(scroll,new LinearLayout.LayoutParams(-1,editor==null?Math.min(NativeFlow.dp(a,560),(int)(a.getResources().getDisplayMetrics().heightPixels*.58)):Math.max(NativeFlow.dp(a,160),height-NativeFlow.dp(a,230))));

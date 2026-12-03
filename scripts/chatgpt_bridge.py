@@ -74,25 +74,31 @@ def friendly(value):
 
 def job(db_path,adb_path,serial,key,request_id):
     store=FamilyStore(db_path);store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
+    started=time.monotonic();timings={}
     try:
         request=store.db.execute('SELECT profile_id,payload FROM workout_requests WHERE request_id=?',(request_id,)).fetchone()
         if not request:raise FamilyError('unknown_workout_request')
         from active_profile import device as active_device
         if active_device(store,adb_path,serial)['profile_id']!=request['profile_id']:raise FamilyError('active_speediance_profile_changed')
         def refresh():return sync_device(store,adb_path,serial,datetime.now(ZoneInfo('Europe/Berlin')).date().isoformat(),profile_id=request['profile_id'])
-        refresh()
-        from history_weights import device_reader,refresh_candidates,refresh as refresh_weights
+        refresh();timings['context_seconds']=round(time.monotonic()-started,3)
+        from history_weights import device_reader,refresh as refresh_weights
         history_reader=None
         try:
             history_reader=device_reader(store,request['profile_id'],adb_path,serial)
-            refresh_candidates(store,request['profile_id'],json.loads(request['payload'])['options'],history_reader)
+            # Candidate history discovery is not on the interactive path.
+            # Cached account-bound hints are sufficient; selected loads are read below.
         except (ApiReadError,FamilyError,OSError,TimeoutError):pass
+        model_started=time.monotonic()
         plan=generate(store,request_id,ChatGPT(),key,refresh_after_inference=refresh,defer_ready=True)
+        timings['generation_and_recheck_seconds']=round(time.monotonic()-model_started,3)
+        loads_started=time.monotonic()
         try:
             if history_reader is not None:refresh_weights(store,plan['profile_id'],plan['plan_id'],plan['version'],history_reader)
         except (ApiReadError,FamilyError,OSError,TimeoutError):pass  # Draft remains; preview explicitly leaves weights unresolved.
         with store.db:store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('draft_ready',request_id))
-        return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises'])}
+        timings['selected_history_seconds']=round(time.monotonic()-loads_started,3);timings['total_seconds']=round(time.monotonic()-started,3)
+        return {'draft_ready':True,'approved':False,'exercises':len(plan['content']['exercises']),'timings':timings}
     except Exception as error:
         value=code(error)
         with store.db:

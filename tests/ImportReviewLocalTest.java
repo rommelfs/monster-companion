@@ -46,7 +46,7 @@ public class ImportReviewLocalTest {
   @Test public void validationPersistenceAndVerifiedCompletion()throws Exception {
     ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
     editor.checks.get("1").setChecked(true);editor.weights.get("2").setText("6,25");editor.checks.get("2").setChecked(true);editor.reviewed.setChecked(true);Assert.assertFalse(editor.submit.isEnabled());
-    editor.weights.get("2").setText("6,5");Assert.assertFalse(editor.checks.get("2").isChecked());editor.checks.get("2").setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
+    editor.weights.get("2").setText("6,5");Assert.assertFalse(editor.checks.get("2").isChecked());editor.reviewed.setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
     // Emulate an existing local request; the actual signer is tested separately on device.
     JSONObject req=new JSONObject().put("request_id",UUID.randomUUID().toString()).put("review",source).put("weights",new JSONObject().put("1","8").put("2","6.5")).put("date",editor.date).put("reviewed",true);
     ParentStore.write(new File(store.root,"outbox.json"),new JSONArray().put(new JSONObject().put("payload",new JSONObject().put("request",req).toString()).put("mac","local-ui-only-not-an-authorization")).toString());editor.refresh();Assert.assertFalse(editor.submit.isEnabled());Assert.assertEquals(View.VISIBLE,editor.progress.getVisibility());
@@ -154,6 +154,30 @@ public class ImportReviewLocalTest {
   }
   @Test public void spotifyOpenTargetsOwnCompactActivity()throws Exception {
     String feedback=MusicCommands.run(activity,"open");android.content.Intent intent=Shadows.shadowOf(activity).getNextStartedActivity();Assert.assertNotNull(intent);Assert.assertEquals(MusicActivity.class.getName(),intent.getComponent().getClassName());Assert.assertTrue(feedback.contains("Steuerung"));
+  }
+
+  @Test public void singleReviewCoversAllWeightsAndEditsClearIt()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog d=open(editor);
+    Assert.assertEquals(View.GONE,editor.checks.get("1").getVisibility());
+    editor.reviewed.setChecked(true);Assert.assertFalse(editor.submit.isEnabled());
+    editor.weights.get("2").setText("6,5");Assert.assertFalse(editor.reviewed.isChecked());
+    editor.reviewed.setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
+    Assert.assertFalse(editor.checks.get("1").isChecked());Assert.assertFalse(editor.checks.get("2").isChecked());
+    editor.weights.get("1").setText("9");Assert.assertFalse(editor.submit.isEnabled());Assert.assertFalse(editor.reviewed.isChecked());d.dismiss();
+  }
+  @Test public void muscleFocusAndNotesRoundTripWithoutChangingOtherProfile()throws Exception {
+    activity.activeStore=new ActiveProfileStore(activity);activity.render();activity.selectedMuscles.add(2);activity.notes.setText("Heute Schultern");
+    JSONObject o=WorkoutRequestStore.clean(activity.options());Assert.assertEquals(2,o.getJSONArray("muscle_ids").getInt(0));Assert.assertEquals("Heute Schultern",o.getString("notes"));
+    activity.restore();Assert.assertEquals(0,activity.selectedMuscles.size());Assert.assertEquals("",activity.notes.getText().toString());
+  }
+
+  @Test public void muscleDialogShowsEachStatusAndBlocksExcludedMuscles()throws Exception {
+    activity.activeStore=new ActiveProfileStore(activity);activity.render();
+    JSONArray rows=new JSONArray().put(new JSONObject().put("muscle_config_id",1).put("name","Latissimus").put("label_de","Bereit").put("state","ready")).put(new JSONObject().put("muscle_config_id",2).put("name","Bauch").put("label_de","Erholung").put("state","recovering").put("excluded",true));
+    activity.adults.getJSONObject(0).put("training_context",new JSONObject().put("muscle_options",rows));activity.chooseMuscles();
+    AlertDialog d=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();View content=d.getWindow().getDecorView();
+    android.widget.CheckBox lats=(android.widget.CheckBox)setupButton(content,"Latissimus");android.widget.CheckBox core=(android.widget.CheckBox)setupButton(content,"Bauch");
+    Assert.assertTrue(lats.isEnabled());Assert.assertFalse(core.isEnabled());lats.setChecked(true);d.getButton(-1).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();Assert.assertTrue(activity.selectedMuscles.contains(1));Assert.assertFalse(activity.selectedMuscles.contains(2));
   }
 
 }

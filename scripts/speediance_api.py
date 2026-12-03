@@ -325,6 +325,7 @@ class ProfileApi:
             try:
                 muscle_index = catalog_muscles(rows)
                 names = {str(key): meta['name'] for key, meta in muscle_index.items()}
+                context['muscle_catalog_names']=names
             except ApiReadError as error:
                 context['muscle_mapping'] = unavailable(error)
         context['injury_restrictions'] = self.read_injuries(muscle_index)

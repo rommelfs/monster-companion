@@ -38,7 +38,7 @@ final class ImportReviewChecks {
         ok(!editor.submit.isEnabled(),"import disabled before weight and full-plan review");
         editor.weights.get("1").setText("8,5");editor.checks.get("1").setChecked(true);editor.weights.get("2").setText("6,25");editor.checks.get("2").setChecked(true);editor.reviewed.setChecked(true);
         ok(!editor.submit.isEnabled(),"unsupported kilogram step cannot be submitted");
-        editor.weights.get("2").setText("6,5");ok(!editor.checks.get("2").isChecked(),"editing a weight clears its confirmation");editor.checks.get("2").setChecked(true);
+        editor.weights.get("2").setText("6,5");ok(!editor.checks.get("2").isChecked(),"editing a weight clears its confirmation");editor.reviewed.setChecked(true);
         ok(editor.submit.isEnabled(),"all weights and full-plan review enable explicit import");editor.send();
         ok(store.requests().length()==1&&!editor.submit.isEnabled()&&editor.progress.getVisibility()==View.VISIBLE,"one signed durable request and visible progress");
         editor.send();ok(store.requests().length()==1,"repeated activation cannot duplicate import");

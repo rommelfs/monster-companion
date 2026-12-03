@@ -1,0 +1,22 @@
+{
+  "version": "0.12.1",
+  "date": "2026-12-03",
+  "python_tests": 218,
+  "local_android_tests": 15,
+  "device_isolated_checks": 115,
+  "interactive_candidate_history_scan_removed": true,
+  "selected_exercise_history_retained": true,
+  "pre_and_post_generation_exclusions_check_retained": true,
+  "single_weight_and_plan_confirmation": true,
+  "missing_weights_remain_open": true,
+  "weight_edit_clears_global_confirmation": true,
+  "free_text_in_training_focus": true,
+  "muscle_picker_with_per_group_status": true,
+  "excluded_muscles_disabled": true,
+  "muscle_measurement_time": "unknown",
+  "model_policy_changed": false,
+  "new_model_latency_measured": false,
+  "model_calls_triggered_by_test": 0,
+  "calendar_writes_triggered_by_test": 0,
+  "training_started": false
+}

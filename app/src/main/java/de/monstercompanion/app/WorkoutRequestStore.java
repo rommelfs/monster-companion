@@ -13,11 +13,12 @@ final class WorkoutRequestStore {
   WorkoutRequestStore(Context context,String namespace){this.context=context;root=new File(context.getFilesDir(),namespace);root.mkdirs();}
   static JSONObject clean(JSONObject options)throws Exception {
     String[] fields={"duration_minutes","warm_up","cool_down","kind","low_setup","rest_seconds","notes"};
-    if(options.length()!=fields.length)throw new IllegalArgumentException("Ungültige Trainingsangaben.");
+    if(options.length()!=fields.length+(options.has("muscle_ids")?1:0))throw new IllegalArgumentException("Ungültige Trainingsangaben.");
     for(String field:fields)if(!options.has(field))throw new IllegalArgumentException("Trainingsangaben unvollständig.");
     for(String field:new String[]{"warm_up","cool_down","low_setup"})if(!(options.get(field) instanceof Boolean))throw new IllegalArgumentException("Auswahl unvollständig.");
     if(!(options.get("duration_minutes") instanceof Integer)||!(options.get("rest_seconds") instanceof Integer)||!(options.get("notes") instanceof String))throw new IllegalArgumentException("Ungültige Trainingsangaben.");
     WorkoutOptions.validate(options.getInt("duration_minutes"),options.getString("kind"),options.getInt("rest_seconds"),options.getString("notes"));
+    if(options.has("muscle_ids")){JSONArray ids=options.getJSONArray("muscle_ids");java.util.HashSet<Integer> seen=new java.util.HashSet<>();if(ids.length()>64)throw new IllegalArgumentException("Zu viele Muskelgruppen.");for(int i=0;i<ids.length();i++){if(!(ids.get(i) instanceof Integer)||ids.getInt(i)<=0||!seen.add(ids.getInt(i)))throw new IllegalArgumentException("Ungültige Muskelgruppe.");}}
     JSONObject result=new JSONObject(options.toString());result.put("notes",result.getString("notes").trim());return result;
   }
   JSONArray requests()throws Exception {File file=new File(root,"outbox.json");return file.exists()?new JSONArray(ParentStore.read(file)):new JSONArray();}
