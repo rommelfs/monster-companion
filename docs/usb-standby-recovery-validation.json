@@ -27,10 +27,11 @@
   "boya_android_input_registered": true,
   "post_recovery_observation_seconds": 90,
   "touch_and_boya_present_all_samples": true,
-  "physical_finger_confirmation": "requested; not yet received",
+  "physical_finger_confirmation": "user confirmed touch responds after recovery, before subsequent controlled standby test",
   "new_microphone_recording_started": false,
   "standby_failure_reproduced_after_recovery": false,
   "temporary_helper_removed": true,
   "overlay_and_local_bridge_remain_off": true,
-  "raw_diagnostics_committed": false
+  "raw_diagnostics_committed": false,
+  "subsequent_controlled_test": "controlled-standby-test-validation.json"
 }

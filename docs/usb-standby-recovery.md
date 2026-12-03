@@ -46,8 +46,12 @@ Die Android-USB-API wurde mit einem temporären Diagnoseprogramm ausschließlich
 - OTG bleibt 0; die USB-Stromschalter haben wieder dieselben Werte wie vor den Versuchen. USB_HOST5V_EN2 bleibt auch bei funktionierendem Touch/BOYA 0.
 - Overlay und Rechner-Helfer bleiben für die Fehlerabgrenzung ausgeschaltet. Es wurde weder ein Training noch eine neue Sprachaufnahme gestartet.
 
-Die Audio-Geräteerkennung ersetzt keinen neuen Hör-/Spracherkennungstest. Die physische Fingerbedienung wurde beim Nutzer zur Bestätigung angefragt. Ein kurzer anschließender Beobachtungslauf ist im [Prüfbeleg](usb-standby-recovery-validation.json) erfasst. Eine dauerhafte Behebung des Standby-Problems ist damit noch nicht nachgewiesen.
+Die Audio-Geräteerkennung ersetzt keinen neuen Hör-/Spracherkennungstest. Die physische Fingerbedienung wurde anschließend vom Nutzer bestätigt. Ein kurzer anschließender Beobachtungslauf ist im [Prüfbeleg](usb-standby-recovery-validation.json) erfasst. Eine dauerhafte Behebung des Standby-Problems ist damit noch nicht nachgewiesen.
 
 Rohlogs und Herstellerklassenauszüge bleiben im privaten, ignorierten Diagnoseordner. Der öffentliche Bericht enthält weder Sitzungstokens noch Konto-/Gesundheitsdaten. Der nächste gezielte Fehlervergleich sollte insbesondere `musb_hostenable`, Root-Hub-Runtime-Status, USB-Topologie und Kernelmeldungen unmittelbar beim nächsten Ausfall vor einem Neustart erfassen.
 
-Die abschließenden vier Messpunkte über 90 Sekunden zeigen Touchscreen und BOYA durchgehend vorhanden sowie den MUSB-Host als `enabled` / `active`. Die angefragte Fingerbestätigung ist zum Zeitpunkt des Berichts noch offen.
+Die abschließenden vier Messpunkte über 90 Sekunden zeigen Touchscreen und BOYA durchgehend vorhanden sowie den MUSB-Host als `enabled` / `active`. Der Nutzer bestätigte anschließend, dass die echte Fingerbedienung wieder reagiert.
+
+## Nachfolgender kontrollierter Versuch
+
+Der Nutzer bestätigte die Wiederherstellung per Fingerbedienung. Anschließend wurde ein [kontrollierter Standby-/Aufwachzyklus ohne Companion und Rechner-Helfer](controlled-standby-test.md) ausgeführt: Der USB-Ausfall ist auch unter diesen Bedingungen reproduziert. Die Kernelaufnahme enthält neue MUSB-/VBUS-Reglerwarnungen. Nach Logsicherung wurden Touchscreen und BOYA erneut durch einen normalen Android-Neustart wiederhergestellt.

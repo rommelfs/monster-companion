@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.11.1.** Am Gym Monster installiert; 115 isolierte Geräteprüfungen, fünf per ADB-Touch geschlossene Trainingsdialoge und ein dreiminütiger Overlay-Kurztest bestehen. Die Overlay-Leiste ließ sich vollständig per ADB-Touch beenden. Touchscreen und BOYA wurden nach dem Standby-Ausfall durch einen normalen Android-Neustart wieder erkannt; [USB-Untersuchung](docs/usb-standby-recovery.md). Die Ursache des fehlerhaften Wiederanlaufs ist noch nicht dauerhaft behoben. [Geräteprüfbericht](docs/device-validation-0.11.1.md), [Code-Audit](docs/overlay-hang-audit.md). Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.11.1.** Am Gym Monster installiert; 115 isolierte Geräteprüfungen, fünf per ADB-Touch geschlossene Trainingsdialoge und ein dreiminütiger Overlay-Kurztest bestehen. Die Overlay-Leiste ließ sich vollständig per ADB-Touch beenden. Touchscreen und BOYA wurden nach dem Standby-Ausfall durch einen normalen Android-Neustart wieder erkannt; [USB-Untersuchung](docs/usb-standby-recovery.md). Ein [kontrollierter Standby-Test ohne Overlay und Rechner-Helfer](docs/controlled-standby-test.md) reproduziert den USB-Ausfall mit MUSB-/VBUS-Kernelwarnungen. Nach erneutem normalem Neustart werden die Geräte wieder erkannt; eine dauerhafte Behebung steht aus. [Geräteprüfbericht](docs/device-validation-0.11.1.md), [Code-Audit](docs/overlay-hang-audit.md). Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
