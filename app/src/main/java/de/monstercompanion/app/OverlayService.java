@@ -38,9 +38,9 @@ public class OverlayService extends Service {
   MicrophoneMonitor microphones;
   final Handler main = new Handler(Looper.getMainLooper());
   final ExecutorService commands = Executors.newSingleThreadExecutor();
-  boolean destroyed, expanded, minimized, modelReady, busy;
+  boolean destroyed, expanded, minimized, modelReady, busy,reconnectPending;
   int appliedX=Integer.MIN_VALUE,appliedY=Integer.MIN_VALUE,appliedWidth=Integer.MIN_VALUE;
-  String lastStatus = "Bereit";
+  String lastStatus = "Bereit";boolean stopAfterAction;String stopHeard="";
   private final Runnable updateDialogVisibility = () -> {
     if (destroyed || panel == null) return;
     boolean hidden = !visibleDialogs.isEmpty();
@@ -50,7 +50,7 @@ public class OverlayService extends Service {
   };
   final Runnable hideStatus =
       () -> {
-        if (!expanded && !engine.isListening() && status != null) {
+        if (!expanded && status != null) {
           status.setVisibility(View.GONE);
           clampSoon();
         }
@@ -89,7 +89,7 @@ public class OverlayService extends Service {
         new Notification.Builder(this, "companion")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Monster Companion")
-            .setContentText("Mikrofon nur nach Tippen · lokal auf dem Gerät")
+            .setContentText("Lokale Sprachsteuerung · Mikrofonsymbol schaltet ein/aus")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(new Notification.Action.Builder(null, "Beenden", close).build())
@@ -128,6 +128,7 @@ public class OverlayService extends Service {
                   modelReady = engine.isReady();
                   updateMic();
                   showStatus(lastStatus, false);
+                  ensureListening();
                 });
           }
         });
@@ -267,7 +268,7 @@ public class OverlayService extends Service {
           new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> p, View v, int position, long id) {
               prefs().edit().putInt("input", position).apply();
-              updateMic();
+              updateMic();ensureListening();
             }
 
             public void onNothingSelected(AdapterView<?> p) {}
@@ -339,15 +340,15 @@ public class OverlayService extends Service {
     String description = microphones.describe(input);
     for (ControlIcon button : new ControlIcon[] {mic, miniMic})
       if (button != null) {
-        button.setEnabled(modelReady && !busy);
+        button.setEnabled(modelReady);
         button.active(engine.isListening());
         button.unavailable(!available);
         button.setContentDescription(
-            engine.isListening() ? "Aufnahme beenden" : "Mikrofon starten · " + description);
+            engine.isListening() ? "Dauerhaftes Zuhören ausschalten" : "Dauerhaftes Zuhören einschalten · " + description);
       }
     if (microphoneStatus != null) {
       microphoneStatus.setText(
-          engine.isListening() ? "Spracheingabe aktiv · " + description : description);
+          engine.isListening() ? "Dauerhaftes Zuhören aktiv · " + description : description);
       microphoneStatus.setTextColor(available ? 0xff9cb7ad : 0xffffce8c);
     }
     if (source != null) source.setEnabled(!engine.isListening() && !busy);
@@ -356,9 +357,9 @@ public class OverlayService extends Service {
   void inputsChanged() {
     if (destroyed) return;
     int input = prefs().getInt("input", 0);
-    if (engine.isListening() && microphones.find(input) == null)
-      engine.cancel("Mikrofon getrennt · Aufnahme verworfen");
+    if (engine.isListening() && microphones.find(input) == null){reconnectPending=true;engine.cancel("Mikrofon getrennt · Aufnahme verworfen");}
     updateMic();
+    ensureListening();
   }
 
   void showStatus(String s, boolean transientMessage) {
@@ -382,12 +383,16 @@ public class OverlayService extends Service {
   }
 
   void execute(CommandParser.Command command, String heard) {
-    if (busy) return;
+    if(busy&&CommandParser.trainingAction(command.action)){
+      if(command.action.equals("load_off")){stopAfterAction=true;stopHeard=heard;showStatus("Ausschalten angefordert · vorherige Bedienaktion wird abgeschlossen",true);}
+      else showStatus("Vorheriger Trainingsbefehl wird noch verarbeitet · bitte kurz warten",true);
+      return;
+    }
     if (command.action.equals("none")) {
       showStatus(CommandFeedback.format(heard, command.prompt), true);
       return;
     }
-    if (command.action.equals("weight_set") || command.action.equals("skip_rest")) {
+    if (CommandParser.trainingAction(command.action)) {
       busy = true;
       updateMic();
       showStatus(
@@ -395,7 +400,7 @@ public class OverlayService extends Service {
               heard,
               command.kilograms != null
                   ? "Gewicht auf " + command.kilograms + " kg · wird geprüft …"
-                  : "Trainingspause · Zustand wird geprüft …"),
+                  : command.action.equals("load_on")?"Vorhandene Last einschalten · Zustand wird geprüft …":command.action.equals("load_off")?"Last ausschalten · Zustand wird geprüft …":"Trainingspause · Zustand wird geprüft …"),
           false);
       commands.execute(
           () -> {
@@ -405,17 +410,27 @@ public class OverlayService extends Service {
                   busy = false;
                   updateMic();
                   showStatus(CommandFeedback.format(heard, result), true);
+                  if(stopAfterAction){stopAfterAction=false;execute(CommandParser.parse("Gewicht ausschalten"),stopHeard);}
                 });
           });
     } else showStatus(CommandFeedback.format(heard, VoiceCommands.run(this, command.action)), true);
   }
 
+  void ensureListening(){
+    if(destroyed||!modelReady||engine.isListening()||!prefs().getBoolean("voice_enabled",true))return;
+    int input=prefs().getInt("input",0);if(!microphones.permitted()||microphones.find(input)==null)return;
+    reconnectPending=false;beginListening();
+  }
   void listen() {
-    if (!modelReady || busy) return;
+    if (!modelReady) return;
     if (engine.isListening()) {
-      engine.stop();
+      prefs().edit().putBoolean("voice_enabled",false).apply();engine.stop();
       return;
     }
+    prefs().edit().putBoolean("voice_enabled",true).apply();
+    beginListening();
+  }
+  void beginListening(){
     int input = prefs().getInt("input", 0);
     if (!microphones.permitted() || microphones.find(input) == null) {
       showStatus(microphones.describe(input), true);
@@ -433,7 +448,7 @@ public class OverlayService extends Service {
           }
 
           public void partial(String s) {
-            ui(() -> showStatus("„" + s + "“", false));
+            ui(() -> {showStatus("„" + s + "“", false);main.postDelayed(hideStatus,2500);});
           }
 
           public void result(String s) {
@@ -445,6 +460,7 @@ public class OverlayService extends Service {
                 () -> {
                   updateMic();
                   main.postDelayed(hideStatus, 6500);
+                  if(reconnectPending)ensureListening();
                 });
           }
         });

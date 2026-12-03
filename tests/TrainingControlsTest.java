@@ -75,10 +75,19 @@ public class TrainingControlsTest {
       throw new AssertionError("Available rest action missing from feedback");
     if (TrainingControls.describe(app, "Satz 2", Arrays.asList(button("Weiter")))
         .contains("verfügbar")) throw new AssertionError("Generic next advertised as rest action");
+    check("Gewicht einschalten",app,"Freies Training 18 kg",0,button("EINSCHALTEN"));
+    check("Gewicht ausschalten",app,"Satz 2 18 kg",0,button("TURN OFF"));
+    check("Gewicht einschalten",app,"Freies Training 18 kg",-1,button("AUSSCHALTEN"));
+    check("Gewicht ausschalten",app,"Freies Training 18 kg",-1,button("EINSCHALTEN"));
+    check("Gewicht einschalten",app,"Freies Training 18 kg",-1,button("EINSCHALTEN"),button("AUSSCHALTEN"));
+    check("Gewicht einschalten",app,"Freies Training 18 kg",-1,button("EINSCHALTEN"),button("EINSCHALTEN"));
+    check("Gewicht einschalten",app,"Freies Training 18 kg",-1,button("Starten"));
+    check("Gewicht einschalten",app,"Freies Training",-1,button("EINSCHALTEN"));
+    check("Gewicht einschalten","com.spotify.music","Freies Training 18 kg",-1,button("EINSCHALTEN"));
     String template="MC60 20261203 abcdef123456";
     if(TrainingControls.templateTarget(app,template,Arrays.asList(button("Starten"),button(template)))!=1)throw new AssertionError("Exact template navigation");
     if(TrainingControls.templateTarget(app,template,Arrays.asList(button(template),button(template)))!=-1||TrainingControls.templateTarget("other",template,Arrays.asList(button(template)))!=-1||TrainingControls.templateTarget(app,"Starten",Arrays.asList(button("Starten")))!=-1)throw new AssertionError("Navigation must not start training or guess");
     System.out.println(
-        "24 training UI policy cases and 2 context checks passed (no hardware actions)");
+        "33 training UI policy cases and 2 context checks passed (no hardware actions)");
   }
 }

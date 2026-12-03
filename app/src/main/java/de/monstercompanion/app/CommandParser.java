@@ -20,7 +20,10 @@ public final class CommandParser {
 
   private static final LinkedHashMap<String, String> ALIASES = new LinkedHashMap<>();
 
+  public static boolean trainingAction(String action){return action.equals("weight_set")||action.equals("skip_rest")||action.equals("load_on")||action.equals("load_off");}
   static {
+    add("load_on","Gewicht einschalten","schalte das Gewicht ein","Gewicht an","Last einschalten","schalte die Last ein","Last an","Gewicht aktivieren","aktiviere das Gewicht");
+    add("load_off","Gewicht ausschalten","schalte das Gewicht aus","Gewicht aus","Last ausschalten","schalte die Last aus","Last aus","Gewicht deaktivieren","deaktiviere das Gewicht");
     add(
         "open",
         "spotify",
@@ -170,7 +173,7 @@ public final class CommandParser {
     // One small spelling/recognition error in a multiword media/display phrase only.
     String best = null;
     for (Map.Entry<String, String> alias : ALIASES.entrySet()) {
-      if (alias.getValue().equals("skip_rest")
+      if (trainingAction(alias.getValue())
           || !s.contains(" ")
           || s.length() < 9
           || Math.abs(alias.getKey().length() - s.length()) > 1) continue;

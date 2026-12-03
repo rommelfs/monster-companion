@@ -5,6 +5,9 @@ import de.monstercompanion.app.VoiceCommands;
 public class CommandTest {
   public static void main(String[] args) {
     String[][] cases = {
+      {"Gewicht einschalten","load_on"},{"Schalte bitte das Gewicht ein","load_on"},{"Last an","load_on"},
+      {"Gewicht ausschalten","load_off"},{"Schalte bitte die Last aus","load_off"},{"Last aus","load_off"},
+      {"Gewicht nicht einschalten","none"},{"Gewicht einschalten und erhöhen","none"},{"Gewicht einschaltem","none"},{"einschalten","none"},
       {"Spotify öffnen", "open"},
       {"Öffne Spotify!", "open"},
       {"Musik pausieren", "pause"},

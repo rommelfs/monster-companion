@@ -206,4 +206,24 @@ public class ImportReviewLocalTest {
     Assert.assertEquals("Zum Training",editor.submit.getText().toString());Assert.assertTrue(editor.submit.isEnabled());Assert.assertFalse(dialog.getButton(-1).isShown());Assert.assertEquals("Importvorschau schließen",editor.closeButton.getContentDescription());editor.send();Assert.assertTrue(editor.closed);Assert.assertEquals(0,store.requests().length());
   }
 
+  @Test public void speechSegmentsContinueAndLoadActivationNeedsConfidence()throws Exception {
+    java.util.List<String> heard=new java.util.ArrayList<>(),messages=new java.util.ArrayList<>();int[] done={0};
+    SpeechEngine.Listener listener=new SpeechEngine.Listener(){public void status(String s){messages.add(s);}public void partial(String s){}public void result(String s){heard.add(s);}public void done(){done[0]++;}};
+    for(String text:new String[]{"Musik pausieren","Gewicht einschalten","Gewicht ausschalten"})SpeechEngine.deliver(new JSONObject().put("text",text).put("result",new JSONArray().put(new JSONObject().put("conf",.95))),listener);
+    Assert.assertEquals(3,heard.size());Assert.assertEquals(0,done[0]);
+    SpeechEngine.deliver(new JSONObject().put("text","Gewicht einschalten").put("result",new JSONArray().put(new JSONObject().put("conf",.85))),listener);Assert.assertEquals(3,heard.size());Assert.assertTrue(messages.get(0).contains("keine Aktion"));
+    SpeechEngine.deliver(new JSONObject().put("text","Gewicht einschalten"),listener);SpeechEngine.deliver(new JSONObject().put("text","Gewicht nicht einschalten"),listener);SpeechEngine.deliver(new JSONObject().put("text","Ein Gespräch im Hintergrund"),listener);Assert.assertEquals(3,heard.size());Assert.assertEquals(0,done[0]);
+  }
+  @Test public void readyPlanUsesPinnedPrimaryAndEditingReturnsToCreation()throws Exception {
+    activity.activeStore=new ActiveProfileStore(activity);activity.render();
+    JSONObject preview=new JSONObject().put("content",new JSONObject().put("name","Beispieltraining").put("duration_minutes",45)).put("import_preview",model);
+    JSONObject row=new JSONObject().put("profile_id",source.getString("profile_id")).put("request_id",UUID.randomUUID().toString()).put("status","draft_ready").put("preview",preview);
+    File remote=new File(activity.getExternalFilesDir(null),"planning-status.json");ParentStore.write(remote,new JSONObject().put("updated_at_epoch",System.currentTimeMillis()/1000).put("chatgpt",new JSONObject().put("using_chatgpt_plan",true)).put("requests",new JSONArray().put(row)).toString());activity.refreshPlanning();
+    Assert.assertEquals("Prüfen & im Kalender planen",activity.submit.getText().toString());Assert.assertTrue(activity.submit.isEnabled());
+    for(android.view.ViewParent parent=activity.submit.getParent();parent!=null;parent=parent.getParent())Assert.assertFalse(parent instanceof android.widget.ScrollView);
+    activity.submit.performClick();AlertDialog d=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();Assert.assertTrue(d.isShowing());setupButton(d.getWindow().getDecorView(),"×").performClick();Assert.assertEquals(0,activity.store.requests().length());
+    activity.notes.setText("Neue Wünsche");activity.refreshPlanning();Assert.assertEquals("Neuen Entwurf erstellen  →",activity.submit.getText().toString());
+    row.put("request_id",UUID.randomUUID().toString());ParentStore.write(remote,new JSONObject().put("updated_at_epoch",System.currentTimeMillis()/1000).put("chatgpt",new JSONObject().put("using_chatgpt_plan",true)).put("requests",new JSONArray().put(row)).toString());activity.refreshPlanning();Assert.assertEquals("Prüfen & im Kalender planen",activity.submit.getText().toString());activity.newDraft.performClick();Assert.assertEquals("Neuen Entwurf erstellen  →",activity.submit.getText().toString());
+  }
+
 }

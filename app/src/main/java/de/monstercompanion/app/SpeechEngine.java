@@ -10,7 +10,7 @@ import org.json.JSONObject;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 
-/** Local, bounded capture. No audio files, networking or continuous listening. */
+/** Continuous local recognition. Audio stays in RAM; one final segment per command. */
 public final class SpeechEngine {
   public static final int INPUT_USB = 0;
   public static final int INPUT_BUILTIN = 1;
@@ -49,7 +49,7 @@ public final class SpeechEngine {
                   new Model(
                       new File(context.getFilesDir(), "models/vosk-model-small-de-0.15").getPath());
             ready = true;
-            l.status("Bereit · Tippe auf Mikrofon");
+            l.status("Spracherkennung bereit");
           } catch (Exception | LinkageError e) {
             l.status("Modellfehler: " + e.getMessage());
           } finally {
@@ -114,8 +114,6 @@ public final class SpeechEngine {
           boolean communicationChanged = false;
           Recognizer recognizer = null;
           AudioRecord record = null;
-          String finalText = "";
-          JSONObject decoded = null;
           boolean failed = false;
           try {
             if (model == null) {
@@ -196,11 +194,11 @@ public final class SpeechEngine {
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");
             byte[] buffer = new byte[4096];
-            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
+
             boolean inputChecked = false;
             String previousPartial = "";
             long partialAt = 0;
-            while (listening && !closed && System.nanoTime() < end) {
+            while (listening && !closed) {
               int n = record.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
               if (n < 0) throw new IOException("Audioeingabe unterbrochen (" + n + ")");
               if (n == 0) { Thread.sleep(10); continue; }
@@ -223,41 +221,14 @@ public final class SpeechEngine {
                             : "Sprich jetzt · Gerätemikrofon");
               }
               if (recognizer.acceptWaveForm(buffer, n)) {
-                JSONObject segment = new JSONObject(recognizer.getResult());
-                String t = segment.optString("text");
-                if (!t.trim().isEmpty()) {
-                  finalText = t;
-                  decoded = segment;
-                  break;
-                }
+                JSONObject segment=new JSONObject(recognizer.getResult());
+                deliver(segment,l);recognizer.reset();previousPartial="";
               } else {
-                String t = new JSONObject(recognizer.getPartialResult()).optString("partial");
-                long now = System.nanoTime();
-                if (!t.isEmpty() && !t.equals(previousPartial) && now - partialAt >= TimeUnit.MILLISECONDS.toNanos(250)) {
-                  previousPartial = t; partialAt = now; l.partial(t);
-                }
+                String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();
+                if(!t.isEmpty()&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
               }
             }
-            if (finalText.isEmpty()) {
-              decoded = new JSONObject(recognizer.getFinalResult());
-              finalText = decoded.optString("text");
-            }
-            CommandParser.Command command = CommandParser.parse(finalText);
-            if (command.action.equals("weight_set") || command.action.equals("skip_rest")) {
-              org.json.JSONArray words = decoded == null ? null : decoded.optJSONArray("result");
-              boolean confident = words != null && words.length() > 0;
-              if (words != null)
-                for (int i = 0; i < words.length(); i++)
-                  if (words.getJSONObject(i).optDouble("conf", 0) < 0.80) confident = false;
-              if (!confident) {
-                finalText = "";
-                failed = true;
-                l.status(
-                    CommandFeedback.format(
-                        decoded.optString("text"),
-                        "Trainingsbefehl nicht sicher verstanden · keine Aktion"));
-              }
-            }
+            // Manual stop, unplugging and shutdown discard any unfinished utterance.
           } catch (Exception | LinkageError e) {
             failed = true;
             l.status(
@@ -283,13 +254,23 @@ public final class SpeechEngine {
             }
             running = false;
             if (!closed && cancellation != null) l.status(cancellation);
-            else if (!closed && !failed && !finalText.trim().isEmpty()) l.result(finalText);
-            else if (!closed && !failed) l.status("Keine Sprache erkannt · erneut versuchen");
+            else if (!closed && !failed) l.status("Mikrofon ausgeschaltet");
             l.done();
           }
         });
   }
 
+  static void deliver(JSONObject decoded,Listener listener)throws Exception {
+    String text=decoded.optString("text").trim();if(text.isEmpty()||text.length()>160)return;
+    CommandParser.Command command=CommandParser.parse(text);
+    if(command.action.equals("none"))return;
+    if(CommandParser.trainingAction(command.action)){
+      org.json.JSONArray words=decoded.optJSONArray("result");boolean confident=words!=null&&words.length()>0;double threshold=command.action.equals("load_on")?.90:.80;
+      if(words!=null)for(int i=0;i<words.length();i++)if(words.getJSONObject(i).optDouble("conf",0)<threshold)confident=false;
+      if(!confident){listener.status(CommandFeedback.format(text,"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;}
+    }
+    listener.result(text);
+  }
   public void close() {
     closed = true;
     listening = false;

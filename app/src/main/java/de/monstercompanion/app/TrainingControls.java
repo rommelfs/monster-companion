@@ -67,12 +67,21 @@ public final class TrainingControls {
         : "Trainingsansicht erkannt · keine eindeutige Pausentaste · Gewichtssteuerung unter Last offen";
   }
 
+  static boolean loadLabel(String action,String raw){String label=CommandParser.normalize(raw);return action.equals("load_on")?java.util.Arrays.asList("einschalten","turn on","gewicht einschalten","last einschalten").contains(label):action.equals("load_off")&&java.util.Arrays.asList("ausschalten","turn off","gewicht ausschalten","last ausschalten").contains(label);}
   public static Decision choose(
       String packageName, String page, List<Element> elements, CommandParser.Command command) {
     if (!PACKAGE.equals(packageName))
       return reject("Bitte zuerst das Training am Gym Monster öffnen");
     if (!trainingPage(page))
       return reject("Keine eindeutige Trainingsansicht erkannt · keine Änderung");
+    if(command.action.equals("load_on")||command.action.equals("load_off")){
+      if(!CommandParser.normalize(page).matches("(?s).*\\b[0-9]+(?:[.,][0-9]+)?\\b.*")||!CommandParser.normalize(page).matches("(?s).*\\b(kg|kilo|kilogramm|lb|lbs)\\b.*"))return reject("Aktuelle Gewichtsvorgabe nicht eindeutig sichtbar · keine Laständerung");
+      int target=-1,opposite=0;String other=command.action.equals("load_on")?"load_off":"load_on";
+      for(int i=0;i<elements.size();i++){Element e=elements.get(i);if(!e.visible||!e.enabled||!e.click)continue;if(loadLabel(command.action,e.label)){if(target>=0)return reject("Lastzustand nicht eindeutig · keine Änderung");target=i;}if(loadLabel(other,e.label))opposite++;}
+      if(target>=0&&opposite==0)return new Decision(target,false,command.action.equals("load_on")?"Last mit vorhandenem Gewicht einschalten angefordert":"Last ausschalten angefordert");
+      if(target<0&&opposite==1)return reject(command.action.equals("load_on")?"Gewicht ist bereits eingeschaltet":"Gewicht ist bereits ausgeschaltet");
+      return reject("Keine eindeutige Lasttaste sichtbar · keine Laständerung");
+    }
     boolean weight = command.action.equals("weight_set");
     if (!weight && !command.action.equals("skip_rest"))
       return reject("Kein unterstützter Trainingsbefehl");

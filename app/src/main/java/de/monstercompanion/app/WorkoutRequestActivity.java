@@ -26,7 +26,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
   MuscleLoadView muscleView;
   JSONObject lastMuscles;
   int rotationIndex=-1;
-  Button submit;
+  Button submit,newDraft;JSONObject readyPreview;String readyRequestId="",formBaseline="";boolean editingNew;
   ProgressBar progress;
   JSONObject pendingRequest;
   boolean progressUnreadable;
@@ -55,7 +55,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     });return s;
   }
   void render(){
-    connection=null;previews=null;submit=null;lastStatusContent="";
+    connection=null;previews=null;submit=null;lastStatusContent="";readyPreview=null;readyRequestId="";formBaseline="";editingNew=false;
     LinearLayout body=NativeFlow.column(this);body.setPadding(dp(20),dp(2),dp(20),dp(16));ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(body);
     try {
       if(view==null)view=new JSONObject(ParentStore.read(new File(getExternalFilesDir(null),"family-profiles.json")));
@@ -67,7 +67,8 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       String[] names=new String[adults.length()];for(int i=0;i<names.length;i++)names[i]=adults.getJSONObject(i).getString("display_name");
       profile=spinner(names);profile.setEnabled(false);profile.setContentDescription("Aktives Speediance-Profil");
       LinearLayout footer=NativeFlow.column(this);footer.setPadding(dp(20),dp(10),dp(20),dp(10));NativeFlow.rule(footer);NativeFlow.gap(footer,8);
-      NativeFlow.window(this,NativeFlow.heading(this,names[0]+" · Speediance",17),scroll,footer);
+      LinearLayout profileHeader=new LinearLayout(this);profileHeader.setGravity(Gravity.CENTER_VERTICAL);profileHeader.addView(NativeFlow.heading(this,names[0]+" · Speediance",17),new LinearLayout.LayoutParams(0,-2,1));newDraft=button("Neu planen",()->{editingNew=true;refreshProgress(store.planningRequests());});newDraft.setTextSize(12);newDraft.setBackgroundColor(android.graphics.Color.TRANSPARENT);newDraft.setVisibility(View.GONE);profileHeader.addView(newDraft,new LinearLayout.LayoutParams(-2,dp(48)));
+      NativeFlow.window(this,profileHeader,scroll,footer);
       profile.setSelection(0);
       body.addView(NativeFlow.heading(this,"Training planen",24));
       historyText=label("");historyText.setTextSize(13);muscleCaption=label("");muscleCaption.setTextSize(12);
@@ -117,7 +118,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       status=label("");status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);status.setVisibility(View.GONE);status.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int a,int c,int f){}public void onTextChanged(CharSequence t,int start,int before,int count){status.setVisibility(t.length()==0?View.GONE:View.VISIBLE);status.setContentDescription(t);}public void afterTextChanged(android.text.Editable t){}});footer.addView(status);
       status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
       progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xff68c6aa));progress.setVisibility(View.GONE);footer.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));
-      submit=NativeFlow.button(this,"Entwurf erstellen  →",true,()->save());footer.addView(submit,new LinearLayout.LayoutParams(-1,dp(52)));
+      submit=NativeFlow.button(this,"Entwurf erstellen  →",true,()->{refreshProgress(store.planningRequests());if(readyPreview!=null&&!editingNew&&pendingRequest==null)preview(readyPreview);else save();});footer.addView(submit,new LinearLayout.LayoutParams(-1,dp(52)));
       LinearLayout footnote=new LinearLayout(this);footnote.setGravity(Gravity.CENTER_VERTICAL);
       connection=NativeFlow.text(this,"Verbindung prüfen …",12,NativeFlow.MUTED);footnote.addView(connection,new LinearLayout.LayoutParams(0,-2,1));
       Button usage=button("Nutzung",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")));}catch(Exception missingBrowser){status.setText("Nutzung am Rechner verwalten: chatgpt.com/settings/usage");}});usage.setTextSize(12);usage.setContentDescription("ChatGPT-Nutzung verwalten");usage.setBackground(NativeFlow.background(this,NativeFlow.PANEL,12));footnote.addView(usage,new LinearLayout.LayoutParams(dp(86),dp(48)));footer.addView(footnote);
@@ -230,6 +231,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     try{
       String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
       if(!selected.equals(progressProfile)){status.setText("");progressProfile=selected;}
+      JSONObject selectedReady=null;if(requests!=null)for(int i=0;i<requests.length();i++){JSONObject row=requests.getJSONObject(i);if(!selected.equals(row.optString("profile_id")))continue;if("draft_ready".equals(row.optString("status"))&&row.optJSONObject("preview")!=null)selectedReady=row;break;}
+      if(selectedReady!=null){String id=selectedReady.optString("request_id");if(!id.equals(readyRequestId)){readyRequestId=id;editingNew=false;formBaseline=options().toString();}readyPreview=selectedReady.getJSONObject("preview");}else readyPreview=null;
+      if(readyPreview!=null&&!formBaseline.equals(options().toString()))editingNew=true;
       JSONObject previous=pendingRequest;pendingRequest=store.pending(selected,requests==null?new JSONArray():requests);progressUnreadable=false;
       if(pendingRequest!=null){
         lastRequestId=pendingRequest.getString("request_id");
@@ -247,9 +251,11 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
     }catch(Exception failure){progressUnreadable=true;status.setText("Anfragestatus nicht lesbar · bitte Ansicht erneut öffnen. Keine weitere Anfrage gesendet.");}
     boolean authorizing=ownerGate!=null&&(ownerGate.busy||(ownerGate.dialog!=null&&ownerGate.dialog.isShowing()));
     boolean waiting=pendingRequest!=null;
-    submit.setEnabled(connected&&bindingFresh&&!saving&&!waiting&&!authorizing&&!progressUnreadable);
+    boolean reviewReady=readyPreview!=null&&!editingNew&&!waiting;
+    if(newDraft!=null)newDraft.setVisibility(readyPreview==null?View.GONE:View.VISIBLE);
+    submit.setEnabled((reviewReady||connected)&&bindingFresh&&!saving&&!waiting&&!authorizing&&!progressUnreadable);
     submit.setAlpha(submit.isEnabled()?1f:.55f);
-    submit.setText(waiting?"Entwurf wird erstellt …":authorizing?"Anfrage bestätigen …":"Neuen Entwurf erstellen  →");
+    submit.setText(waiting?"Entwurf wird erstellt …":authorizing?"Anfrage bestätigen …":reviewReady?"Prüfen & im Kalender planen":"Neuen Entwurf erstellen  →");
     progress.setVisibility(waiting?View.VISIBLE:View.GONE);progress.setContentDescription(waiting?PlanningProgress.label(pendingRequest.optString("status"),connected):"");
     if(waiting&&!connected)connection.setText("Verbindung unterbrochen · Anfrage bleibt erhalten");
   }

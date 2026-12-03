@@ -121,6 +121,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
         return "Ansicht hat sich geändert · bitte erneut sprechen";
       if(Thread.currentThread().isInterrupted() || SystemClock.uptimeMillis()>=snapshot.deadline)
         return "Trainingsansicht nicht rechtzeitig bestätigt · keine Aktion ausgeführt";
+      if((command.action.equals("load_on")||command.action.equals("load_off"))&&!TrainingControls.loadLabel(command.action,label(node)))return "Lastzustand hat sich geändert · keine Aktion";
       boolean accepted;
       if (decision.progress) {
         Bundle args = new Bundle();

@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.11.2.** Am Gym Monster installiert. „Overlay starten“ schließt jetzt die Einrichtungsseite; zusätzlich gibt es dort einen ×-Knopf. Am Gerät geprüft: Speediance bleibt sichtbar, darüber nur die kleine Leiste. [Prüfbeleg](docs/overlay-start-0.11.2-validation.json). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.13.0.** Lokales dauerhaftes Zuhören über das ausgewählte Mikrofon, feste Prüfaktion nach der Planerstellung und getrennte Last-ein-/Last-aus-Befehle. [Details und Prüfgrenzen](docs/voice-0.13.0.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
@@ -35,7 +35,7 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 - „Weiter mit dem Training“ und weitere Pausenvarianten wirken nur bei einer eindeutigen aktiven Pausentaste. „Trainingszustand prüfen“ zeigt den aktuell gelesenen Kontext.
 
 - Verschiebbares Overlay mit Mikrofontaste, Textanzeige, Play/Pause/Weiter und Spotify-Start.
-- Lokale deutsche Spracherkennung mit Vosk; Aufnahme nur nach Antippen, maximal zwölf Sekunden. Kein Cloud-Schlüssel nötig.
+- Lokale deutsche Spracherkennung mit Vosk; Dauerhaftes lokales Zuhören ab Overlay-Start; das Mikrofonsymbol schaltet aus und wieder ein. Kein Cloud-Schlüssel nötig.
 - „Bildschirm drehen“: 180° drehen und beim nächsten Aufruf die vorherige Dreheinstellung wiederherstellen. Benötigt die Android-Freigabe „Systemeinstellungen ändern“, kein Root oder GMVoice.
 - Kompakte halbtransparente Spotify-Leiste, auf eine kleine Mikrofonleiste reduzierbar.
 - Natürliche Sprachvarianten und begrenzte Fehlertoleranz; Zahlen werden nicht geraten.
@@ -76,11 +76,11 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.12.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.13.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
-Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und begrenzte Mikrofonaufnahme, `CommandParser` für natürliche Sprachvarianten und eindeutige Zahlen, `VoiceCommands` für Medien-/Bildschirmbefehle, `MusicCommands` für Musik, `ScreenCommands` für die rootfreie Bildschirmdrehung und `TrainingControls` / `TrainingAccessibilityService` für die eigenständige Bedienung zugänglicher Speediance-Elemente.
+Native Android-App in Java: `MainActivity` für Einrichtung, `OverlayService` für die schwebende Oberfläche, `SpeechEngine` für Vosk und dauerhaftes lokales Zuhören, `CommandParser` für natürliche Sprachvarianten und eindeutige Zahlen, `VoiceCommands` für Medien-/Bildschirmbefehle, `MusicCommands` für Musik, `ScreenCommands` für die rootfreie Bildschirmdrehung und `TrainingControls` / `TrainingAccessibilityService` für die eigenständige Bedienung zugänglicher Speediance-Elemente.
 
 Das Ziel bleibt die gemeinsame lokale Ausgabe von Spotify-Musik und Geräteansagen über Lautsprecher oder Kopfhörer. Spotify Connect kann später als Fernsteuerung ergänzt werden; ein externer Connect-Player allein führt die lokalen Geräteansagen nicht zusammen.
 
@@ -90,11 +90,13 @@ Der erste durchgängige Test mit BOYA-USB-Mikrofon, deutschen Start-/Pause-Befeh
 
 Die Companion-App besitzt **keine Internetberechtigung**, verwendet keine Cloud-Spracherkennung und speichert keine Audioaufnahmen. Sie verwendet keine GMVoice- oder Monster-Remote-Komponenten. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository. Spotify ist eine separat installierte Anwendung mit eigener Anmeldung und eigenen Netzwerkzugriffen. Die optionale ChatGPT-Planung läuft auf dem Rechner: Sie sendet zulässige allgemeine Übungsdaten und ausdrücklich bestätigte Erwachsenenwünsche an OpenAI; Credentials, Kinderprofile und rohe Beschwerdetexte bleiben lokal.
 
-Trainingssteuerung ist auf explizite absolute kg-Ziele und das Überspringen einer Trainingspause über eindeutig zugängliche Speediance-Bedienelemente begrenzt. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
+Trainingssteuerung unterstützt explizite absolute kg-Ziele, das Überspringen einer Trainingspause und getrennte Last-ein-/Last-aus-Befehle über eindeutig zugängliche Speediance-Bedienelemente. Ein Training oder die Lastaktivierung werden nicht automatisch gestartet. Beim Gerätetest verschwand die verstellbare Gewichtsleiste nach Aktivierung der Last. Unser aktueller UI-Weg kann deshalb unter Last kein Gewicht setzen.
 
 Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Ein eigener lokaler Familienplaner verarbeitet diese Daten inzwischen mit Elternfreigaben und einer Android-Ansicht samt geschützter Elternprüfung. Die offizielle ChatGPT-Anbindung erzeugt inzwischen Erwachsenen-Entwürfe über den lokalen Helfer. Die Erwachsenenplanung und Importprüfung binden sich jetzt an das bestätigte aktive Gerätekonto. Die Übernahme umfasst nach ausdrücklicher Bestätigung eine neue Vorlage und den Kalendereintrag; offene Gewichte müssen vorher bestätigt werden.
 
 ## Weitere Dokumentation
+
+- [Version 0.13.0: feste Prüfaktion und dauerhaftes lokales Zuhören](docs/voice-0.13.0.md)
 
 - [Version 0.12.2: interaktive Körperansicht, Vorschauaktionen und Bauch-Ausschluss](docs/picker-0.12.2.md)
 
