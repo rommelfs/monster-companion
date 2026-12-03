@@ -45,5 +45,5 @@ final class ImportRequestStore {
     if(original==null)throw new IllegalStateException("Ursprüngliche Bestätigung fehlt.");
     JSONObject retry=new JSONObject(original.toString()).put("request_id",UUID.randomUUID().toString()).put("reconcile_of",original.getString("request_id"));rows.put(parent.signImport(retry));ParentStore.write(new File(root,"outbox.json"),rows.toString());export();
   }
-  boolean export(){try{ParentStore.write(new File(context.getExternalFilesDir(null),"import-requests.json"),requests().toString());return true;}catch(Exception error){return false;}}
+  boolean export(){try{ParentStore.writeIfChanged(new File(context.getExternalFilesDir(null),"import-requests.json"),requests().toString());return true;}catch(Exception error){return false;}}
 }

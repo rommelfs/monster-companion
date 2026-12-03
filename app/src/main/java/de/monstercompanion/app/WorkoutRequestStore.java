@@ -52,7 +52,7 @@ final class WorkoutRequestStore {
   }
   boolean export(){
     try {File external=context.getExternalFilesDir(null);if(external==null)return false;
-      ParentStore.write(new File(external,"workout-requests.json"),requests().toString());return true;
+      ParentStore.writeIfChanged(new File(external,"workout-requests.json"),requests().toString());return true;
     }catch(Exception failure){return false;}
   }
   JSONObject defaults(String id)throws Exception {

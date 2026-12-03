@@ -39,6 +39,7 @@ public class OverlayService extends Service {
   final Handler main = new Handler(Looper.getMainLooper());
   final ExecutorService commands = Executors.newSingleThreadExecutor();
   boolean destroyed, expanded, minimized, modelReady, busy;
+  int appliedX=Integer.MIN_VALUE,appliedY=Integer.MIN_VALUE,appliedWidth=Integer.MIN_VALUE;
   String lastStatus = "Bereit";
   private final Runnable updateDialogVisibility = () -> {
     if (destroyed || panel == null) return;
@@ -502,7 +503,10 @@ public class OverlayService extends Service {
             dp(24),
             Math.min(
                 windows.getDefaultDisplay().getHeight() - panel.getHeight() - dp(20), params.y));
-    if (panel.getParent() != null) windows.updateViewLayout(panel, params);
+    if (panel.getParent() != null && (params.x!=appliedX || params.y!=appliedY || params.width!=appliedWidth)) {
+      windows.updateViewLayout(panel, params);
+      appliedX=params.x;appliedY=params.y;appliedWidth=params.width;
+    }
   }
 
   void ui(Runnable r) {

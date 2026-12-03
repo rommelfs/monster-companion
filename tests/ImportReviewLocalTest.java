@@ -54,4 +54,61 @@ public class ImportReviewLocalTest {
     File file=new File(activity.getExternalFilesDir(null),"import-status.json");ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertNotEquals("Im Kalender gespeichert",next.submit.getText().toString());
     status.put("result",new JSONObject().put("reservation_verified",true).put("date",editor.date).put("native_duration_minutes",48).put("confirmed_version",2));ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertEquals("Im Kalender gespeichert",next.submit.getText().toString());Assert.assertTrue(next.status.getText().toString().contains("48 Min"));Assert.assertFalse(next.submit.isEnabled());reopened.getButton(-1).performClick();Assert.assertFalse(reopened.isShowing());
   }
+  @Test public void unchangedExportsDoNotRewriteAndFailedExportsRecover()throws Exception {
+    Assert.assertTrue(store.export());
+    File file=new File(activity.getExternalFilesDir(null),"import-requests.json");
+    long sentinel=1000000000000L;Assert.assertTrue(file.setLastModified(sentinel));
+    for(int i=0;i<20;i++)Assert.assertTrue(store.export());
+    Assert.assertEquals(sentinel,file.lastModified());
+    ParentStore.write(new File(store.root,"outbox.json"),"[{\"test\":1}]");
+    Assert.assertTrue(store.export());Assert.assertTrue(ParentStore.read(file).contains("test"));
+    Assert.assertTrue(file.delete());Assert.assertTrue(store.export());Assert.assertTrue(file.isFile());
+    WorkoutRequestStore wishes=new WorkoutRequestStore(activity,"audit-wishes-"+UUID.randomUUID());
+    Assert.assertTrue(wishes.export());File exported=new File(activity.getExternalFilesDir(null),"workout-requests.json");Assert.assertTrue(exported.setLastModified(sentinel));
+    Assert.assertTrue(wishes.export());Assert.assertEquals(sentinel,exported.lastModified());
+  }
+  @Test public void pausedPreviewStopsPollingAndResumesWithoutLosingClose()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
+    Shadows.shadowOf(Looper.getMainLooper()).idle();String before=editor.status.getText().toString();
+    editor.lifecycle.onActivityPaused(activity);Assert.assertTrue(editor.paused);
+    JSONObject row=new JSONObject().put("profile_id",source.getString("profile_id")).put("plan_id",source.getString("plan_id")).put("source_version",1).put("status","completed")
+      .put("result",new JSONObject().put("reservation_verified",true).put("native_duration_minutes",48).put("date",editor.date).put("confirmed_version",2));
+    ParentStore.write(new File(activity.getExternalFilesDir(null),"import-status.json"),new JSONObject().put("requests",new JSONArray().put(row)).toString());
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
+    Assert.assertEquals(before,editor.status.getText().toString());
+    editor.lifecycle.onActivityResumed(activity);Shadows.shadowOf(Looper.getMainLooper()).idle();
+    Assert.assertFalse(editor.paused);Assert.assertEquals("Im Kalender gespeichert",editor.submit.getText().toString());
+    dialog.getButton(-1).performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());
+  }
+  @Test public void accessibilityReadStopsAtBudgetAndNodeLimit()throws Exception {
+    TrainingAccessibilityService service=new TrainingAccessibilityService();
+    java.lang.reflect.Method walk=TrainingAccessibilityService.class.getDeclaredMethod("walk",android.view.accessibility.AccessibilityNodeInfo.class,TrainingAccessibilityService.Snapshot.class,int.class);walk.setAccessible(true);
+    TrainingAccessibilityService.Snapshot expired=new TrainingAccessibilityService.Snapshot();
+    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(151));
+    walk.invoke(service,android.view.accessibility.AccessibilityNodeInfo.obtain(),expired,0);
+    Assert.assertTrue(expired.incomplete);Assert.assertEquals(0,expired.nodes.size());
+    android.view.accessibility.AccessibilityNodeInfo root=android.view.accessibility.AccessibilityNodeInfo.obtain();
+    for(int i=0;i<1000;i++)Shadows.shadowOf(root).addChild(android.view.accessibility.AccessibilityNodeInfo.obtain());
+    try(TrainingAccessibilityService.Snapshot limited=new TrainingAccessibilityService.Snapshot()){
+      walk.invoke(service,root,limited,0);Assert.assertTrue(limited.incomplete);Assert.assertEquals(700,limited.nodes.size());
+    }
+  }
+
+  @Test public void accessibilityIpcRunsAwayFromUiThread()throws Exception {
+    TrainingAccessibilityService service=new TrainingAccessibilityService();
+    java.lang.reflect.Field current=TrainingAccessibilityService.class.getDeclaredField("instance");current.setAccessible(true);Object previous=current.get(null);current.set(null,service);
+    java.lang.reflect.Method call=TrainingAccessibilityService.class.getDeclaredMethod("call",java.util.concurrent.Callable.class);call.setAccessible(true);
+    try {
+      Thread ui=Thread.currentThread();
+      String value=(String)call.invoke(null,(java.util.concurrent.Callable<String>)()->Thread.currentThread()==ui?"ui":"worker");
+      Assert.assertEquals("worker",value);
+      java.util.concurrent.CountDownLatch busy=new java.util.concurrent.CountDownLatch(1),release=new java.util.concurrent.CountDownLatch(1);
+      service.reads.execute(()->{busy.countDown();try{release.await();}catch(InterruptedException ignored){}});Assert.assertTrue(busy.await(1,java.util.concurrent.TimeUnit.SECONDS));
+      java.util.concurrent.atomic.AtomicBoolean ran=new java.util.concurrent.atomic.AtomicBoolean();
+      String timeout=(String)call.invoke(null,(java.util.concurrent.Callable<String>)()->{ran.set(true);return "late";});
+      Assert.assertTrue(timeout.contains("Keine eindeutige Rückmeldung"));release.countDown();
+      service.reads.shutdown();Assert.assertTrue(service.reads.awaitTermination(1,java.util.concurrent.TimeUnit.SECONDS));Assert.assertFalse(ran.get());
+    }finally{current.set(null,previous);service.reads.shutdownNow();}
+  }
+
 }

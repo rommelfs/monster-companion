@@ -46,6 +46,10 @@ final class ParentStore {
     AtomicFile atomic=new AtomicFile(file);FileOutputStream stream=atomic.startWrite();
     try {stream.write(bytes(value));atomic.finishWrite(stream);}catch(Exception e){atomic.failWrite(stream);throw e;}
   }
+  static void writeIfChanged(File file,String value) throws Exception {
+    if(file.isFile()&&value.equals(read(file)))return;
+    write(file,value);
+  }
   JSONObject state() throws Exception {File f=new File(root,"credentials.json");return f.exists()?new JSONObject(read(f)):new JSONObject();}
   void save(JSONObject value) throws Exception {write(new File(root,"credentials.json"),value.toString());}
   SecretKey wrappingKey() throws Exception {

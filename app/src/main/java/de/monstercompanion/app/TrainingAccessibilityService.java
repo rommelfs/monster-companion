@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 /** Reads only Speediance UI, and performs a single explicit native UI action per command. */
 public class TrainingAccessibilityService extends AccessibilityService {
   private static volatile TrainingAccessibilityService instance;
-  private final Handler main = new Handler(Looper.getMainLooper());
+  final ThreadPoolExecutor reads = new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<Runnable>(1));
 
   @Override
   protected void onServiceConnected() {
@@ -25,6 +25,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
   @Override
   public void onDestroy() {
     if (instance == this) instance = null;
+    reads.shutdownNow();
     super.onDestroy();
   }
 
@@ -33,6 +34,8 @@ public class TrainingAccessibilityService extends AccessibilityService {
     final ArrayList<TrainingControls.Element> elements = new ArrayList<>();
     final StringBuilder page = new StringBuilder();
     String packageName = "";
+    final long deadline = SystemClock.uptimeMillis() + 150;
+    boolean incomplete;
 
     @Override
     public void close() {
@@ -49,7 +52,8 @@ public class TrainingAccessibilityService extends AccessibilityService {
 
   private void walk(AccessibilityNodeInfo node, Snapshot snapshot, int depth) {
     if (node == null) return;
-    if (snapshot.nodes.size() >= 700 || depth > 30) {
+    if (snapshot.nodes.size() >= 700 || depth > 30 || SystemClock.uptimeMillis() >= snapshot.deadline) {
+      snapshot.incomplete = true;
       node.recycle();
       return;
     }
@@ -82,7 +86,11 @@ public class TrainingAccessibilityService extends AccessibilityService {
             progress && range != null,
             range == null ? Float.NaN : range.getMin(),
             range == null ? Float.NaN : range.getMax()));
-    for (int i = 0; i < node.getChildCount(); i++) walk(node.getChild(i), snapshot, depth + 1);
+    int children=node.getChildCount();
+    for (int i = 0; i < children; i++) {
+      if(snapshot.nodes.size()>=700 || SystemClock.uptimeMillis()>=snapshot.deadline){snapshot.incomplete=true;break;}
+      walk(node.getChild(i), snapshot, depth + 1);
+    }
   }
 
   private Snapshot capture() {
@@ -95,14 +103,15 @@ public class TrainingAccessibilityService extends AccessibilityService {
       return snapshot;
     }
     snapshot.packageName = packageName;
-    walk(root, snapshot, 0);
-    return snapshot;
+    try {walk(root, snapshot, 0);return snapshot;}
+    catch(RuntimeException failure){snapshot.close();throw failure;}
   }
 
   private String apply(CommandParser.Command command) {
     PowerManager power = getSystemService(PowerManager.class);
     if (!power.isInteractive()) return "Bildschirm ist aus · kein Befehl ausgeführt";
     try (Snapshot snapshot = capture()) {
+      if(snapshot.incomplete)return "Trainingsansicht zu aufwendig · keine Aktion ausgeführt";
       TrainingControls.Decision decision =
           TrainingControls.choose(
               snapshot.packageName, snapshot.page.toString(), snapshot.elements, command);
@@ -110,6 +119,8 @@ public class TrainingAccessibilityService extends AccessibilityService {
       AccessibilityNodeInfo node = snapshot.nodes.get(decision.index);
       if (!node.refresh() || !node.isEnabled() || !node.isVisibleToUser())
         return "Ansicht hat sich geändert · bitte erneut sprechen";
+      if(Thread.currentThread().isInterrupted() || SystemClock.uptimeMillis()>=snapshot.deadline)
+        return "Trainingsansicht nicht rechtzeitig bestätigt · keine Aktion ausgeführt";
       boolean accepted;
       if (decision.progress) {
         Bundle args = new Bundle();
@@ -129,11 +140,12 @@ public class TrainingAccessibilityService extends AccessibilityService {
     TrainingAccessibilityService service = instance;
     if (service == null) return "Bitte die Monster-Companion-Bedienungshilfe aktivieren";
     FutureTask<String> result = new FutureTask<>(action);
-    service.main.post(result);
     try {
+      service.reads.execute(result);
       return result.get(2, TimeUnit.SECONDS);
     } catch (Exception e) {
-      result.cancel(false);
+      result.cancel(true);
+      service.reads.purge();
       return "Keine eindeutige Rückmeldung · Anzeige am Gerät prüfen";
     }
   }
@@ -148,6 +160,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
     return call(
         () -> {
           try (Snapshot snapshot = service.capture()) {
+            if(snapshot.incomplete)return "Trainingsansicht nur teilweise lesbar · keine Aktion verfügbar";
             if (snapshot.nodes.isEmpty()) return "Bedienungshilfe aktiv · bitte Speediance öffnen";
             int ranges = 0, rest = 0;
             for (TrainingControls.Element element : snapshot.elements) {
@@ -167,6 +180,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
           PowerManager power = service.getSystemService(PowerManager.class);
           if (!power.isInteractive()) return "Bildschirm ist aus · keine Trainingsaktion verfügbar";
           try (Snapshot snapshot = service.capture()) {
+            if(snapshot.incomplete)return "Trainingsansicht nur teilweise lesbar · keine Aktion verfügbar";
             return TrainingControls.describe(
                 snapshot.packageName, snapshot.page.toString(), snapshot.elements);
           }

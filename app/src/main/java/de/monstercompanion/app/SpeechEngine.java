@@ -198,10 +198,12 @@ public final class SpeechEngine {
             byte[] buffer = new byte[4096];
             long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
             boolean inputChecked = false;
+            String previousPartial = "";
+            long partialAt = 0;
             while (listening && !closed && System.nanoTime() < end) {
-              int n = record.read(buffer, 0, buffer.length);
+              int n = record.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
               if (n < 0) throw new IOException("Audioeingabe unterbrochen (" + n + ")");
-              if (n == 0) continue;
+              if (n == 0) { Thread.sleep(10); continue; }
               // Validate every buffer: disconnects must never silently select another input.
               AudioDeviceInfo actual = record.getRoutedDevice();
               if (bluetooth
@@ -230,7 +232,10 @@ public final class SpeechEngine {
                 }
               } else {
                 String t = new JSONObject(recognizer.getPartialResult()).optString("partial");
-                if (!t.isEmpty()) l.partial(t);
+                long now = System.nanoTime();
+                if (!t.isEmpty() && !t.equals(previousPartial) && now - partialAt >= TimeUnit.MILLISECONDS.toNanos(250)) {
+                  previousPartial = t; partialAt = now; l.partial(t);
+                }
               }
             }
             if (finalText.isEmpty()) {
