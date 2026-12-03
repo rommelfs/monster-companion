@@ -37,3 +37,7 @@ Sieben Messpunkte über 180 Sekunden zeigen denselben App-Prozess, keine neue AN
 Abschließend wurde das Drei-Punkte-Menü der echten Overlay-Leiste und darin das eigene × per eingespeistem Touch bedient. Der Overlay-Service stoppte, das APPLICATION_OVERLAY-Fenster verschwand, kein Companion-Fenster blieb sichtbar und Speediance behielt den Fokus. Die eigene Haupt-Activity blieb nur als unsichtbarer Hintergrundzustand ohne Surface erhalten. Der physische Touchscreen fehlte weiterhin. Overlay und Rechner-Helfer sind zum Abschluss ausgeschaltet; die native Oberfläche wurde nicht durch einen aktiven Companion-Dialog verdeckt.
 
 [Maschinenlesbarer Prüfstand](device-validation-0.11.1.json)
+
+## Nachfolgende USB-Wiederherstellung
+
+Der zum Abschluss dieser Prüfung fehlende Touchscreen und BOYA wurden anschließend ohne Root durch einen normalen Android-Neustart wieder erkannt. Siehe [USB-Standby-Untersuchung](usb-standby-recovery.md). Das ändert die Aussagegrenze des oben beschriebenen ADB-Touch-Tests nicht.

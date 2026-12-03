@@ -90,3 +90,7 @@ Der Satz **„Musik pausieren“** wurde im Overlay erkannt und als Medienbefehl
 - [Android USB Service: Rollensteuerung und Prüfung unterstützter Rollen](https://android.googlesource.com/platform/prebuilts/fullsdk/sources/android-30/+/refs/heads/androidx-wear-platform-release/com/android/server/usb/UsbService.java)
 
 Die konkreten Hersteller-Funktionen und Auswirkungen wurden auf dem Gerät geprüft; sie sind keine Zusicherung für andere Gym-Monster-Modelle oder Firmwarestände.
+
+## Späterer Standby-Ausfall
+
+Beim gemeinsamen Verschwinden von Touchscreen und BOYA am 3. Dezember wurden die Steuerwege erneut geprüft. Die Wiederherstellung gelang durch einen normalen Android-Neustart. Topologie, Grenzen der Typ-C-Steuerung und offene Ursachenzuordnung stehen im [USB-Standby-Prüfbericht](usb-standby-recovery.md).
