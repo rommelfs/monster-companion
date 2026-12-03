@@ -151,6 +151,9 @@ class GenerationTests(unittest.TestCase):
         client.infer.assert_not_called()
         local=self.store.draft(self.ids[201],fixtures.payload())
         self.assertEqual(local['status'],'pending_parent');self.assertFalse(local['selectable'])
+    def test_abdominal_profile_adds_effective_core_guard_to_model_and_plan(self):
+        self.store.sync(self.ids[101],fixtures.snapshot(101,muscles=[11]));client=self.client();plan=p.generate(self.store,self.put(self.request()),client,self.cap,owner_initiated=True)
+        self.assertTrue(client.infer.call_args.args[2]['request']['avoid_core']);self.assertTrue(plan['content']['avoid_core'])
     def test_selected_muscles_filter_primary_targets_and_preserve_exclusions(self):
         ctx=self.store.context(self.ids[101]);opts=self.request()['options'];opts['muscle_ids']=[1]
         clean=f.clean_workout_options(opts);pool=p.candidate_pool(self.store,ctx,clean)

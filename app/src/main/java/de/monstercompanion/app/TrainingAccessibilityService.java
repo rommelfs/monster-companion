@@ -173,6 +173,19 @@ public class TrainingAccessibilityService extends AccessibilityService {
         });
   }
 
+  static boolean available(){return instance!=null;}
+  static void openTemplate(String profile,String name){
+    TrainingAccessibilityService service=instance;if(service==null)return;
+    try{service.reads.execute(()->{String message="Bitte die gespeicherte Vorlage in Speediance öffnen.";
+      try{org.json.JSONObject active=new ActiveProfileStore(service).current();if(active==null||!profile.equals(active.optString("profile_id")))return;
+        try(Snapshot snapshot=service.capture()){if(snapshot.incomplete)return;int index=TrainingControls.templateTarget(snapshot.packageName,name,snapshot.elements);
+          if(index>=0){AccessibilityNodeInfo node=snapshot.nodes.get(index);if(node.refresh()&&node.isVisibleToUser()&&node.isEnabled()&&!Thread.currentThread().isInterrupted()&&SystemClock.uptimeMillis()<snapshot.deadline&&node.performAction(AccessibilityNodeInfo.ACTION_CLICK))message="Gespeicherte Vorlage geöffnet · Training selbst starten.";}
+          else if(name!=null&&!name.isEmpty())message="In Speediance diese Vorlage öffnen: "+name;
+        }
+      }catch(RuntimeException ignored){}
+      final String feedback=message;new Handler(Looper.getMainLooper()).post(()->android.widget.Toast.makeText(service,feedback,android.widget.Toast.LENGTH_LONG).show());
+    });}catch(java.util.concurrent.RejectedExecutionException ignored){}
+  }
   public static String describeContext() {
     TrainingAccessibilityService service = instance;
     return call(

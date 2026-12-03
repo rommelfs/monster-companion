@@ -35,12 +35,12 @@ public class ImportReviewLocalTest {
     model.getJSONArray("exercises").getJSONObject(1).put("load",new JSONObject().put("status","confirmation_required").put("weight_kg",JSONObject.NULL).put("side_count",2));
     model.getJSONArray("exercises").getJSONObject(2).put("load",new JSONObject().put("status","not_required"));
   }
-  AlertDialog open(ImportReview editor)throws Exception {AlertDialog d=NativeFlow.builder(activity).setView(ImportPreview.content(activity,model,editor)).setPositiveButton("Prüfung schließen",null).create();d.show();NativeFlow.decorate(d);editor.attach(d);return d;}
+  AlertDialog open(ImportReview editor)throws Exception {AlertDialog d=NativeFlow.builder(activity).setView(ImportPreview.content(activity,model,editor)).create();d.show();NativeFlow.decorate(d);editor.attach(d);return d;}
   @After public void cleanup(){controller.pause().stop().destroy();}
   @Test public void initialFieldsAndImmediateTouchClose()throws Exception {
     ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
     Assert.assertEquals(2,editor.weights.size());Assert.assertTrue(editor.weights.get("1").getText().toString().startsWith("8"));Assert.assertEquals("",editor.weights.get("2").getText().toString());Assert.assertFalse(editor.submit.isEnabled());
-    dialog.getButton(-1).performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());Shadows.shadowOf(Looper.getMainLooper()).idle();
+    editor.closeButton.performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());Shadows.shadowOf(Looper.getMainLooper()).idle();
     Assert.assertEquals(0,store.requests().length());
   }
   @Test public void validationPersistenceAndVerifiedCompletion()throws Exception {
@@ -50,11 +50,11 @@ public class ImportReviewLocalTest {
     // Emulate an existing local request; the actual signer is tested separately on device.
     JSONObject req=new JSONObject().put("request_id",UUID.randomUUID().toString()).put("review",source).put("weights",new JSONObject().put("1","8").put("2","6.5")).put("date",editor.date).put("reviewed",true);
     ParentStore.write(new File(store.root,"outbox.json"),new JSONArray().put(new JSONObject().put("payload",new JSONObject().put("request",req).toString()).put("mac","local-ui-only-not-an-authorization")).toString());editor.refresh();Assert.assertFalse(editor.submit.isEnabled());Assert.assertEquals(View.VISIBLE,editor.progress.getVisibility());
-    dialog.getButton(-1).performClick();Assert.assertFalse(dialog.isShowing());Assert.assertTrue(editor.closed);
+    editor.closeButton.performClick();Assert.assertFalse(dialog.isShowing());Assert.assertTrue(editor.closed);
     ImportReview next=new ImportReview(activity,model,store,parent);AlertDialog reopened=open(next);next.refresh();Assert.assertFalse(next.submit.isEnabled());Assert.assertEquals("6,5",next.weights.get("2").getText().toString());
     JSONObject status=new JSONObject().put("request_id",req.getString("request_id")).put("profile_id",source.getString("profile_id")).put("plan_id",source.getString("plan_id")).put("source_version",1).put("confirmed_version",2).put("status","completed");
-    File file=new File(activity.getExternalFilesDir(null),"import-status.json");ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertNotEquals("Im Kalender gespeichert",next.submit.getText().toString());
-    status.put("result",new JSONObject().put("reservation_verified",true).put("date",editor.date).put("native_duration_minutes",48).put("confirmed_version",2));ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertEquals("Im Kalender gespeichert",next.submit.getText().toString());Assert.assertTrue(next.status.getText().toString().contains("48 Min"));Assert.assertFalse(next.submit.isEnabled());reopened.getButton(-1).performClick();Assert.assertFalse(reopened.isShowing());
+    File file=new File(activity.getExternalFilesDir(null),"import-status.json");ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertNotEquals("Zum Training",next.submit.getText().toString());
+    status.put("result",new JSONObject().put("reservation_verified",true).put("date",editor.date).put("native_duration_minutes",48).put("confirmed_version",2));ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertEquals("Zum Training",next.submit.getText().toString());Assert.assertTrue(next.status.getText().toString().contains("48 Min"));Assert.assertTrue(next.submit.isEnabled());next.closeButton.performClick();Assert.assertFalse(reopened.isShowing());
   }
   @Test public void unchangedExportsDoNotRewriteAndFailedExportsRecover()throws Exception {
     Assert.assertTrue(store.export());
@@ -79,8 +79,8 @@ public class ImportReviewLocalTest {
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
     Assert.assertEquals(before,editor.status.getText().toString());
     editor.lifecycle.onActivityResumed(activity);Shadows.shadowOf(Looper.getMainLooper()).idle();
-    Assert.assertFalse(editor.paused);Assert.assertEquals("Im Kalender gespeichert",editor.submit.getText().toString());
-    dialog.getButton(-1).performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());
+    Assert.assertFalse(editor.paused);Assert.assertEquals("Zum Training",editor.submit.getText().toString());
+    editor.closeButton.performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());
   }
   @Test public void accessibilityReadStopsAtBudgetAndNodeLimit()throws Exception {
     TrainingAccessibilityService service=new TrainingAccessibilityService();
@@ -174,10 +174,36 @@ public class ImportReviewLocalTest {
   @Test public void muscleDialogShowsEachStatusAndBlocksExcludedMuscles()throws Exception {
     activity.activeStore=new ActiveProfileStore(activity);activity.render();
     JSONArray rows=new JSONArray().put(new JSONObject().put("muscle_config_id",1).put("name","Latissimus").put("label_de","Bereit").put("state","ready")).put(new JSONObject().put("muscle_config_id",2).put("name","Bauch").put("label_de","Erholung").put("state","recovering").put("excluded",true));
-    activity.adults.getJSONObject(0).put("training_context",new JSONObject().put("muscle_options",rows));activity.chooseMuscles();
-    AlertDialog d=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();View content=d.getWindow().getDecorView();
-    android.widget.CheckBox lats=(android.widget.CheckBox)setupButton(content,"Latissimus");android.widget.CheckBox core=(android.widget.CheckBox)setupButton(content,"Bauch");
-    Assert.assertTrue(lats.isEnabled());Assert.assertFalse(core.isEnabled());lats.setChecked(true);d.getButton(-1).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();Assert.assertTrue(activity.selectedMuscles.contains(1));Assert.assertFalse(activity.selectedMuscles.contains(2));
+    MusclePicker picker=new MusclePicker(activity,activity.boundProfile,rows,null,null,activity.selectedMuscles);picker.show();
+    Assert.assertTrue(picker.alternatives.get(1).isEnabled());Assert.assertFalse(picker.alternatives.get(2).isEnabled());
+    picker.toggle(2);Assert.assertFalse(picker.chosen.contains(2));Assert.assertTrue(picker.detail.getText().toString().contains("ausgeschlossen"));
+    picker.toggle(1);picker.apply.performClick();Assert.assertTrue(activity.selectedMuscles.contains(1));Assert.assertFalse(activity.selectedMuscles.contains(2));
+  }
+  @Test public void frontBackHitTestingAndDragDoesNotSelect()throws Exception {
+    MuscleLoadView graphic=new MuscleLoadView(activity);graphic.library=new MuscleLoadView.Library();
+    graphic.library.figures[0].regions.add(new MuscleLoadView.Region(1,MuscleLoadView.path("M20 100 L80 100 L80 180 L20 180 Z")));
+    graphic.library.figures[1].regions.add(new MuscleLoadView.Region(3,MuscleLoadView.path("M20 100 L80 100 L80 180 L20 180 Z")));
+    graphic.layout(0,0,600,700);float scale=graphic.figureScale(),gap=NativeFlow.dp(activity,16),left=(600-(550*scale+gap))/2,top=(700-698*scale)/2;
+    float x=left+50*scale,y=top+140*scale;Assert.assertEquals(1,graphic.muscleAt(x,y));Assert.assertEquals(3,graphic.muscleAt(x+275*scale+gap,y));Assert.assertEquals(0,graphic.muscleAt(0,0));
+    java.util.Set<Integer> chosen=new java.util.HashSet<>();graphic.selection(chosen,java.util.Collections.emptySet(),new java.util.HashSet<>(java.util.Arrays.asList(1,3)),chosen::add);
+    graphic.onTouchEvent(android.view.MotionEvent.obtain(0,0,0,x,y,0));graphic.onTouchEvent(android.view.MotionEvent.obtain(0,1,1,x,y,0));Assert.assertTrue(chosen.contains(1));
+    chosen.clear();graphic.onTouchEvent(android.view.MotionEvent.obtain(0,2,0,x,y,0));graphic.onTouchEvent(android.view.MotionEvent.obtain(0,3,2,x+100,y,0));graphic.onTouchEvent(android.view.MotionEvent.obtain(0,4,1,x,y,0));Assert.assertTrue(chosen.isEmpty());
+  }
+  @Test public void pickerCancelAndResetAreLocalAndButtonsFitWindow()throws Exception {
+    activity.activeStore=new ActiveProfileStore(activity);activity.render();activity.selectedMuscles.add(1);
+    JSONArray rows=new JSONArray().put(new JSONObject().put("muscle_config_id",1).put("name","Latissimus"));
+    MusclePicker picker=new MusclePicker(activity,activity.boundProfile,rows,null,null,activity.selectedMuscles);picker.show();Shadows.shadowOf(Looper.getMainLooper()).idle();
+    View decor=picker.dialog.getWindow().getDecorView();int[] frame=new int[2],button=new int[2];decor.getLocationOnScreen(frame);picker.apply.getLocationOnScreen(button);
+    Assert.assertTrue(picker.apply.getWidth()>0);Assert.assertTrue(button[0]>=frame[0]);Assert.assertTrue(button[0]+picker.apply.getWidth()<=frame[0]+decor.getWidth());
+    setupButton(decor,"Zurücksetzen").performClick();Assert.assertTrue(picker.chosen.isEmpty());Assert.assertTrue(activity.selectedMuscles.contains(1));setupButton(decor,"×").performClick();Assert.assertTrue(activity.selectedMuscles.contains(1));
+  }
+
+
+  @Test public void completedCalendarOffersNavigationWithoutAnotherImport()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
+    JSONObject receipt=new JSONObject().put("profile_id",source.getString("profile_id")).put("plan_id",source.getString("plan_id")).put("source_version",1).put("status","completed").put("result",new JSONObject().put("reservation_verified",true).put("template_name","MC60 20261203 abcdef123456").put("native_duration_minutes",45).put("date",editor.date));
+    ParentStore.write(new File(activity.getExternalFilesDir(null),"import-status.json"),new JSONObject().put("requests",new JSONArray().put(receipt)).toString());editor.refresh();
+    Assert.assertEquals("Zum Training",editor.submit.getText().toString());Assert.assertTrue(editor.submit.isEnabled());Assert.assertFalse(dialog.getButton(-1).isShown());Assert.assertEquals("Importvorschau schließen",editor.closeButton.getContentDescription());editor.send();Assert.assertTrue(editor.closed);Assert.assertEquals(0,store.requests().length());
   }
 
 }

@@ -46,7 +46,7 @@ final class ImportPreview {
     if(calendar!=null){
       TextView caption=line(a,"Kalenderziel: "+calendar.optString("profile_label",preview.optString("profile_label"))+" · "+calendar.optString("date"),14,NativeFlow.TEXT);body.addView(caption);if(editor!=null)editor.calendarCaption=caption;
       boolean verified="verified_after_transfer".equals(calendar.optString("status"))&&calendar.optBoolean("reservation_verified");
-      String notice=verified?"Kalendereintrag nach Übernahme durch Rücklesen geprüft.":"Kalenderübernahme ausstehend · erst nach bestätigten Gewichten und geprüfter Vorlagenübernahme.";
+      String notice="cancelled_by_owner".equals(calendar.optString("status"))?"Kalendereintrag auf deinen Wunsch entfernt.":verified?"Kalendereintrag nach Übernahme durch Rücklesen geprüft.":"Kalenderübernahme ausstehend · erst nach bestätigten Gewichten und geprüfter Vorlagenübernahme.";
       if(verified&&calendar.optLong("verified_at_epoch",0)>0)notice+=" Stand: "+java.time.Instant.ofEpochSecond(calendar.getLong("verified_at_epoch")).atZone(java.time.ZoneId.of("Europe/Berlin")).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm"));
       body.addView(line(a,notice,13,verified?NativeFlow.MUTED:NativeFlow.WARNING));
     }
@@ -57,7 +57,8 @@ final class ImportPreview {
     LinkedHashSet<String> notices=new LinkedHashSet<>();JSONArray issues=preview.optJSONArray("blockers");
     if(issues!=null)for(int i=0;i<issues.length();i++){
       JSONObject issue=issues.getJSONObject(i);String code=issue.optString("code");
-      if(code.equals("movement_excluded")||code.equals("muscle_excluded")||code.equals("core_excluded"))notices.add("Dieser Plan enthält eine ausgeschlossene Übung oder Muskelregion. Vor Verwendung überarbeiten.");
+      if(code.equals("core_excluded"))notices.add("Nicht übernehmen: Dieser Plan verletzt deinen Bauch-/Core-Ausschluss. Bitte einen neuen Entwurf erstellen.");
+      else if(code.equals("movement_excluded")||code.equals("muscle_excluded"))notices.add("Dieser Plan enthält eine ausgeschlossene Übung oder Muskelregion. Vor Verwendung überarbeiten.");
       else if(code.equals("muscle_metadata_unknown"))notices.add("Bei mindestens einer Übung sind die Muskelangaben unvollständig.");
       else if(code.equals("restriction_coverage_unknown"))notices.add("Die Muskelangaben einer Übung sind zu ungenau, um deine Ausschlüsse zu prüfen. Plan vor Verwendung überarbeiten.");
       else if(code.equals("weight_confirmation_required"))notices.add("Historische Gewichte prüfen; fehlende Gewichte vor einer Übernahme bestätigen.");
@@ -108,6 +109,7 @@ final class ImportPreview {
     body.addView(disclosure(a,"Vor dem Import noch zu klären",caveats));
     NativeFlow.gap(body,10);body.addView(line(a,editor==null?"Nur Vorschau · noch kein Import":"Historische Gewichte sind vorausgefüllt. Offene kg ergänzen und unten einmal gemeinsam bestätigen.",14,NativeFlow.MUTED));body.addView(line(a,"Es wird kein Training gestartet.",13,NativeFlow.MUTED));
     LinearLayout frame=NativeFlow.column(a);frame.setBackground(NativeFlow.background(a,NativeFlow.PANEL,24));
+    if(editor!=null){LinearLayout header=new LinearLayout(a);header.setPadding(NativeFlow.dp(a,20),NativeFlow.dp(a,8),NativeFlow.dp(a,12),0);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(NativeFlow.heading(a,"Importvorschau",18),new LinearLayout.LayoutParams(0,-2,1));editor.closeButton=NativeFlow.button(a,"×",false,()->{editor.close();if(editor.dialog!=null)editor.dialog.dismiss();});editor.closeButton.setContentDescription("Importvorschau schließen");editor.closeButton.setTextSize(25);header.addView(editor.closeButton,new LinearLayout.LayoutParams(NativeFlow.dp(a,48),NativeFlow.dp(a,48)));frame.addView(header);}
     int height=Math.min(NativeFlow.dp(a,720),(int)(a.getResources().getDisplayMetrics().heightPixels*.70));
     frame.addView(scroll,new LinearLayout.LayoutParams(-1,editor==null?Math.min(NativeFlow.dp(a,560),(int)(a.getResources().getDisplayMetrics().heightPixels*.58)):Math.max(NativeFlow.dp(a,160),height-NativeFlow.dp(a,230))));
     if(editor!=null)frame.addView(editor.footer());return frame;
@@ -117,7 +119,7 @@ final class ImportPreview {
   }
   static void show(Activity a,JSONObject preview){
     try {JSONObject review=preview.optJSONObject("import_review");ImportReview editor=a instanceof CompanionDialogActivity&&review!=null&&review.optBoolean("eligible")&&"adult".equals(review.optString("role"))?new ImportReview((CompanionDialogActivity)a,preview):null;
-      AlertDialog d=editor==null?builder(a,preview).create():NativeFlow.builder(a).setView(content(a,preview,editor)).setPositiveButton("Prüfung schließen",null).create();d.show();NativeFlow.decorate(d);if(editor!=null)editor.attach(d);}
+      AlertDialog d=editor==null?builder(a,preview).create():NativeFlow.builder(a).setView(content(a,preview,editor)).create();d.show();NativeFlow.decorate(d);if(editor!=null)editor.attach(d);}
     catch(Exception unavailable){NativeFlow.builder(a).setMessage("Importvorschau nach dem nächsten Abgleich erneut öffnen.").setPositiveButton("Schließen",null).show();}
   }
   /** Fallback for older bundles and locally approved plans; incomplete fields stay visible. */

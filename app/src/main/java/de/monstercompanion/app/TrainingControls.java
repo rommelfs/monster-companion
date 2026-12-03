@@ -4,6 +4,10 @@ import java.util.*;
 
 /** Own policy for documented Android UI actions, independent of any remote helper. */
 public final class TrainingControls {
+  static int templateTarget(String app,String name,List<Element> elements){
+    if(!PACKAGE.equals(app)||name==null||!name.matches("MC60 [0-9]{8} [a-f0-9]{12}"))return -1;
+    int match=-1;for(int i=0;i<elements.size();i++){Element e=elements.get(i);if(e.visible&&e.enabled&&e.click&&name.equals(e.label)){if(match>=0)return -1;match=i;}}return match;
+  }
   public static final String PACKAGE = "com.speediance.faraday";
 
   public static final class Element {

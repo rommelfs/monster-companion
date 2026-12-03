@@ -27,6 +27,10 @@ def prepare(store,profile_id,plan_id,version,day,capability):
 def display(store,profile_id,plan_id,version,day):
     profile=store.profile(profile_id);plan=store.plan(profile_id,plan_id,version)
     value={'profile_label':profile['display_name'],'date':day,'status':'awaiting_verified_import','reservation_verified':False}
+    if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adult_imports'").fetchone():
+        import json
+        rows=store.db.execute("SELECT result FROM adult_imports WHERE profile_id=? AND plan_id=? AND confirmed_version=? AND status='cancelled'",(profile_id,plan_id,version))
+        if any(json.loads(row[0]).get('date')==day for row in rows if row[0]):return {**value,'status':'cancelled_by_owner'}
     if not store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='calendar_deliveries'").fetchone():return value
     row=store.db.execute('SELECT content_hash,constraints_hash,verified_at FROM calendar_deliveries WHERE profile_id=? AND plan_id=? AND version=? AND date=?',(profile_id,plan_id,version,day)).fetchone()
     if row and row['content_hash']==plan['content_hash'] and row['constraints_hash']==plan['constraints_hash'] and not plan['conflicts']:

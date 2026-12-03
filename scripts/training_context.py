@@ -115,5 +115,5 @@ def display_context(store,pid):
     muscles=[{'muscle_config_id':i,'name':snapshot.get('muscle_catalog_names',{}).get(str(i)) or known.get(i,{}).get('name','Muskel '+str(i)),
               'label_de':known.get(i,{}).get('label_de','Nicht verfügbar'),'state':known.get(i,{}).get('state','unknown'),
               'excluded':i in ctx['excluded_muscle_ids'],'time_basis':'undated_server_snapshot'} for i in sorted(ids)]
-    return {'training_history':history,'muscle_display':display,'muscle_options':muscles,
+    return {'training_history':history,'muscle_display':display,'muscle_options':muscles,'avoid_core':11 in ctx['excluded_muscle_ids'],
             'fetched_at':snapshot.get('fetched_at'),'rotation_suggestion':suggestion}

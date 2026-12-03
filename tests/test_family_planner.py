@@ -111,6 +111,13 @@ class FamilyTests(unittest.TestCase):
         self.assertFalse({77,78}&{x['movement_id'] for x in pool})
         with self.assertRaises(f.FamilyError):self.approve(checked)
 
+    def test_profile_abdominal_exclusion_always_enforces_strict_core_guard(self):
+        data=snapshot(101,muscles=[11]);data['exercise_catalog'].append({'movement_id':99,'title':'Langhantel-Hüftheben','main_muscle_ids':[10],'auxiliary_muscle_ids':[9],'metadata_complete':True})
+        pid=self.ids[101];old=self.store.context(pid)['constraints_hash'];self.store.sync(pid,data)
+        plan=self.store.draft(pid,payload(99));self.assertTrue(any(x['code']=='core_excluded' for x in plan['conflicts']))
+        self.assertNotEqual(old,plan['constraints_hash'])
+        from chatgpt_planner import candidate_pool
+        self.assertNotIn(99,[x['movement_id'] for x in candidate_pool(self.store,self.store.context(pid),{'kind':'full_body'})])
     def test_explicit_no_core_survives_plan_storage_and_checks_titles_and_accessory_muscles(self):
         pid=self.ids[101];data=snapshot(101)
         data['exercise_catalog'].extend([

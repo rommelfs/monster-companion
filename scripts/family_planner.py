@@ -384,7 +384,9 @@ class FamilyStore:
         effective_complaint=complaint
         if complaint is not None and not complaint['text'].strip():
             effective_complaint={k:v for k,v in complaint.items() if k!='source_updated_at'}
-        constraints_hash = digest({'blocked': blocked, 'excluded': excluded, 'complaint': effective_complaint, 'review': decision})
+        constraint_data={'blocked':blocked,'excluded':excluded,'complaint':effective_complaint,'review':decision}
+        if 11 in excluded:constraint_data['abdominal_core_policy']=1
+        constraints_hash=digest(constraint_data)
         return {'profile_id': pid, 'display_name': profile['display_name'], 'role': profile['role'],
                 'preferences': prefs, 'snapshot': data, 'blocked_movement_ids': blocked,
                 'excluded_muscle_ids': excluded, 'complaint_hash': complaint_hash,
@@ -421,7 +423,7 @@ class FamilyStore:
         for entry in content['exercises']:
             key = entry['movement_id']
             exercise = catalog.get(key)
-            if content.get('avoid_core') is True and (not exercise or core_or_unclear(exercise)):
+            if (content.get('avoid_core') is True or 11 in ctx['excluded_muscle_ids']) and (not exercise or core_or_unclear(exercise)):
                 issues.append({'code':'core_excluded','movement_id':key})
             if key in ctx['blocked_movement_ids']:
                 issues.append({'code': 'movement_excluded', 'movement_id': key})

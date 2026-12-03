@@ -207,7 +207,8 @@ def generate(store,request_id,client,capability,*,model=None,owner_initiated=Fal
     if existing:return store.plan(pid,existing[0],existing[1])
     if ctx['blocking_reasons']:raise FamilyError('profile_context_requires_review')
     if (ctx['complaint_review'] or {}).get('mode')=='manual_plans_only':raise FamilyError('manual_plans_only')
-    options=request['options']
+    options=dict(request['options'])
+    if 11 in ctx['excluded_muscle_ids']:options['avoid_core']=True
     known_muscles={i for e in ctx['snapshot']['catalog'] for i in (e.get('main_muscle_ids') or [])+(e.get('auxiliary_muscle_ids') or [])}
     if set(options.get('muscle_ids',[]))-known_muscles:raise FamilyError('unknown_selected_muscle')
     pool=candidate_pool(store,ctx,options,seed=request_id)

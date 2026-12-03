@@ -209,8 +209,10 @@ def main():
                     connection=client.status()
                     publish(adb,'planning-status.json',{'schema_version':1,'updated_at_epoch':int(time.time()),'chatgpt':connection,'requests':state})
                     import_state=[]
-                    for row in store.db.execute('SELECT request_id,profile_id,plan_id,source_version,confirmed_version,status,result,error,payload FROM adult_imports ORDER BY updated_at DESC,rowid DESC LIMIT 100'):
-                        item={k:row[k] for k in row.keys() if k!='payload'};item['review']=json.loads(row['payload']).get('review');item['result']=json.loads(item['result']) if item['result'] else None;import_state.append(item)
+                    for row in store.db.execute('SELECT request_id,profile_id,plan_id,source_version,confirmed_version,status,result,error,payload,import_key FROM adult_imports ORDER BY updated_at DESC,rowid DESC LIMIT 100'):
+                        item={k:row[k] for k in row.keys() if k not in ('payload','import_key')};item['review']=json.loads(row['payload']).get('review');item['result']=json.loads(item['result']) if item['result'] else None
+                        if item['result'] and item['result'].get('reservation_verified') and 'template_name' not in item['result']:item['result']['template_name']='MC60 '+item['result']['date'].replace('-','')+' '+row['import_key'][:12]
+                        import_state.append(item)
                     publish(adb,'import-status.json',{'updated_at_epoch':int(time.time()),'requests':import_state})
                     current=fingerprint(store)
                     if current!=last:

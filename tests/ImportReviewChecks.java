@@ -13,7 +13,7 @@ final class ImportReviewChecks {
   static int checks;
   static void ok(boolean v,String label){if(!v)throw new AssertionError(label);checks++;}
   static void delete(File f){if(f.isDirectory()){File[] rows=f.listFiles();if(rows!=null)for(File r:rows)delete(r);}f.delete();}
-  static AlertDialog open(WorkoutRequestActivity a,JSONObject model,ImportReview editor)throws Exception {AlertDialog d=NativeFlow.builder(a).setView(ImportPreview.content(a,model,editor)).setPositiveButton("Prüfung schließen",null).create();d.show();NativeFlow.decorate(d);editor.attach(d);return d;}
+  static AlertDialog open(WorkoutRequestActivity a,JSONObject model,ImportReview editor)throws Exception {AlertDialog d=NativeFlow.builder(a).setView(ImportPreview.content(a,model,editor)).create();d.show();NativeFlow.decorate(d);editor.attach(d);return d;}
   static int run(Instrumentation test,Context context,String namespace)throws Exception {
     checks=0;ParentStore parent=new ParentStore(context,namespace+"-owner");ImportRequestStore store=new ImportRequestStore(context,namespace);WorkoutRequestActivity activity=null;
     JSONObject source=new JSONObject().put("profile_id",UUID.randomUUID().toString()).put("plan_id",UUID.randomUUID().toString()).put("version",1).put("role","adult").put("eligible",true)
@@ -44,16 +44,16 @@ final class ImportReviewChecks {
         editor.send();ok(store.requests().length()==1,"repeated activation cannot duplicate import");
         JSONObject claim=parent.verify(store.requests().getJSONObject(0));ok(claim.getString("purpose").equals("adult_plan_import"),"import authorization has separate purpose from ChatGPT and child approval");
         JSONObject req=claim.getJSONObject("request");ok(req.getJSONObject("weights").getString("1").equals("8.5")&&req.getJSONObject("weights").getString("2").equals("6.5")&&req.getBoolean("reviewed"),"signed request binds exact explicit kg values and plan review");
-        dialog.getButton(-1).performClick();ok(!dialog.isShowing()&&editor.closed,"fixed close button dismisses and stops polling while queued");
+        editor.closeButton.performClick();ok(!dialog.isShowing()&&editor.closed,"fixed close button dismisses and stops polling while queued");
         ImportReview reopened=new ImportReview(a,model,new ImportRequestStore(context,namespace),parent);AlertDialog second=open(a,model,reopened);reopened.refresh();
         ok(!reopened.submit.isEnabled()&&reopened.weights.get("2").getText().toString().equals("6,5"),"reopen retains inputs and pending lock");
         JSONObject row=new JSONObject().put("request_id",req.getString("request_id")).put("profile_id",source.getString("profile_id")).put("plan_id",source.getString("plan_id")).put("source_version",1).put("confirmed_version",2).put("status","completed");
         ParentStore.write(new File(context.getExternalFilesDir(null),"import-status.json"),new JSONObject().put("requests",new JSONArray().put(row)).toString());reopened.refresh();
-        ok(!reopened.submit.getText().toString().equals("Im Kalender gespeichert"),"completion without verified reservation cannot claim calendar success");
+        ok(!reopened.submit.getText().toString().equals("Zum Training"),"completion without verified reservation cannot claim calendar success");
         row.put("result",new JSONObject().put("reservation_verified",true).put("date",req.getString("date")).put("native_duration_minutes",48).put("confirmed_version",2));
         ParentStore.write(new File(context.getExternalFilesDir(null),"import-status.json"),new JSONObject().put("requests",new JSONArray().put(row)).toString());reopened.refresh();
-        ok(reopened.submit.getText().toString().equals("Im Kalender gespeichert")&&!reopened.submit.isEnabled()&&reopened.status.getText().toString().contains("48 Min"),"verified success displays actual native duration and prevents repeat import");
-        second.getButton(-1).performClick();
+        ok(reopened.submit.getText().toString().equals("Zum Training")&&reopened.submit.isEnabled()&&reopened.status.getText().toString().contains("48 Min"),"verified success displays actual native duration and prevents repeat import");
+        reopened.closeButton.performClick();
       }catch(Throwable error){failure[0]=error;}});
       if(failure[0]!=null)throw new AssertionError("Import review UI: "+failure[0].getMessage(),failure[0]);return checks;
     }finally {

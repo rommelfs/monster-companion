@@ -75,6 +75,9 @@ public class TrainingControlsTest {
       throw new AssertionError("Available rest action missing from feedback");
     if (TrainingControls.describe(app, "Satz 2", Arrays.asList(button("Weiter")))
         .contains("verfügbar")) throw new AssertionError("Generic next advertised as rest action");
+    String template="MC60 20261203 abcdef123456";
+    if(TrainingControls.templateTarget(app,template,Arrays.asList(button("Starten"),button(template)))!=1)throw new AssertionError("Exact template navigation");
+    if(TrainingControls.templateTarget(app,template,Arrays.asList(button(template),button(template)))!=-1||TrainingControls.templateTarget("other",template,Arrays.asList(button(template)))!=-1||TrainingControls.templateTarget(app,"Starten",Arrays.asList(button("Starten")))!=-1)throw new AssertionError("Navigation must not start training or guess");
     System.out.println(
         "24 training UI policy cases and 2 context checks passed (no hardware actions)");
   }

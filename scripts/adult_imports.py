@@ -173,7 +173,7 @@ def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/au
         private_file(folder/'template-proof.json',encoded(proof));stage('booking')
         intent=calendar_intent(store,pid,src['plan_id'],version,req['date'],capability)
         booked=book_once(store,intent,proof,reader,folder/'calendar-attempt.json',capability,allow_create=not past)
-        result={'reservation_verified':True,'date':req['date'],'native_duration_minutes':native['durationMinute'],'confirmed_version':version,'verified_at_epoch':int(time.time()),'training_started':False}
+        result={'template_name':expected['name'],'reservation_verified':True,'date':req['date'],'native_duration_minutes':native['durationMinute'],'confirmed_version':version,'verified_at_epoch':int(time.time()),'training_started':False}
         stage('completed',result=encoded(result),error=None)
         if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_drafts'").fetchone():
             with store.db:store.db.execute('UPDATE ai_drafts SET version=? WHERE plan_id=? AND version=?',(version,src['plan_id'],src['version']))

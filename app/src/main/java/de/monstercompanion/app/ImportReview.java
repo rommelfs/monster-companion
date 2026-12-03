@@ -13,7 +13,7 @@ final class ImportReview {
   final CompanionDialogActivity activity;final JSONObject preview,source;final ImportRequestStore store;final ParentStore parent;final OwnerGate gate;
   final LinkedHashMap<String,EditText> weights=new LinkedHashMap<>();final LinkedHashMap<String,CheckBox> checks=new LinkedHashMap<>();
   final Handler handler=new Handler();final ArrayList<View> controls=new ArrayList<>();
-  CheckBox reviewed;Button submit,day;TextView status,calendarCaption;ProgressBar progress;String date,errorText;boolean closed,submitting,paused;AlertDialog dialog;
+  CheckBox reviewed;Button submit,day,closeButton;TextView status,calendarCaption;ProgressBar progress;String date,errorText;boolean closed,submitting,paused;AlertDialog dialog;
   final Runnable poll=()->{if(!closed&&!paused){refresh();handler.postDelayed(this.poll,2000);}};
   ImportReview(CompanionDialogActivity a,JSONObject p)throws Exception {this(a,p,new ImportRequestStore(a),new ParentStore(a));}
   ImportReview(CompanionDialogActivity a,JSONObject p,ImportRequestStore s,ParentStore owner)throws Exception {activity=a;preview=p;source=p.getJSONObject("import_review");store=s;parent=owner;parent.importInputs();gate=new OwnerGate(a,parent);date=java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).toString();JSONObject local=store.local(source),remote=store.remote(source);if(local!=null)date=local.getString("date");else {String savedDate=draft().optString("_calendar_date",date);try{java.time.LocalDate d=java.time.LocalDate.parse(savedDate);if(!d.isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"))))date=savedDate;}catch(Exception ignored){}}if(remote!=null&&remote.optJSONObject("result")!=null)date=remote.getJSONObject("result").optString("date",date);if(preview.optJSONObject("calendar_delivery")!=null)preview.getJSONObject("calendar_delivery").put("date",date);}
@@ -53,8 +53,8 @@ final class ImportReview {
       boolean busy=submitting||state.equals("queued")||state.equals("importing")||state.equals("booking");boolean complete=state.equals("completed")&&result!=null&&result.optBoolean("reservation_verified"),reconcile=state.equals("needs_reconciliation")||(state.equals("completed")&&!complete);
       boolean locked=busy||complete||reconcile;
       for(View v:controls)v.setEnabled(!locked);
-      boolean enabled=accountMatches&&!submitting&&(reconcile||(!complete&&!busy&&valid()));submit.setEnabled(enabled);submit.setAlpha(enabled?1f:.55f);progress.setVisibility(busy?View.VISIBLE:View.GONE);
-      submit.setText(complete?"Im Kalender gespeichert":reconcile?"Übernahme erneut prüfen":busy?"Wird übernommen …":"Übernehmen & im Kalender planen");
+      boolean enabled=accountMatches&&!submitting&&(complete||reconcile||(!busy&&valid()));submit.setEnabled(enabled);submit.setAlpha(enabled?1f:.55f);progress.setVisibility(busy?View.VISIBLE:View.GONE);
+      submit.setText(complete?"Zum Training":reconcile?"Übernahme erneut prüfen":busy?"Wird übernommen …":"Übernehmen & im Kalender planen");
       String text=complete?"Vorlage und Kalendereintrag wurden zurückgelesen. Kein Training gestartet.":reconcile?"Die Übernahme ist noch nicht bestätigt. Bitte prüfen; es wird nicht blind erneut gespeichert.":state.equals("booking")?"Vorlage geprüft · Kalendereintrag wird gespeichert und kontrolliert …":busy?"Bestätigung gespeichert · Vorlage wird übertragen und kontrolliert …":state.equals("rejected")?"Die Profil- oder Gewichtsdaten passen nicht mehr. Bitte Vorschau neu öffnen.":"Gewichte in kg wie am Gym Monster · Standardmodus · 0,5-kg-Schritte";
       if(complete)text="Im Kalender: "+result.optString("date")+" · Speediance: "+result.optInt("native_duration_minutes")+" Min · Version "+result.optInt("confirmed_version")+". Kein Training gestartet.";
       if(busy&&!store.connected())text="Verbindung unterbrochen · Bestätigung bleibt gespeichert. Keine zweite Übernahme senden.";
@@ -69,7 +69,13 @@ final class ImportReview {
       if(!text.contentEquals(status.getText()))status.setText(text);if(local!=null&&!complete)store.export();
     }catch(Exception error){submit.setEnabled(false);status.setText("Übernahmestatus nicht lesbar. Bitte Ansicht erneut öffnen.");}
   }
-  void send(){if(submitting||closed)return;errorText=null;try{JSONObject active=new ActiveProfileStore(store.context).current();if(active==null||!source.optString("profile_id").equals(active.optString("profile_id"))){errorText="Speediance-Profil hat gewechselt oder ist nicht bestätigt.";refresh();return;}
+  void send(){if(submitting||closed)return;errorText=null;try{
+    JSONObject completed=store.remote(source);JSONObject receipt=completed==null?null:completed.optJSONObject("result");
+    if(completed!=null&&"completed".equals(completed.optString("status"))&&receipt!=null&&receipt.optBoolean("reservation_verified")){
+      JSONObject active=new ActiveProfileStore(store.context).current();if(active==null||!source.optString("profile_id").equals(active.optString("profile_id")))return;
+      SpeedianceNavigation.openTraining(activity,source.optString("profile_id"),receipt.optString("template_name"));close();if(dialog!=null)dialog.dismiss();activity.finish();return;
+    }
+JSONObject active=new ActiveProfileStore(store.context).current();if(active==null||!source.optString("profile_id").equals(active.optString("profile_id"))){errorText="Speediance-Profil hat gewechselt oder ist nicht bestätigt.";refresh();return;}
     JSONObject remote=store.remote(source);boolean retry=remote!=null&&"needs_reconciliation".equals(remote.optString("status"));if(!retry&&!valid())return;
     JSONObject values=new JSONObject();if(!retry)for(String p:weights.keySet())values.put(p,ImportRequestStore.weight(weights.get(p).getText().toString()));submitting=true;refresh();
     gate.requestImport(()->{try{if(retry)store.reconcile(source,parent);else store.enqueue(source,values,date,parent);}finally{submitting=false;refresh();}});
@@ -77,5 +83,5 @@ final class ImportReview {
   }catch(Exception error){submitting=false;errorText=error instanceof IllegalArgumentException?error.getMessage():"Bestätigung konnte nicht gespeichert werden. Bitte erneut versuchen.";refresh();}}
   final Application.ActivityLifecycleCallbacks lifecycle=new Application.ActivityLifecycleCallbacks(){public void onActivityCreated(Activity a,Bundle b){}public void onActivityStarted(Activity a){}public void onActivityResumed(Activity a){if(a==activity){paused=false;gate.resume();submitting=false;handler.removeCallbacks(poll);handler.post(poll);}}public void onActivityPaused(Activity a){if(a==activity){paused=true;handler.removeCallbacks(poll);gate.pause();submitting=false;}}public void onActivityStopped(Activity a){}public void onActivitySaveInstanceState(Activity a,Bundle b){}public void onActivityDestroyed(Activity a){if(a==activity&&dialog!=null)dialog.dismiss();}};
   void close(){if(closed)return;closed=true;handler.removeCallbacks(poll);gate.pause();activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);}
-  void attach(AlertDialog d){dialog=d;activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);d.setOnDismissListener(v->close());d.getButton(-1).setOnClickListener(v->{close();d.dismiss();});handler.post(poll);}
+  void attach(AlertDialog d){dialog=d;activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);d.setOnDismissListener(v->close());if(d.getButton(-1)!=null)d.getButton(-1).setOnClickListener(v->{close();d.dismiss();});handler.post(poll);}
 }

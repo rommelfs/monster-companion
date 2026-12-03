@@ -57,6 +57,6 @@ final class NativeFlow {
   static void decorate(AlertDialog dialog){
     Context c=dialog.getContext();dialog.getWindow().setBackgroundDrawable(background(c,PANEL,24));
     Button close=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-    if(close!=null){style(close,true);ViewGroup.LayoutParams lp=close.getLayoutParams();lp.width=ViewGroup.LayoutParams.MATCH_PARENT;lp.height=dp(c,52);close.setLayoutParams(lp);}
+    if(close!=null){style(close,true);ViewGroup.LayoutParams lp=close.getLayoutParams();boolean multiple=dialog.getButton(AlertDialog.BUTTON_NEGATIVE)!=null&&dialog.getButton(AlertDialog.BUTTON_NEGATIVE).getVisibility()==View.VISIBLE||dialog.getButton(AlertDialog.BUTTON_NEUTRAL)!=null&&dialog.getButton(AlertDialog.BUTTON_NEUTRAL).getVisibility()==View.VISIBLE;lp.width=multiple?ViewGroup.LayoutParams.WRAP_CONTENT:ViewGroup.LayoutParams.MATCH_PARENT;lp.height=ViewGroup.LayoutParams.WRAP_CONTENT;close.setLayoutParams(lp);}
   }
 }
