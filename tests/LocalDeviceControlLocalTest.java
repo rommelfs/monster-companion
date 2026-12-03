@@ -53,4 +53,18 @@ public class LocalDeviceControlLocalTest {
   @Test public void restoresAllDisplaySettings()throws Exception{JSONObject s=new JSONObject("{user:'free',fixed:'default',rotation:0,auto_setting:1,user_setting:0}");LocalDeviceControl.validDisplay(s);Assert.assertTrue(LocalDeviceControl.sameDisplay(s,new JSONObject(s.toString())));Assert.assertFalse(LocalDeviceControl.sameDisplay(s,new JSONObject(s.toString()).put("auto_setting",0)));rejects(()->LocalDeviceControl.validDisplay(new JSONObject(s.toString()).put("fixed","arbitrary command")));}
   @Test public void interruptedRotationCanRestoreItsOwnPartialChange()throws Exception{JSONObject original=new JSONObject("{user:'free',fixed:'default',rotation:0,auto_setting:1,user_setting:0}");JSONObject saved=new JSONObject().put("original",original).put("target",2);JSONObject partial=new JSONObject("{user:'lock 2',fixed:'default',rotation:0,auto_setting:0,user_setting:2}");Assert.assertTrue(LocalDeviceControl.interruptedRotation(saved,partial));Assert.assertFalse(LocalDeviceControl.interruptedRotation(saved,original));}
   @Test public void interruptedRotationDoesNotOverwriteUnrelatedChanges()throws Exception{JSONObject saved=new JSONObject("{original:{user:'free',fixed:'default',rotation:0,auto_setting:1,user_setting:0},target:2}");JSONObject other=new JSONObject("{user:'lock 0',fixed:'disabled',rotation:0,auto_setting:0,user_setting:0}");rejects(()->LocalDeviceControl.interruptedRotation(saved,other));}
+  static class LatchedDisplay extends LocalDeviceControl {
+    JSONObject state=new JSONObject("{user:'lock 2',fixed:'enabled',rotation:2,auto_setting:0,user_setting:2}");boolean seeded;
+    LatchedDisplay()throws Exception{super(RuntimeEnvironment.getApplication());}
+    @Override JSONObject display()throws Exception{return new JSONObject(state.toString());}
+    @Override void screen(String command)throws Exception{
+      if(command.startsWith("wm user-rotation lock ")){int n=Integer.parseInt(command.substring(command.length()-1));state.put("user","lock "+n).put("user_setting",n).put("auto_setting",0);if(state.getString("fixed").equals("enabled")){state.put("rotation",n);seeded=true;}}
+      else if(command.equals("wm user-rotation free"))state.put("user","free").put("auto_setting",1);
+      else if(command.startsWith("wm fixed-to-user-rotation ")){String fixed=command.substring("wm fixed-to-user-rotation ".length());state.put("fixed",fixed);if(fixed.equals("enabled")&&state.getString("user").startsWith("lock ")){state.put("rotation",state.getInt("user_setting"));seeded=true;}}
+      else if(command.startsWith("settings put system user_rotation "))state.put("user_setting",Integer.parseInt(command.substring(command.length()-1)));
+      else if(command.startsWith("settings put system accelerometer_rotation "))state.put("auto_setting",Integer.parseInt(command.substring(command.length()-1)));
+      else throw new AssertionError("Unexpected display command");
+    }
+  }
+  @Test public void restoresLatchedHomeDisplayBeforeReleasingPolicies()throws Exception{LatchedDisplay f=new LatchedDisplay();JSONObject original=new JSONObject("{user:'free',fixed:'default',rotation:0,auto_setting:1,user_setting:0}");f.restore(original);Assert.assertTrue(f.seeded);Assert.assertTrue(LocalDeviceControl.sameDisplay(original,f.display()));}
 }

@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-03",
+  "android_version": "13",
+  "speediance_version": "3.15.02",
+  "final_overlay_version": "0.14.1",
+  "full_android_reboots_verified": 2,
+  "verification": ["changed_kernel_boot_id", "increased_android_boot_count"],
+  "root_used": false,
+  "firmware_changed": false,
+  "local_debug_configuration_changed": false,
+  "profile_mapping_reprovisioned_after_reboot": false,
+  "offline_test_conditions": {
+    "host_helper_stopped": true,
+    "external_adb_disconnected_during_cases": true,
+    "case_timestamps_inside_disconnected_windows": true
+  },
+  "final_results": {
+    "consecutive_local_profile_and_runner_checks": {"passed": true, "count": 3},
+    "rotation_and_complete_settings_restore": {"passed": true, "actual_rotation_sequence": [0, 2, 0]},
+    "weight_rejected_without_confirmed_load_off_view": {"passed": true, "native_profile_verified": true},
+    "touch_device_registered": true,
+    "boya_registered": true,
+    "own_accessibility_bound": true,
+    "own_microphone_recording_active_unsilenced": true,
+    "installed_apk_matches_build": true
+  },
+  "regression_tests": {"local_android_adapter_tests_passed": 23},
+  "overlay_autostarts_after_boot": false,
+  "positive_weight_change_after_reboot_tested": false,
+  "actual_spoken_boya_command_tested": false,
+  "mains_power_cycle_tested": false,
+  "weight_changes_after_reboot": 0,
+  "training_started": false,
+  "load_activated": false,
+  "host_helper_restored_after_tests": true
+}

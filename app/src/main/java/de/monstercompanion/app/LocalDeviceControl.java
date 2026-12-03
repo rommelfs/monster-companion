@@ -56,9 +56,17 @@ class LocalDeviceControl {
   static void validDisplay(JSONObject s)throws Exception{
     if(!s.getString("user").matches("free|lock [0-3]")||!s.getString("fixed").matches("default|enabled|disabled")||s.getInt("rotation")<0||s.getInt("rotation")>3||s.getInt("user_setting")<0||s.getInt("user_setting")>3||s.getInt("auto_setting")<0||s.getInt("auto_setting")>1)throw new SecurityException("Displayzustand nicht unterstützt");
   }
+  void screen(String command)throws Exception{LocalAdb.shell(command);}
   void restore(JSONObject s)throws Exception{
-    validDisplay(s);LocalAdb.shell("wm user-rotation "+s.getString("user"));LocalAdb.shell("wm fixed-to-user-rotation "+s.getString("fixed"));
-    LocalAdb.shell("settings put system user_rotation "+s.getInt("user_setting"));LocalAdb.shell("settings put system accelerometer_rotation "+s.getInt("auto_setting"));
+    validDisplay(s);
+    // On the native home page, releasing the policy while still at 180 degrees
+    // can latch that actual rotation. First apply and read back the saved angle.
+    screen("wm user-rotation lock "+s.getInt("rotation"));screen("wm fixed-to-user-rotation enabled");
+    long until=SystemClock.elapsedRealtime()+1800;boolean applied=false;
+    do{if(display().getInt("rotation")==s.getInt("rotation")){applied=true;break;}SystemClock.sleep(80);}while(SystemClock.elapsedRealtime()<until);
+    if(!applied)throw new IOException("Ausgangsdrehung nicht bestätigt");
+    screen("settings put system user_rotation "+s.getInt("user_setting"));screen("settings put system accelerometer_rotation "+s.getInt("auto_setting"));
+    screen("wm user-rotation "+s.getString("user"));screen("wm fixed-to-user-rotation "+s.getString("fixed"));
   }
   static boolean sameDisplay(JSONObject a,JSONObject b)throws Exception{for(String k:new String[]{"user","fixed","rotation","auto_setting","user_setting"})if(!a.get(k).equals(b.get(k)))return false;return true;}
   static boolean interruptedRotation(JSONObject saved,JSONObject now)throws Exception{

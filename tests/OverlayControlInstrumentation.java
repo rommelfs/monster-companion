@@ -43,7 +43,12 @@ public final class OverlayControlInstrumentation extends Instrumentation {
   }
   @Override public void onStart(){Bundle result=new Bundle();
     try{
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("rotation")&&!mode.equals("local_checks"))throw new SecurityException("Unknown test mode");
+      if(mode.equals("display_state")){
+        Context c=getTargetContext();File f=new File(c.getFilesDir(),"local-control-rotation.json");
+        JSONObject state=new JSONObject().put("current",new LocalDeviceControl(c).display()).put("saved",f.isFile()?new JSONObject(ParentStore.read(f)):JSONObject.NULL);
+        result.putString("display_state",state.toString());finish(-1,result);return;
+      }
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
@@ -62,6 +67,21 @@ public final class OverlayControlInstrumentation extends Instrumentation {
           }
           results.put(new JSONObject().put("action","local_checks").put("passed",true).put("at_epoch",System.currentTimeMillis()/1000).put("elapsed_ms",SystemClock.elapsedRealtime()-began));
         }
+      }else if(mode.equals("weight_guard")){
+        // Never send this negative test from a usable weight page: no navigation
+        // into training, no valid load-OFF wheel and therefore no possible motion.
+        JSONObject initial=new JSONObject(TrainingAccessibilityService.weightState());
+        if(!initial.has("error"))throw new SecurityException("Guard test requires no usable weight view");
+        File journal=new File(c.getFilesDir(),"local-control-last.json");String previous="";
+        try{previous=new JSONObject(ParentStore.read(journal)).optString("request_id");}catch(Exception ignored){}
+        boolean accepted=submit("Gewicht auf dreizehn Kilo");
+        JSONObject record=new JSONObject(ParentStore.read(journal));JSONObject check=results.getJSONObject(results.length()-1);
+        boolean blocked=!accepted&&!record.optString("request_id").isEmpty()&&!record.optString("request_id").equals(previous)
+            &&"weight_set".equals(record.optString("action"))&&record.optDouble("target_kg",-1)==13
+            &&"blocked".equals(record.optString("status"))&&"initial_weight".equals(record.optString("stage"))
+            &&record.optInt("boot_count",-1)==android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-2);
+        check.put("action","weight_guard").put("passed",blocked).put("native_profile_verified_before_guard",blocked).put("weight_input_blocked",blocked);
+        check.remove("load_off");check.put("load_state","not_confirmed");
       }else if(mode.equals("weights")){
         JSONObject state=new JSONObject(TrainingAccessibilityService.weightState());double initial=state.getDouble("current_kg");
         if(!state.optBoolean("load_off")||initial<12||initial>105)throw new IllegalStateException("Native OFF state or bounded test weight missing");
@@ -69,7 +89,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         if(restoreKg!=null){double restore=Double.parseDouble(restoreKg);if(!Double.isFinite(restore)||restore<12||restore>105||restore*2!=Math.rint(restore*2))throw new SecurityException("Invalid restore target");if(restore!=initial){proceed=submit("Gewicht auf "+restore+" Kilo");if(proceed)initial=restore;}}
         if(proceed&&submit("Gewicht auf "+(initial-1)+" Kilo"))submit("Gewicht auf "+initial+" Kilo");
       }else if(submit("Bildschirm drehen"))submit("Bildschirm drehen");
-      result.putString("cases",results.toString());result.putBoolean("load_activated",false);result.putBoolean("training_started",false);result.putString("scope","Decoded speech through production OverlayService; no actual microphone stimulus");finish(-1,result);
+      result.putString("cases",results.toString());result.putBoolean("load_activated",false);result.putBoolean("training_started",false);result.putString("scope",mode.equals("local_checks")?"Production local lease, native profile and runner readiness; no input":"Decoded speech through production OverlayService; no actual microphone stimulus");finish(-1,result);
     }catch(Throwable failure){result.putString("error",failure.toString());result.putString("cases",results.toString());finish(0,result);}
   }
 }

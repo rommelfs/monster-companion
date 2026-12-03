@@ -1,5 +1,8 @@
 # 0.14.0: Gewichtssteuerung und Bildschirmdrehung direkt auf dem Gym Monster
 
+Nachfolgende Prüfung mit vollständigen Android-Neustarts und Korrektur der
+Drehrückstellung in 0.14.1: [Neustartprüfung](local-adapter-reboot.md).
+
 ## Verhalten
 
 `Gewicht auf zwölf Kilo` und `Bildschirm drehen` werden im Overlay direkt
@@ -103,8 +106,9 @@ expliziten Drehbefehl erkannt werden; fremde Änderungen werden nicht blind
 Der lokale Debug-Zugang ist ein nachgewiesenes Merkmal dieses Gerätebuilds
 (Speediance 3.15.02 / Android 13). Ein geschlossenes oder künftig
 autorisierungspflichtiges Debugging führt zum Abbruch, nicht zu einem
-Root-/Firmware-Fallback. Ein vollständiger Android-Neustart und längerfristiger
-Standby-Betrieb sind in dieser Änderung nicht getestet. Der bekannte Ausfall
+Root-/Firmware-Fallback. Vollständige Android-Neustarts wurden anschließend
+in der verlinkten Neustartprüfung untersucht; längerfristiger Standby-Betrieb
+ist nicht umfassend getestet. Der bekannte Ausfall
 von Touchscreen/BOYA nach Standby ist damit nicht behoben.
 
 Gerätefreie Regressionen: 22 neue lokale Android-Prüfungen, 27 bestehende

@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.14.0.** Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden jetzt einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.14.1.** Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden jetzt einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
@@ -80,7 +80,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.14.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.14.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
@@ -99,6 +99,8 @@ Trainingssteuerung unterstützt explizite absolute kg-Ziele, das Überspringen e
 Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offene Anforderung. Ein eigener ADB-gestützter Vorlagenadapter hat inzwischen eine persönliche Speediance-Testvorlage rootfrei gespeichert und nach erneutem Öffnen strukturiert wieder ausgelesen. Vier Hersteller-Profilkennungen wurden inzwischen rootfrei gelesen; die aktive ID folgt dem getesteten Wechsel zwischen zwei Erwachsenenkonten. Ein eigener API-Reader bestätigt außerdem alle vier Konten und liest Blacklist-Flags über den vollständigen zurückgegebenen Katalog sowie individuelle Muskel-Rohzustände. Die Muskelcodes sind aus dem Herstellerclient zugeordnet. Ausgeschlossene Muskel-/Körperregionen und die Beschwerdezusammenfassung sind ebenfalls für alle vier Konten rootfrei lesbar. Die Messaktualität der Muskelzustände bleibt offen. Ein eigener lokaler Familienplaner verarbeitet diese Daten inzwischen mit Elternfreigaben und einer Android-Ansicht samt geschützter Elternprüfung. Die offizielle ChatGPT-Anbindung erzeugt inzwischen Erwachsenen-Entwürfe über den lokalen Helfer. Die Erwachsenenplanung und Importprüfung binden sich jetzt an das bestätigte aktive Gerätekonto. Die Übernahme umfasst nach ausdrücklicher Bestätigung eine neue Vorlage und den Kalendereintrag; offene Gewichte müssen vorher bestätigt werden.
 
 ## Weitere Dokumentation
+
+- [Neustartprüfung und 0.14.1: lokaler Zugang bleibt erhalten, korrigierte Drehrückstellung auf der Startseite](docs/local-adapter-reboot.md)
 
 - [Adapter direkt auf dem Gerät: rootfreier lokaler Zugang und Drehung ohne Rechner nachgewiesen](docs/local-device-adapter.md)
 

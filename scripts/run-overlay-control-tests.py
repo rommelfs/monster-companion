@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Opt-in paired overlay pipeline checks, without load activation/training start.
 
-Requires an already open native free training with load OFF. Stimulus is a
+Weight mode requires an already open native free training with load OFF.
+Local read and rotation modes do not navigate into training. Stimulus is a
 decoded German speech segment; actual BOYA recognition is a separate user test.
 """
 import argparse
@@ -18,10 +19,13 @@ from weight_ui_adapter import Device,bounds
 
 ROOT=Path(__file__).resolve().parents[1];OWN='de.monstercompanion.app';REMOTE='/sdcard/Android/data/'+OWN+'/files/'
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','rotation','local_checks'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','rotation','local_checks','weight_guard'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
     if args.restore_kg is not None and args.mode!='weights':parser.error('Weight restore requires weights mode')
     d=Device(str(Path.home()/'Library/Android/sdk/platform-tools/adb'),args.serial)
-    before=d.read();print('Native precondition: load OFF, '+str(before['current_kg'])+' kg',flush=True)
+    before=None
+    if args.mode=='weights':
+        before=d.read();print('Native precondition: load OFF, '+str(before['current_kg'])+' kg',flush=True)
+    else:print('No training navigation or weight input in '+args.mode+' mode',flush=True)
     def repair():subprocess.run([sys.executable,str(ROOT/'scripts/install-device.py'),'--serial',args.serial,'--enable-companion-accessibility'],cwd=ROOT,check=True)
     if args.offline:
         health=json.loads(subprocess.check_output([sys.executable,'scripts/start-chatgpt-bridge.py','status'],cwd=ROOT,text=True))
@@ -70,7 +74,7 @@ def main():
         b=bounds(choices[0]);d.run('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2));d.run('shell','rm','-f','/sdcard/companion-restart.xml')
     match=re.search(r'^INSTRUMENTATION_RESULT: cases=(.+)$',raw,re.M)
     cases=json.loads(match.group(1)) if match else []
-    expected=3 if args.mode=='local_checks' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
+    expected=1 if args.mode=='weight_guard' else 3 if args.mode=='local_checks' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
     passed=len(cases)==expected and all(c.get('passed') for c in cases)
     if args.offline:passed=passed and all(disconnected_at<=c.get('at_epoch',0)<reconnected_at for c in cases)
     if args.mode=='rotation':passed=passed and [c.get('display_rotation') for c in cases] in ([2,0],[0,2])
