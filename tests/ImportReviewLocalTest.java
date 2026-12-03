@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.os.Looper;
 import android.view.View;
+import android.widget.Button;
 import org.json.*;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -109,6 +110,28 @@ public class ImportReviewLocalTest {
       Assert.assertTrue(timeout.contains("Keine eindeutige Rückmeldung"));release.countDown();
       service.reads.shutdown();Assert.assertTrue(service.reads.awaitTermination(1,java.util.concurrent.TimeUnit.SECONDS));Assert.assertFalse(ran.get());
     }finally{current.set(null,previous);service.reads.shutdownNow();}
+  }
+
+  Button setupButton(View view,String text){
+    if(view instanceof Button&&((Button)view).getText().toString().equals(text))return (Button)view;
+    if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++){Button found=setupButton(group.getChildAt(i),text);if(found!=null)return found;}}
+    return null;
+  }
+  @Test public void successfulOverlayStartClosesSetupActivity()throws Exception {
+    Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
+    org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+    ActivityController<MainActivity> setup=Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
+    try{MainActivity main=setup.get();setupButton(main.findViewById(android.R.id.content),"Overlay starten").performClick();
+      Assert.assertTrue(main.isFinishing());android.content.Intent started=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();Assert.assertNotNull(started);Assert.assertEquals(OverlayService.class.getName(),started.getComponent().getClassName());
+    }finally{setup.pause().stop().destroy();org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);}
+  }
+  @Test public void deniedOverlayPermissionKeepsSetupAndExplicitCloseWorks()throws Exception {
+    Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
+    org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+    ActivityController<MainActivity> setup=Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
+    try{MainActivity main=setup.get();setupButton(main.findViewById(android.R.id.content),"Overlay starten").performClick();Assert.assertFalse(main.isFinishing());Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+      Button close=setupButton(main.findViewById(android.R.id.content),"×");Assert.assertEquals("Einrichtung schließen",close.getContentDescription().toString());close.performClick();Assert.assertTrue(main.isFinishing());
+    }finally{setup.pause().stop().destroy();}
   }
 
 }

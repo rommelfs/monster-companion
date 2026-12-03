@@ -34,7 +34,16 @@ public class MainActivity extends Activity {
     title.setText("MONSTER\nCOMPANION");
     title.setTextSize(32);
     title.setTextColor(Color.WHITE);
-    body.addView(title);
+    LinearLayout header = new LinearLayout(this);
+    header.setGravity(android.view.Gravity.TOP);
+    header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+    Button close = new Button(this);
+    close.setText("×");
+    close.setTextSize(26);
+    close.setContentDescription("Einrichtung schließen");
+    close.setOnClickListener(v -> finish());
+    header.addView(close, new LinearLayout.LayoutParams(dp(56), dp(56)));
+    body.addView(header);
     TextView intro = new TextView(this);
     intro.setText(
         "Dein Musik- und Sprachbegleiter\n\nDeutsche Spracheingabe läuft lokal auf diesem Gerät. Natürliche Varianten wie „Pausiere bitte die Musik“ funktionieren ebenfalls. Tippe auf das Mikrofon, sprich einen Befehl und tippe zum Beenden erneut. Nach spätestens 12 Sekunden endet die Aufnahme. Es werden keine Aufnahmen gespeichert oder übertragen.");
@@ -80,7 +89,8 @@ public class MainActivity extends Activity {
             return;
           }
           startForegroundService(new Intent(this, OverlayService.class));
-          state.setText("Overlay gestartet. Am Griff verschieben, mit × schließen.");
+          // The service owns the small dock. This setup activity must leave the foreground.
+          finish();
         });
     button(body, "Spotify öffnen", () -> state.setText(MusicCommands.run(this, "open")));
     button(body, "Training zusammenstellen", () -> startActivity(new Intent(this, WorkoutRequestActivity.class)));

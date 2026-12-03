@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.11.1.** Am Gym Monster installiert; 115 isolierte Geräteprüfungen, fünf per ADB-Touch geschlossene Trainingsdialoge und ein dreiminütiger Overlay-Kurztest bestehen. Die Overlay-Leiste ließ sich vollständig per ADB-Touch beenden. Touchscreen und BOYA wurden nach dem Standby-Ausfall durch einen normalen Android-Neustart wieder erkannt; [USB-Untersuchung](docs/usb-standby-recovery.md). Ein [kontrollierter Standby-Test ohne Overlay und Rechner-Helfer](docs/controlled-standby-test.md) reproduziert den USB-Ausfall mit MUSB-/VBUS-Kernelwarnungen. Nach erneutem normalem Neustart werden die Geräte wieder erkannt; eine dauerhafte Behebung steht aus. [Geräteprüfbericht](docs/device-validation-0.11.1.md), [Code-Audit](docs/overlay-hang-audit.md). Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.11.2.** Am Gym Monster installiert. „Overlay starten“ schließt jetzt die Einrichtungsseite; zusätzlich gibt es dort einen ×-Knopf. Am Gerät geprüft: Speediance bleibt sichtbar, darüber nur die kleine Leiste. [Prüfbeleg](docs/overlay-start-0.11.2-validation.json). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
@@ -76,7 +76,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.11.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Ergebnis: `dist/monster-companion-0.11.2.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 
