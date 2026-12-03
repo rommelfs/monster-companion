@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build the one-shot read-only agent probe. Never connects to a device."""
+"""Build opt-in native probes or the guarded weight test bridge; no device access."""
 import argparse
 from pathlib import Path
 import subprocess
+import importlib.util
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ndk', type=Path, required=True)
+    parser.add_argument('--probe', choices=['basic', 'dart', 'weight'], default='basic')
     args = parser.parse_args()
     ndk = args.ndk.resolve()
     candidates = sorted(ndk.glob('toolchains/llvm/prebuilt/*/bin/aarch64-linux-android26-clang'))
@@ -22,14 +24,34 @@ def main():
         flags = ['--sysroot=' + str(sysroot)]
     if len(candidates) != 1:
         parser.error('Expected exactly one supported ARM64 Android compiler')
-    output = ROOT / 'dist/monster-companion-native-probe.so'
+    source = {'basic':'agent_probe.c','dart':'agent_dart_probe.c','weight':'agent_semantic_weight.c'}[args.probe]
+    if args.probe == 'weight':
+        spec=importlib.util.spec_from_file_location('app_build',ROOT/'scripts/build.py')
+        app=importlib.util.module_from_spec(spec);spec.loader.exec_module(app)
+        work=ROOT/'.build-cache/native-weight-bridge';classes=work/'classes';classes.mkdir(parents=True,exist_ok=True)
+        unit=work/'tests';unit.mkdir(exist_ok=True)
+        app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-d',unit,
+                ROOT/'tests/native/NativeWeightChecks.java',ROOT/'tests/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightGeometryTest.java')
+        app.run(app.JAVA/'bin/java','-cp',unit,'de.monstercompanion.nativebridge.NativeWeightGeometryTest')
+        app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-classpath',app.CACHE/'android.jar',
+                '-d',classes,ROOT/'tests/native/NativeWeightChecks.java',ROOT/'tests/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightBridge.java')
+        app.run(app.JAVA/'bin/jar','cf',work/'bridge.jar','-C',classes,'.')
+        app.run(app.JAVA11/'bin/java','-cp',app.CACHE/'r8.jar','com.android.tools.r8.D8',
+                '--min-api','26','--lib',app.CACHE/'android.jar','--output',work,work/'bridge.jar')
+        data=(work/'classes.dex').read_bytes()
+        (work/'native_weight_dex.inc').write_text('static unsigned char native_weight_dex[] = {\n'+
+            ',\n'.join(','.join(str(x) for x in data[n:n+32]) for n in range(0,len(data),32))+'\n};\n')
+        flags+=['-I'+str(work)]
+    output = ROOT / ('dist/monster-companion-native-probe.so' if args.probe == 'basic'
+                     else 'dist/monster-companion-dart-probe.so' if args.probe == 'dart'
+                     else 'dist/monster-companion-semantic-weight.so')
     output.parent.mkdir(exist_ok=True)
-    subprocess.run([str(candidates[0]), *flags, '-shared', '-fPIC', '-O2',
+    subprocess.run([str(candidates[0]), *flags, '-std=gnu11', '-shared', '-fPIC', '-O2',
                     '-Wall', '-Wextra', '-Werror', '-Wl,-z,relro,-z,now',
-                    '-Wl,-soname,monster-native-probe.so',
-                    str(ROOT / 'tests/native/agent_probe.c'), '-o', str(output),
+                    '-Wl,-soname,' + output.name,
+                    str(ROOT / 'tests/native' / source), '-o', str(output),
                     '-llog', '-ldl'], check=True)
-    print('Built diagnostic-only agent (not part of overlay APK):', output)
+    print('Built opt-in native test artifact (not part of overlay APK):', output)
 
 
 if __name__ == '__main__':

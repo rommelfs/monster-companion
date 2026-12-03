@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "speediance_version": "3.15.02",
+  "mechanism": "Own exact-build agent -> guarded FlutterJNI scrollToOffset -> native UI readback",
+  "root_invoked": false,
+  "firmware_modified": false,
+  "load_activated": false,
+  "training_started": false,
+  "installed_overlay_modified": false,
+  "voice_stimulus_used": false,
+  "full_voice_command_latency_verified": false,
+  "exact_6_to_34_device_test_verified": false,
+  "final_agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+  "timing_scope": "Fresh native profile/region/focus/load-OFF/grid checks, single action and semantics readback; external independent host preflight/readback and speech recognition excluded",
+  "positive_device_tests": [
+    {
+      "implementation_stage": "corrected_grid_before_scene_check_extraction",
+      "agent_sha256": "cbd59e169a6852bd2927b4c02733205ae98503cbb718573e66c15fa88dbbaf3c",
+      "before_kg": 9.0,
+      "target_kg": 34.0,
+      "after_kg": 34.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 239,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 9,
+        "target_kg": 34,
+        "after_kg": 34,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 55,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 2240
+      }
+    },
+    {
+      "implementation_stage": "corrected_grid_before_scene_check_extraction",
+      "agent_sha256": "cbd59e169a6852bd2927b4c02733205ae98503cbb718573e66c15fa88dbbaf3c",
+      "before_kg": 34.0,
+      "target_kg": 19.0,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 213,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 34,
+        "target_kg": 19,
+        "after_kg": 19,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 49,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 1120
+      }
+    },
+    {
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": 34.0,
+      "after_kg": 34.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 212,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 19,
+        "target_kg": 34,
+        "after_kg": 34,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 50,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 2240
+      }
+    },
+    {
+      "implementation_stage": "final_restore",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 34.0,
+      "target_kg": 20.0,
+      "after_kg": 20.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 208,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 34,
+        "target_kg": 20,
+        "after_kg": 20,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 57,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 1194.6666666666667
+      }
+    }
+  ],
+  "negative_device_tests": [
+    {
+      "case": "profile",
+      "passed": true,
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": null,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 279,
+      "native_result": {
+        "phase": "rejected",
+        "target_kg": 19,
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 4,
+        "reason": "profile_changed"
+      }
+    },
+    {
+      "case": "region",
+      "passed": true,
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": null,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 217,
+      "native_result": {
+        "phase": "rejected",
+        "target_kg": 19,
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 2,
+        "reason": "profile_region_changed"
+      }
+    },
+    {
+      "case": "stale",
+      "passed": true,
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": null,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 215,
+      "native_result": {
+        "phase": "rejected",
+        "before_kg": 19,
+        "target_kg": 20,
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 24,
+        "reason": "expected_weight_changed",
+        "native_min_kg": 7,
+        "native_max_kg": 100
+      }
+    },
+    {
+      "case": "expired",
+      "passed": true,
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": null,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 261,
+      "native_result": {
+        "phase": "rejected",
+        "target_kg": 19,
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 1,
+        "reason": "expired_or_invalid_request"
+      }
+    },
+    {
+      "case": "replay",
+      "passed": true,
+      "implementation_stage": "final",
+      "agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+      "before_kg": 19.0,
+      "target_kg": null,
+      "after_kg": 19.0,
+      "profile_unchanged": true,
+      "process_unchanged": true,
+      "after_load_off": true,
+      "request_to_observed_result_ms": 283,
+      "native_result": {
+        "phase": "rejected",
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 0,
+        "reason": "duplicate_or_busy"
+      }
+    }
+  ],
+  "discarded_attempt": {
+    "implementation_stage": "discarded_uniform_mapping",
+    "agent_sha256": "f2dd398d171c6291971d1256c11b07de823b5c39e441e088d52264e7bd7e491d",
+    "before_kg": 34.0,
+    "target_kg": 6.0,
+    "after_kg": 8.0,
+    "profile_unchanged": true,
+    "process_unchanged": true,
+    "after_load_off": true,
+    "request_to_observed_result_ms": 853,
+    "native_result": {
+      "phase": "unconfirmed",
+      "before_kg": 34,
+      "target_kg": 6,
+      "after_kg": 8,
+      "load_off": true,
+      "action_issued": true,
+      "elapsed_ms": 691,
+      "reason": "no_retry",
+      "native_min_kg": 4,
+      "native_max_kg": 100,
+      "target_scroll_offset": 149.33333333333303
+    }
+  },
+  "range_rejection_after_fix": {
+    "implementation_stage": "corrected_grid_before_scene_check_extraction",
+    "agent_sha256": "cbd59e169a6852bd2927b4c02733205ae98503cbb718573e66c15fa88dbbaf3c",
+    "before_kg": 8.0,
+    "target_kg": 6.0,
+    "after_kg": 8.0,
+    "profile_unchanged": true,
+    "process_unchanged": true,
+    "after_load_off": true,
+    "request_to_observed_result_ms": 214,
+    "native_result": {
+      "phase": "rejected",
+      "before_kg": 8,
+      "target_kg": 6,
+      "load_off": false,
+      "action_issued": false,
+      "elapsed_ms": 20,
+      "reason": "target_outside_native_range",
+      "native_min_kg": 7,
+      "native_max_kg": 55
+    }
+  },
+  "ambiguous_valid_target_rejection_after_fix": {
+    "implementation_stage": "corrected_grid_before_scene_check_extraction",
+    "agent_sha256": "cbd59e169a6852bd2927b4c02733205ae98503cbb718573e66c15fa88dbbaf3c",
+    "before_kg": 8.0,
+    "target_kg": 34.0,
+    "after_kg": 8.0,
+    "profile_unchanged": true,
+    "process_unchanged": true,
+    "after_load_off": true,
+    "request_to_observed_result_ms": 280,
+    "native_result": {
+      "phase": "rejected",
+      "before_kg": 8,
+      "target_kg": 34,
+      "load_off": false,
+      "action_issued": false,
+      "elapsed_ms": 17,
+      "reason": "target_index_ambiguous",
+      "native_min_kg": 7,
+      "native_max_kg": 55
+    }
+  },
+  "device_free_tests": {
+    "geometry_and_scene": 27,
+    "jdwp_boundaries": 7,
+    "passed": true
+  },
+  "final_state": {
+    "kg": 20,
+    "load_off": true,
+    "profile_unchanged": true,
+    "native_process_unchanged": true,
+    "temporary_agent_files_removed": true,
+    "host_planning_helper_restored": true
+  },
+  "limitations": [
+    "Experimental standalone adapter; not yet used by overlay speech commands",
+    "Unknown or ambiguous value grids rejected without corrective input",
+    "No guarantee of maximum latency across all device states",
+    "Native UI weight readback only; no force measurement under load"
+  ]
+}

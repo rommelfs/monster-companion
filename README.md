@@ -2,7 +2,7 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.15.0.** Das Overlay startet nach einem vollständigen Neustart ohne Rechner und übernimmt die gespeicherte Mikrofoneinstellung. [Autostart und Neustarttests](docs/boot-autostart-0.15.0.md). Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Große absolute Gewichtssprünge innerhalb von 0,5 Sekunden sind weiterhin nicht umgesetzt; die [GMVoice-Analyse](docs/gmvoice-native-path.md) dokumentiert die untersuchten Wege. Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.15.0.** Das Overlay startet nach einem vollständigen Neustart ohne Rechner und übernimmt die gespeicherte Mikrofoneinstellung. [Autostart und Neustarttests](docs/boot-autostart-0.15.0.md). Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Ein [nativer Testadapter](docs/native-weight-fast-3.15.02.md) bestätigt inzwischen große Sprünge auf 34 kg unter 0,5 Sekunden bei Last aus; seine Overlay-Anbindung steht noch aus. Die [GMVoice-Analyse](docs/gmvoice-native-path.md) dokumentiert den zuvor untersuchten fremden Steuerweg. Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
@@ -102,6 +102,7 @@ Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offe
 
 - [Neustartprüfung und 0.14.1: lokaler Zugang bleibt erhalten, korrigierte Drehrückstellung auf der Startseite](docs/local-adapter-reboot.md)
 - [Nativer Setzweg 3.15.02: eigener Diagnose-Agent ohne Root nachgewiesen, 500-ms-Gewichtssteuerung noch offen](docs/native-setter-3.15.02.md)
+- [Schneller nativer Gewichts-Prototyp: große Sprünge auf 34 kg bei Last aus getestet; Overlay-Anbindung noch offen](docs/native-weight-fast-3.15.02.md)
 
 - [Adapter direkt auf dem Gerät: rootfreier lokaler Zugang und Drehung ohne Rechner nachgewiesen](docs/local-device-adapter.md)
 

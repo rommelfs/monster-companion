@@ -1,5 +1,10 @@
 # Speediance 3.15.02: nativer Sollwert und rootfreier Agent
 
+**Fortsetzung:** Ein eigener schneller nativer Flutter-Steuerweg wurde
+inzwischen bei Last aus am Gerät bestätigt, unter anderem 19 → 34 kg in
+50 ms geräteseitiger Bearbeitung. [Implementierung, Messumfang und Grenzen](native-weight-fast-3.15.02.md).
+Der folgende Text dokumentiert die vorherige reine Zugangsuntersuchung.
+
 Stand: 3. Dezember 2026. **Eigener nativer Diagnosecode wurde ohne Root im
 laufenden Speediance-Prozess ausgeführt. Eine native Gewichtsänderung und das
 500-ms-Ziel sind weiterhin nicht umgesetzt oder gemessen.** Das produktive
