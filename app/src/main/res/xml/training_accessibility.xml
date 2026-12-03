@@ -3,6 +3,7 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="200"
-    android:packageNames="com.speediance.faraday"
+    android:packageNames="com.speediance.faraday,com.spotify.music"
     android:canRetrieveWindowContent="true"
-    android:accessibilityFlags="flagReportViewIds" />
+    android:canPerformGestures="true"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows" />

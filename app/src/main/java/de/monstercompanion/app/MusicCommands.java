@@ -31,29 +31,14 @@ public final class MusicCommands {
         catch(Exception missing){return "Spotify-Konto noch nicht verbunden · Spotify-Steuerung öffnen";}
       }
     }
-    int key =
-        action.equals("play_pause")
-            ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-            : action.equals("play")
-                ? KeyEvent.KEYCODE_MEDIA_PLAY
-                : action.equals("pause")
-                    ? KeyEvent.KEYCODE_MEDIA_PAUSE
-                    : action.equals("next")
-                        ? KeyEvent.KEYCODE_MEDIA_NEXT
-                        : action.equals("previous") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : 0;
-    if (key == 0) return "Kein Musikbefehl erkannt";
-    if (action.equals("pause") && !audio.isMusicActive())
-      return "Keine laufende Musikwiedergabe erkannt · keine Aktion";
-    audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
-    audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
-    String label =
-        action.equals("play")
-            ? "Wiedergabe"
-            : action.equals("pause")
-                ? "Musikpause"
-                : action.equals("next")
-                    ? "Nächster Titel"
-                    : action.equals("previous") ? "Vorheriger Titel" : "Wiedergabe/Pause";
-    return label + " angefordert · aktiver Player";
+    return dispatchSpotify(c,action);
+  }
+  static String dispatchSpotify(Context c,String action){
+    int key=action.equals("play")?KeyEvent.KEYCODE_MEDIA_PLAY:action.equals("pause")?KeyEvent.KEYCODE_MEDIA_PAUSE:action.equals("play_pause")?KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:action.equals("next")?KeyEvent.KEYCODE_MEDIA_NEXT:action.equals("previous")?KeyEvent.KEYCODE_MEDIA_PREVIOUS:0;
+    if(key==0)return "Kein Musikbefehl erkannt";
+    android.content.Intent query=new android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage("com.spotify.music");java.util.List<android.content.pm.ResolveInfo> receivers=c.getPackageManager().queryBroadcastReceivers(query,0);android.content.pm.ActivityInfo receiver=null;
+    for(android.content.pm.ResolveInfo item:receivers)if(item.activityInfo!=null&&item.activityInfo.exported&&item.activityInfo.enabled&&"com.spotify.music".equals(item.activityInfo.packageName)){if(receiver!=null)return "Spotify-Medientaste nicht eindeutig";receiver=item.activityInfo;}
+    if(receiver==null)return "Spotify-Medientasten nicht verfügbar · Spotify öffnen";
+    try{android.content.ComponentName target=new android.content.ComponentName(receiver.packageName,receiver.name);for(int direction:new int[]{KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP})c.sendBroadcast(new android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setComponent(target).putExtra(android.content.Intent.EXTRA_KEY_EVENT,new KeyEvent(direction,key)));return "Spotify-Befehl angefordert";}catch(SecurityException denied){return "Spotify nimmt die Medientaste nicht an";}
   }
 }

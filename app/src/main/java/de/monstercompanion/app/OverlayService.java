@@ -28,6 +28,10 @@ public class OverlayService extends Service {
       else service.main.postDelayed(service.updateDialogVisibility, 150);
     }
   }
+  static void accessibilityChanged(){OverlayService service=running;if(service!=null)service.main.post(service::updateMic);}
+  static void accountCheck(boolean hidden){OverlayService service=running;if(service!=null)service.main.post(()->{service.accountChecking=hidden;if(service.panel!=null)service.panel.setVisibility(hidden||!visibleDialogs.isEmpty()?View.GONE:View.VISIBLE);service.main.removeCallbacks(service.accountTimeout);if(hidden)service.main.postDelayed(service.accountTimeout,60000);});}
+  boolean accountChecking;final Runnable accountTimeout=()->accountCheck(false);String lastSpotifyResult="";
+  final Runnable spotifyUpdates=new Runnable(){public void run(){if(destroyed)return;try{org.json.JSONObject profile=new ActiveProfileStore(OverlayService.this).current();if(profile!=null){SpotifyControlStore wrapper=new SpotifyControlStore(OverlayService.this);String action=wrapper.deferred(profile.optString("profile_id"));if(!action.isEmpty())showStatus(MusicCommands.dispatchSpotify(OverlayService.this,action),true);org.json.JSONObject row=wrapper.latest();if(row!=null&&profile.optString("profile_id").equals(row.optString("profile_id"))){String key=row.optString("request_id")+row.optString("status");if(!key.equals(lastSpotifyResult)){lastSpotifyResult=key;if("blocked".equals(row.optString("status")))showStatus("Spotify-Kontoprüfung abgebrochen · bitte Spotify-Steuerung öffnen",true);else if("completed".equals(row.optString("status"))&&!"prepare".equals(row.optString("action","prepare")))showStatus("Spotify-Konto bestätigt · Medienbefehl angefordert",true);}}}}catch(Exception ignored){}main.postDelayed(this,1000);}};
   WindowManager windows;
   WindowManager.LayoutParams params;
   LinearLayout panel, details;
@@ -43,7 +47,7 @@ public class OverlayService extends Service {
   String lastStatus = "Bereit";boolean stopAfterAction;String stopHeard="";
   private final Runnable updateDialogVisibility = () -> {
     if (destroyed || panel == null) return;
-    boolean hidden = !visibleDialogs.isEmpty();
+    boolean hidden = accountChecking||!visibleDialogs.isEmpty();
     if (hidden && expanded) { expanded = false; render(); }
     else panel.setVisibility(hidden ? View.GONE : View.VISIBLE);
     if (!hidden) clampSoon();
@@ -111,7 +115,7 @@ public class OverlayService extends Service {
     render();
     windows.addView(panel, params);
     microphones.start();
-    clampSoon();
+    clampSoon();main.post(spotifyUpdates);
     engine.prepare(
         new SpeechEngine.Listener() {
           public void status(String s) {
@@ -301,7 +305,7 @@ public class OverlayService extends Service {
           text("„Pausiere bitte die Musik“\n„Überspringe die Trainingspause“", 11, 0xff9eafa9);
       hint.setPadding(dp(7), dp(10), dp(7), dp(2));
       details.addView(hint);
-      TextView connection = text("Trainingszustand prüfen", 11, 0xffb6ccc2);
+      TextView connection = text(TrainingAccessibilityService.available()?"Trainingszustand prüfen":"Gerätesteuerung aktivieren", 11, 0xffb6ccc2);
       connection.setPadding(dp(7), dp(12), dp(7), dp(8));
       connection.setContentDescription("Trainingszustand prüfen");
       connection.setOnClickListener(
@@ -309,6 +313,7 @@ public class OverlayService extends Service {
             connection.setText("Verbindung wird geprüft …");
             commands.execute(
                 () -> {
+                  if(!TrainingAccessibilityService.available()){startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));return;}
                   String result = TrainingAccessibilityService.describeContext();
                   ui(() -> connection.setText(result));
                 });
@@ -317,7 +322,7 @@ public class OverlayService extends Service {
       params.width = dp(220);
       miniMic = null;
     }
-    panel.setVisibility(visibleDialogs.isEmpty() ? View.VISIBLE : View.GONE);
+    panel.setVisibility(visibleDialogs.isEmpty()&&!accountChecking ? View.VISIBLE : View.GONE);
     updateMic();
     if (attached) windows.addView(panel, params);
     clampSoon();
@@ -348,7 +353,7 @@ public class OverlayService extends Service {
       }
     if (microphoneStatus != null) {
       microphoneStatus.setText(
-          engine.isListening() ? "Dauerhaftes Zuhören aktiv · " + description : description);
+          (engine.isListening() ? "Dauerhaftes Zuhören aktiv · " + description : description)+"\nGerätesteuerung: "+(TrainingAccessibilityService.available()?"aktiv":"nicht aktiviert"));
       microphoneStatus.setTextColor(available ? 0xff9cb7ad : 0xffffce8c);
     }
     if (source != null) source.setEnabled(!engine.isListening() && !busy);
@@ -382,6 +387,7 @@ public class OverlayService extends Service {
     showStatus(VoiceCommands.run(this, action), true);
   }
 
+  void commandStatus(CommandParser.Command command,String outcome){try{org.json.JSONObject value=new org.json.JSONObject().put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
   void execute(CommandParser.Command command, String heard) {
     if(busy&&CommandParser.trainingAction(command.action)){
       if(command.action.equals("load_off")){stopAfterAction=true;stopHeard=heard;showStatus("Ausschalten angefordert · vorherige Bedienaktion wird abgeschlossen",true);}
@@ -409,11 +415,11 @@ public class OverlayService extends Service {
                 () -> {
                   busy = false;
                   updateMic();
-                  showStatus(CommandFeedback.format(heard, result), true);
+                  commandStatus(command,result);showStatus(CommandFeedback.format(heard, result), true);
                   if(stopAfterAction){stopAfterAction=false;execute(CommandParser.parse("Gewicht ausschalten"),stopHeard);}
                 });
           });
-    } else showStatus(CommandFeedback.format(heard, VoiceCommands.run(this, command.action)), true);
+    } else {String result=VoiceCommands.run(this,command.action);commandStatus(command,result);showStatus(CommandFeedback.format(heard,result),true);}
   }
 
   void ensureListening(){
@@ -448,7 +454,7 @@ public class OverlayService extends Service {
           }
 
           public void partial(String s) {
-            ui(() -> {showStatus("„" + s + "“", false);main.postDelayed(hideStatus,2500);});
+            ui(() -> {showStatus("Höre: " + s, false);main.postDelayed(hideStatus,2500);});
           }
 
           public void result(String s) {

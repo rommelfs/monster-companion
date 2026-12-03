@@ -75,17 +75,34 @@ class NativeUi:
   if len(matches)!=1:raise FamilyError('spotify_profile_control_missing')
   self.tap(matches[0]);return self.tree()
  def prepare(self,label):
-  self.run('shell','am','start','-a','android.intent.action.VIEW','-d','spotify:home','-p','com.spotify.music');time.sleep(1)
-  root=self.menu()
-  if current_account(root)==label:return label
+  self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','spotify_account_check','true')
+  self.run('shell','am','start','-W','-a','android.intent.action.VIEW','-d','spotify:home','-p','com.spotify.music')
+  for attempt in range(8):
+   time.sleep(.4)
+   try:root=self.menu();break
+   except FamilyError as error:
+    if str(error) not in ('spotify_ui_interrupted','spotify_profile_control_missing','spotify_ui_not_ready'):raise
+    if attempt==7:raise
+  if current_account(root)==label:self.verified_label=label;return label
   self.tap(account_target(root,label))
   for _ in range(3):
    time.sleep(.6);root=self.menu()
-   if current_account(root)==label:return label
+   if current_account(root)==label:self.verified_label=label;return label
   raise FamilyError('spotify_account_switch_not_verified')
  def restore(self):
   self.run('shell','am','start','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n','com.speediance.faraday/.MainActivity')
-  self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls','true')
+  self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls','true','--es','spotify_verified_label',getattr(self,'verified_label',''))
+
+ def media(self,action,rid):
+  self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--es','spotify_media_action',action,'--es','media_request_id',rid)
+  for _ in range(12):
+   time.sleep(.25)
+   try:receipt=json.loads(self.run('shell','cat','/sdcard/Android/data/de.monstercompanion.app/files/spotify-dispatch-status.json'))
+   except (ValueError,subprocess.CalledProcessError):continue
+   if receipt.get('request_id')==rid:
+    if not receipt.get('accepted'):raise FamilyError('spotify_media_receiver_unavailable')
+    return
+  raise FamilyError('spotify_media_dispatch_not_confirmed')
 
 def run(db,adb,serial,key,rid):
  from active_profile import device
@@ -102,7 +119,7 @@ def run(db,adb,serial,key,rid):
   if verified!=label:raise FamilyError('spotify_account_switch_not_verified')
   if device(store,adb,serial)['profile_id']!=row['profile_id']:raise FamilyError('active_speediance_profile_changed')
   if req['action']!='prepare':
-   keys={'play':'KEYCODE_MEDIA_PLAY','play_pause':'KEYCODE_MEDIA_PLAY_PAUSE','next':'KEYCODE_MEDIA_NEXT','previous':'KEYCODE_MEDIA_PREVIOUS'};ui.run('shell','input','keyevent',keys[req['action']])
+   ui.media(req['action'],rid)
   with store.db:store.db.execute("UPDATE spotify_requests SET status='completed',error=NULL,verified_at=?,verified_label=? WHERE request_id=?",(int(time.time()),verified,rid))
   result={'spotify_account_verified':True,'training_started':False}
  except Exception as error:
@@ -119,4 +136,7 @@ def run(db,adb,serial,key,rid):
  return result
 
 def state(store):
- tables(store);return {'updated_at_epoch':int(time.time()),'bindings':bindings(store),'requests':[dict(r) for r in store.db.execute('SELECT request_id,profile_id,status,error,verified_at,verified_label FROM spotify_requests ORDER BY rowid DESC LIMIT 100')]}
+ tables(store);rows=[]
+ for row in store.db.execute('SELECT request_id,profile_id,status,error,verified_at,verified_label,payload FROM spotify_requests ORDER BY rowid DESC LIMIT 100'):
+  value=dict(row);value['action']=json.loads(value.pop('payload'))['action'];rows.append(value)
+ return {'updated_at_epoch':int(time.time()),'bindings':bindings(store),'requests':rows}

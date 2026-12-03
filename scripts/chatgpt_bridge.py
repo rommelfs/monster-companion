@@ -147,17 +147,18 @@ def main():
         for row in interrupted:
             store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('error',row[0]))
             store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(row[0],'generation_interrupted'))
-    adb=[args.adb,'-s',args.serial];client=ChatGPT();last='';future=None
+    adb=[args.adb,'-s',args.serial];client=ChatGPT();last='';future=None;music_future=None
     started_at=time.time();active_checked=0;active_prepared=set()
     atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
     print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
-    with ThreadPoolExecutor(max_workers=1) as executor:
+    with ThreadPoolExecutor(max_workers=2) as executor:
         try:
             while True:
                 stop_file=DEFAULT_ROOT/'bridge-stop.json'
                 if stop_file.exists() and json.loads(stop_file.read_text()).get('at',0)>=started_at:break
                 try:
                     if future is not None and future.done():print(json.dumps(future.result()),flush=True);future=None
+                    if music_future is not None and music_future.done():print(json.dumps(music_future.result()),flush=True);music_future=None
                     if time.monotonic()-active_checked>=6:
                         from active_profile import device as active_device
                         try:active=active_device(store,args.adb,args.serial)
@@ -177,11 +178,11 @@ def main():
                     music=adb_read(adb,'spotify-requests.json')
                     if music is not None:spotify_accept(store,music,key)
                     publish(adb,'spotify-status.json',spotify_state(store))
-                    if future is None:
+                    if music_future is None:
                         music=store.db.execute("SELECT request_id FROM spotify_requests WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
                         if music:
                             with store.db:store.db.execute("UPDATE spotify_requests SET status='preparing' WHERE request_id=?",(music['request_id'],))
-                            future=executor.submit(spotify_job,args.db,args.adb,args.serial,key,music['request_id'])
+                            music_future=executor.submit(spotify_job,args.db,args.adb,args.serial,key,music['request_id'])
                     transfers=adb_read(adb,'import-requests.json')
                     if transfers is not None:import_accept(store,transfers,key)
                     if future is None:

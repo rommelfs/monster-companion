@@ -196,6 +196,7 @@ public final class SpeechEngine {
             byte[] buffer = new byte[4096];
 
             boolean inputChecked = false;
+            PcmSpeechGate gate=new PcmSpeechGate();
             String previousPartial = "";
             long partialAt = 0;
             while (listening && !closed) {
@@ -220,12 +221,14 @@ public final class SpeechEngine {
                             ? "Sprich jetzt · USB-Mikrofon"
                             : "Sprich jetzt · Gerätemikrofon");
               }
+              long audioNow=android.os.SystemClock.elapsedRealtime();gate.process(buffer,n,audioNow);
               if (recognizer.acceptWaveForm(buffer, n)) {
                 JSONObject segment=new JSONObject(recognizer.getResult());
-                deliver(segment,l);recognizer.reset();previousPartial="";
+                if(gate.voiced())deliver(segment,l);recognizer.reset();gate.reset();previousPartial="";
               } else {
                 String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();
-                if(!t.isEmpty()&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
+                if(PcmSpeechGate.meaningfulPartial(t)&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
+                if(gate.quiet(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();previousPartial="";}
               }
             }
             // Manual stop, unplugging and shutdown discard any unfinished utterance.

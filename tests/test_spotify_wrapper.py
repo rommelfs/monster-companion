@@ -65,3 +65,9 @@ class SpotifyWrapperTests(unittest.TestCase):
   with patch.object(ui,'tree',return_value=root),patch.object(ui,'tap') as tap:
    with self.assertRaises(FamilyError):ui.menu()
    tap.assert_not_called()
+
+ def test_play_targets_device_spotify_receiver_after_account_verification(self):
+  env=self.envelope(action='play');sw.accept(self.store,[env],self.cap);rid=json.loads(env['payload'])['request']['request_id']
+  with patch('active_profile.device',return_value={'profile_id':self.ids[101]}),patch.object(sw,'NativeUi') as cls:
+   cls.return_value.prepare.return_value='Owner';result=sw.run(self.path,'fake','fake',self.cap,rid);cls.return_value.media.assert_called_once_with('play',rid);cls.return_value.restore.assert_called_once()
+  self.assertTrue(result['spotify_account_verified']);self.assertEqual(sw.state(self.store)['requests'][0]['action'],'play')

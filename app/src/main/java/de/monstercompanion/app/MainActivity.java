@@ -21,7 +21,8 @@ public class MainActivity extends Activity {
   @Override
   public void onCreate(Bundle b) {
     super.onCreate(b);
-    if(getIntent().getBooleanExtra("open_music_controls",false)){startActivity(new Intent(this,MusicActivity.class));finish();return;}
+    if(handleMediaProxy(getIntent()))return;
+    if(getIntent().getBooleanExtra("open_music_controls",false)){if(getIntent().hasExtra("spotify_verified_label"))new SpotifyControlStore(this).observe(getIntent().getStringExtra("spotify_verified_label"));SpotifyControlStore.checking(this,false);OverlayService.accountCheck(false);startActivity(new Intent(this,MusicActivity.class));finish();return;}
     LinearLayout body = new LinearLayout(this);
     body.setOrientation(LinearLayout.VERTICAL);
     body.setPadding(dp(24), dp(32), dp(24), dp(24));
@@ -126,7 +127,12 @@ public class MainActivity extends Activity {
     requestPermissions(p.toArray(new String[0]), 1);
   }
 
-  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("open_music_controls",false)){startActivity(new Intent(this,MusicActivity.class));finish();}}
+  boolean handleMediaProxy(Intent intent){
+    if(intent.getBooleanExtra("spotify_account_check",false)){SpotifyControlStore.checking(this,true);OverlayService.accountCheck(true);finish();return true;}
+    String action=intent.getStringExtra("spotify_media_action");if(action==null)return false;
+    String result=MusicCommands.dispatchSpotify(this,action);try{org.json.JSONObject receipt=new org.json.JSONObject().put("request_id",intent.getStringExtra("media_request_id")).put("accepted",result.equals("Spotify-Befehl angefordert")).put("message",result);ParentStore.write(new java.io.File(getExternalFilesDir(null),"spotify-dispatch-status.json"),receipt.toString());}catch(Exception ignored){}finish();return true;
+  }
+  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(handleMediaProxy(intent))return;if(intent.getBooleanExtra("open_music_controls",false)){if(getIntent().hasExtra("spotify_verified_label"))new SpotifyControlStore(this).observe(getIntent().getStringExtra("spotify_verified_label"));SpotifyControlStore.checking(this,false);OverlayService.accountCheck(false);startActivity(new Intent(this,MusicActivity.class));finish();}}
 
   @Override
   public void onResume() {

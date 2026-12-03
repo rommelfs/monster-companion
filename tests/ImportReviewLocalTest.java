@@ -226,4 +226,25 @@ public class ImportReviewLocalTest {
     row.put("request_id",UUID.randomUUID().toString());ParentStore.write(remote,new JSONObject().put("updated_at_epoch",System.currentTimeMillis()/1000).put("chatgpt",new JSONObject().put("using_chatgpt_plan",true)).put("requests",new JSONArray().put(row)).toString());activity.refreshPlanning();Assert.assertEquals("Prüfen & im Kalender planen",activity.submit.getText().toString());activity.newDraft.performClick();Assert.assertEquals("Neuen Entwurf erstellen  →",activity.submit.getText().toString());
   }
 
+  @Test public void silenceAndDcDoNotBecomeVoiceAndNunIsNotShown(){
+    PcmSpeechGate gate=new PcmSpeechGate();byte[] dc=new byte[6400];for(int i=0;i<dc.length;i+=2){dc[i]=100;dc[i+1]=1;}gate.process(dc,dc.length,1000);Assert.assertFalse(gate.voiced());for(byte b:dc)Assert.assertEquals(0,b);
+    byte[] voice=new byte[6400];for(int i=0;i<3200;i++){short value=(short)(1000*Math.sin(i*.15));voice[2*i]=(byte)value;voice[2*i+1]=(byte)(value>>8);}gate.process(voice,voice.length,2000);Assert.assertTrue(gate.voiced());Assert.assertFalse(gate.quiet(2400));Assert.assertTrue(gate.quiet(2700));gate.reset();Assert.assertFalse(gate.voiced());
+    Assert.assertFalse(PcmSpeechGate.meaningfulPartial("nun"));Assert.assertTrue(PcmSpeechGate.meaningfulPartial("Gewicht einschalten"));
+  }
+  @Test public void weightWheelUsesVisibleAbsoluteTargetsOnly(){
+    double[] values={14,15,16,17,18,19,20,21,22};int[] left={36,148,260,372,484,596,708,820,932},right={148,260,372,484,596,708,820,932,1044};
+    Assert.assertEquals(Integer.valueOf(224),WeightWheelGeometry.delta(values,left,right,36,1044,16));Assert.assertEquals(Integer.valueOf(0),WeightWheelGeometry.delta(values,left,right,36,1044,18));Assert.assertNull(WeightWheelGeometry.delta(values,left,right,36,1044,30));values[1]=14;Assert.assertNull(WeightWheelGeometry.delta(values,left,right,36,1044,16));
+  }
+  @Test public void spotifyCommandsTargetOnlyItsExportedReceiver(){
+    android.content.Intent query=new android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage("com.spotify.music");android.content.pm.ResolveInfo receiver=new android.content.pm.ResolveInfo();receiver.activityInfo=new android.content.pm.ActivityInfo();receiver.activityInfo.packageName="com.spotify.music";receiver.activityInfo.name="com.spotify.mediasession.mediasession.receiver.MediaButtonReceiver";receiver.activityInfo.exported=true;receiver.activityInfo.enabled=true;
+    Shadows.shadowOf(activity.getPackageManager()).addResolveInfoForIntent(query,receiver);int before=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();Assert.assertEquals("Spotify-Befehl angefordert",MusicCommands.dispatchSpotify(activity,"play"));java.util.List<android.content.Intent> sent=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents();Assert.assertEquals(before+2,sent.size());for(int i=before;i<sent.size();i++)Assert.assertEquals("com.spotify.music",sent.get(i).getComponent().getPackageName());
+  }
+
+  @Test public void playDuringAccountPreparationIsDeferredExactlyOnce()throws Exception {
+    SpotifyControlStore wrapper=new SpotifyControlStore(activity);String pid=source.getString("profile_id"),id=UUID.randomUUID().toString();JSONObject request=new JSONObject().put("request_id",id).put("profile_id",pid).put("action","prepare");ParentStore.write(new File(wrapper.root,"outbox.json"),new JSONArray().put(new JSONObject().put("payload",new JSONObject().put("request",request).toString())).toString());
+    JSONObject row=new JSONObject().put("request_id",id).put("profile_id",pid).put("status","preparing");JSONObject state=new JSONObject().put("bindings",new JSONObject().put(pid,"Owner")).put("requests",new JSONArray().put(row));File file=new File(activity.getExternalFilesDir(null),"spotify-status.json");ParentStore.write(file,state.toString());wrapper.request(pid,"play",true);Assert.assertEquals("",wrapper.deferred(pid));
+    row.put("status","completed").put("verified_at",System.currentTimeMillis()/1000).put("verified_label","Owner");ParentStore.write(file,state.toString());Assert.assertEquals("play",wrapper.deferred(pid));Assert.assertEquals("",wrapper.deferred(pid));wrapper.observe("Other");Assert.assertFalse(wrapper.ready(pid));
+    wrapper.observe("Owner");row.put("status","preparing");ParentStore.write(file,state.toString());wrapper.request(pid,"play_pause",true);row.put("status","blocked");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));row.put("status","completed");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));
+  }
+
 }

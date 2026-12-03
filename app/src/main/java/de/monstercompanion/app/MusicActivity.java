@@ -18,13 +18,13 @@ public class MusicActivity extends CompanionDialogActivity {
   body.addView(NativeFlow.button(this,"Zurück zu Speediance",true,()->{SpeedianceNavigation.open(this);finish();}));
   ScrollView scroll=new ScrollView(this);scroll.addView(body);dialogContent("Musik",scroll);prepare(false);
  }
- void prepare(boolean retry){if(profileId.isEmpty())return;try{if(!wrapper.ready(profileId))wrapper.request(profileId,"prepare",retry);}catch(Exception setup){feedback.setText("Dieses Spotify-Konto muss noch zugeordnet und auf dem Gerät angemeldet werden.");}refresh();}
+ void prepare(boolean retry){if(profileId.isEmpty())return;try{if(retry||!wrapper.ready(profileId))wrapper.request(profileId,"prepare",retry);}catch(Exception setup){feedback.setText("Dieses Spotify-Konto muss noch zugeordnet und auf dem Gerät angemeldet werden.");}refresh();}
  void refresh(){if(account==null)return;JSONObject active=new ActiveProfileStore(this).current();if(active==null){account.setText("Speediance-Profil nicht bestätigt · bitte erneut öffnen");return;}
   if(!profileId.equals(active.optString("profile_id"))){profileId=active.optString("profile_id");profileCaption.setText("Speediance: "+active.optString("display_name"));prepare(false);return;}
   String label=wrapper.label(profileId);JSONObject last=wrapper.latest();
   account.setText(label.isEmpty()?"Spotify-Konto noch nicht verbunden":wrapper.ready(profileId)?"Spotify-Konto: "+label:wrapper.pending(profileId)?"Spotify-Konto wird vorbereitet …":"Spotify-Anmeldung oder Kontowechsel erforderlich");
-  if(last!=null&&profileId.equals(last.optString("profile_id"))&&"blocked".equals(last.optString("status")))feedback.setText("Spotify-Konto nicht bestätigt. Bitte in der Spotify-App anmelden oder eine dort angezeigte PIN selbst eingeben; danach erneut prüfen.");
-  else if(feedback.getText().toString().startsWith("Spotify-Konto nicht bestätigt."))feedback.setText("");
+  if(last!=null&&profileId.equals(last.optString("profile_id"))&&"blocked".equals(last.optString("status")))feedback.setText(last.optString("error").contains("pin")||last.optString("error").contains("login")?"Spotify-Anmeldung oder dortige PIN erforderlich. Danach erneut prüfen.":last.optString("error").contains("media")?"Spotify hat den Medienbefehl nicht bestätigt. Bitte erneut versuchen.":"Spotify-Kontoprüfung unterbrochen · erneut prüfen / wechseln.");
+  else if(wrapper.ready(profileId)&&!wrapper.pending(profileId))feedback.setText("");
  }
  @Override protected void onStart(){super.onStart();getWindow().setLayout(Math.min(units(460),(int)(getResources().getDisplayMetrics().widthPixels*.9)),Math.min(units(560),(int)(getResources().getDisplayMetrics().heightPixels*.75)));}
  @Override protected void onResume(){super.onResume();foreground=true;handler.post(poll);}

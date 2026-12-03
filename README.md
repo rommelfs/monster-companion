@@ -2,9 +2,11 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.13.0.** Lokales dauerhaftes Zuhören über das ausgewählte Mikrofon, feste Prüfaktion nach der Planerstellung und getrennte Last-ein-/Last-aus-Befehle. [Details und Prüfgrenzen](docs/voice-0.13.0.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.13.1.** Dauerhaftes lokales Zuhören mit Stillefilter, gezielte Spotify-Medientasten und überprüfte Verbindung der eigenen Bedienungshilfe. Die Gewichtsbedienung im sichtbaren Wähler ist noch nicht erfolgreich am Gerät bestätigt. [Details und Prüfgrenzen](docs/voice-0.13.1.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
+
+- [Sprach- und Spotify-Korrekturen 0.13.1](docs/voice-0.13.1.md): Stille erzeugt im Nutzer-Hörtest kein „nun“ mehr; zwei gesprochene Befehle wurden nacheinander erkannt. Spotify-Wiedergabe und Pause wurden ohne manuellen Kontowechsel im Android-Wiedergabestatus zurückgelesen. Gewichtsänderungen bleiben bis zum erfolgreichen Rücklesen unbestätigt.
 
 - Leere Beschwerdelisten lösen durch ihren wechselnden Antwortzeitstempel keinen falschen Profilwechsel mehr aus. Echte Beschwerden, Verarbeitungsflags und Ausschlüsse bleiben prüfpflichtig. Planungsfehler erscheinen einmal im festen Fußbereich; ältere Fehler überdecken neue fertige Entwürfe nicht.
 - [Gewichtsbestätigung und automatische Übernahme](docs/automatic-import.md) für beide Erwachsenenprofile: kg-Werte direkt in der Vorschau prüfen/eingeben, Kalenderdatum wählen und ausdrücklich übernehmen. Neue Vorlage und Kalendereintrag werden im gewählten Konto gespeichert und vollständig zurückgelesen; kein Trainingsstart. Historische Referenzen werden nicht automatisch freigegeben.
