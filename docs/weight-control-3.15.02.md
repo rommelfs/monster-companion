@@ -6,7 +6,7 @@ Ein eigener Prototyp hat am Gym Monster **14 auf 13 kg** eingestellt und anschli
 
 Der Prototyp benötigt den bereits vertrauten WLAN-ADB-Zugang und einen verbundenen Rechner. Er läuft als normaler Android-Shell-Benutzer mit UID 2000, ohne Root, Firmwareänderung, GMVoice, Monster Remote oder native Hook-Adressen. Der kurzlebige eigene Java-Helfer verwendet Androids Eingabeverwaltung; er wird nur für die begrenzte Bewegung gestartet. Die WLAN-Debug-Verbindung ist daher eine Laufzeitvoraussetzung. Eine vollständig auf dem Gym Monster laufende Lösung ist damit nicht nachgewiesen.
 
-**Die Sprachbefehle der installierten Overlay-APK 0.13.1 verwenden diesen Prototyp noch nicht.** Der neue Weg ist zunächst getrennt geprüft, damit keine unbestätigte Steuerung automatisch an dauerhaftes Zuhören angeschlossen wird. Gewichtsänderungen unter Last sind mit diesem UI-Weg weiterhin nicht verfügbar.
+**Ab Overlay 0.13.2 ist dieser Weg mit der Sprachsteuerung verbunden.** Die zusätzliche Prüfung bestätigte 12→13→12→13 kg über den vollständigen produktiven Overlay-Befehlspfad. Der gekoppelte Kanal prüft zusätzlich die frische native Profilzuordnung, Ablauf und einmalige Ausführung. [Integration und neue Live-Belege](voice-0.13.2.md). Gewichtsänderungen unter Last sind mit diesem UI-Weg weiterhin nicht verfügbar.
 
 ## Alternativen und Versionsabgleich
 

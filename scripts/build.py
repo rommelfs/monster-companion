@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -94,6 +95,8 @@ def main():
     run(BT / 'apksigner', 'sign', '--ks', keystore, '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', apk, aligned)
     run(BT / 'apksigner', 'verify', apk)
     print('Built:', apk)
+    # Ship the paired runtime companion alongside every APK build.
+    run(sys.executable,ROOT/'scripts/build-weight-drag.py')
 
 if __name__ == '__main__':
     main()

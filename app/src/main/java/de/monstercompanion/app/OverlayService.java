@@ -43,6 +43,16 @@ public class OverlayService extends Service {
   final Handler main = new Handler(Looper.getMainLooper());
   final ExecutorService commands = Executors.newSingleThreadExecutor();
   boolean destroyed, expanded, minimized, modelReady, busy,reconnectPending;
+  DeviceControlStore deviceControl;boolean controlProbeBusy;
+  final Runnable controlUpdates=new Runnable(){public void run(){
+    if(destroyed)return;
+    if(deviceControl!=null&&!deviceControl.pending.isEmpty())try{
+      String result=deviceControl.result();
+      if(result!=null){busy=false;updateMic();commandStatus(deviceControl.command,result);showStatus(CommandFeedback.format(deviceControl.heard,result),true);if(stopAfterAction){stopAfterAction=false;execute(CommandParser.parse("Gewicht ausschalten"),stopHeard);}}
+      else if(!controlProbeBusy){org.json.JSONObject probe=deviceControl.probe();if(probe!=null){controlProbeBusy=true;commands.execute(()->{try{deviceControl.reply(probe);}catch(Exception ignored){}finally{ui(()->controlProbeBusy=false);}});}}
+    }catch(Exception ignored){}
+    main.postDelayed(this,150);
+  }};
   int appliedX=Integer.MIN_VALUE,appliedY=Integer.MIN_VALUE,appliedWidth=Integer.MIN_VALUE;
   String lastStatus = "Bereit";boolean stopAfterAction;String stopHeard="";
   private final Runnable updateDialogVisibility = () -> {
@@ -99,6 +109,7 @@ public class OverlayService extends Service {
             .addAction(new Notification.Action.Builder(null, "Beenden", close).build())
             .build());
     engine = new SpeechEngine(this);
+    try{deviceControl=new DeviceControlStore(this);}catch(Exception unavailable){deviceControl=null;}
     microphones = new MicrophoneMonitor(this, () -> inputsChanged());
     windows = (WindowManager) getSystemService(WINDOW_SERVICE);
     params =
@@ -115,7 +126,7 @@ public class OverlayService extends Service {
     render();
     windows.addView(panel, params);
     microphones.start();
-    clampSoon();main.post(spotifyUpdates);
+    clampSoon();main.post(spotifyUpdates);main.post(controlUpdates);
     engine.prepare(
         new SpeechEngine.Listener() {
           public void status(String s) {
@@ -387,7 +398,7 @@ public class OverlayService extends Service {
     showStatus(VoiceCommands.run(this, action), true);
   }
 
-  void commandStatus(CommandParser.Command command,String outcome){try{org.json.JSONObject value=new org.json.JSONObject().put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
+  void commandStatus(CommandParser.Command command,String outcome){try{org.json.JSONObject value=new org.json.JSONObject().put("event_id",java.util.UUID.randomUUID().toString()).put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
   void execute(CommandParser.Command command, String heard) {
     if(busy&&CommandParser.trainingAction(command.action)){
       if(command.action.equals("load_off")){stopAfterAction=true;stopHeard=heard;showStatus("Ausschalten angefordert · vorherige Bedienaktion wird abgeschlossen",true);}
@@ -397,6 +408,16 @@ public class OverlayService extends Service {
     if (command.action.equals("none")) {
       showStatus(CommandFeedback.format(heard, command.prompt), true);
       return;
+    }
+    if(command.action.equals("weight_set")||command.action.equals("rotate")){
+      if(busy){showStatus("Vorheriger Steuerbefehl wird noch verarbeitet · bitte kurz warten",true);return;}
+      if(deviceControl==null){showStatus("Rechner-Steuerung nicht eingerichtet · keine Änderung",true);return;}
+      busy=true;updateMic();showStatus(CommandFeedback.format(heard,"Gerätezustand wird geprüft …"),false);
+      commands.execute(()->{
+        String message;
+        try{message=deviceControl.begin(command,heard);}catch(Exception unavailable){message="Steuerverbindung oder Trainingszustand nicht bestätigt · keine Änderung";}
+        final String result=message;ui(()->{if(deviceControl.pending.isEmpty()){busy=false;updateMic();commandStatus(command,result);}showStatus(CommandFeedback.format(heard,result),!busy);});
+      });return;
     }
     if (CommandParser.trainingAction(command.action)) {
       busy = true;

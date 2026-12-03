@@ -110,6 +110,10 @@ class NativeUi:
   raise FamilyError('spotify_media_dispatch_not_confirmed')
 
 def run(db,adb,serial,key,rid):
+ from device_actions import NATIVE_UI_LOCK
+ with NATIVE_UI_LOCK:return _run(db,adb,serial,key,rid)
+
+def _run(db,adb,serial,key,rid):
  from active_profile import device
  store=FamilyStore(db);tables(store);ui=NativeUi(adb,serial);result={};ui_started=False
  try:

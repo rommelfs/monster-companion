@@ -36,6 +36,9 @@ class Reader:
 
 class MetadataClient:
     def __init__(self, stream, routing=False):
+        # Small sequential debugger RPCs otherwise suffer delayed-ACK/Nagle stalls
+        # through the local ADB TCP forward. No debugger command is added.
+        if isinstance(stream,socket.socket) and stream.family in (socket.AF_INET,socket.AF_INET6):stream.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
         self.allowed = ALLOWED | (ROUTING_READS if routing else frozenset())
         self.fields_cache = {}
         self.stream, self.sequence, self.commands = stream, 0, []

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local owner-controlled ADB worker. Only specifically owner-authorized adult requests use SIWC.
 
-No LAN listener, credential transfer to Android, model tools, training actions or automatic approval.
+No LAN listener, credential transfer to Android, model tools, training start, load activation or automatic approval.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import traceback
 from zoneinfo import ZoneInfo
@@ -151,6 +152,10 @@ def main():
     started_at=time.time();active_checked=0;active_prepared=set()
     atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
     print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
+    from device_control import run as control_run
+    control_stop=threading.Event()
+    control_thread=threading.Thread(target=control_run,args=(args.db,args.adb,args.serial,key,control_stop),name='own-device-control',daemon=True)
+    control_thread.start()
     with ThreadPoolExecutor(max_workers=2) as executor:
         try:
             while True:
@@ -224,6 +229,7 @@ def main():
                     print(json.dumps({'bridge_error':code(error)}),flush=True)
                 time.sleep(args.poll_seconds)
         finally:
+            control_stop.set();control_thread.join(timeout=3)
             atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':False,'updated_at':int(time.time())})
             store.close();lock.close()
 

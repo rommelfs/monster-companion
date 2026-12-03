@@ -101,6 +101,9 @@ def main():
       raw=instrument('monster-companion-ui-probe.apk','de.monstercompanion.uiprobe/.WeightUiProbe','context-actions')
       record('rest_skip_without_active_pause','passed' if 'Keine sichtbare Taste zum Überspringen der Trainingspause' in raw else 'unconfirmed','Read-only production selection; no training pause was created')
       record('load_off_already_off','passed' if 'Gewicht ist bereits ausgeschaltet' in raw else 'unconfirmed','Read-only idempotent-state selection; no load button clicked')
+      local('build_overlay_control_tests',[sys.executable,'scripts/build-overlay-control-tests.py'])
+      for mode in ['weights','rotation']:
+        local('overlay_'+mode+'_integration',[sys.executable,'scripts/run-overlay-control-tests.py','--serial',args.serial,'--mode',mode])
     # Own music window invokes the existing authenticated account wrapper.
     def spotify_state():
         return json.loads(run('shell','cat','/sdcard/Android/data/'+OWN+'/files/spotify-status.json'))

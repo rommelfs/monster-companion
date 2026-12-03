@@ -226,6 +226,14 @@ final class ParentStore {
     JSONObject claim=new JSONObject().put("purpose","spotify_account_prepare").put("device_id",state().getString("device_id")).put("request",new JSONObject(request.toString())).put("issued_at_epoch",now).put("expires_at_epoch",now+120);
     String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));
   }
+  JSONObject signControl(String purpose,JSONObject data,int seconds)throws Exception{
+    if(!purpose.equals("device_control_request")&&!purpose.equals("device_control_snapshot"))throw new SecurityException("Unbekannter Steuerkanal");
+    if(!paired()||seconds<1||seconds>15)throw new SecurityException("Steuerverbindung fehlt");
+    long now=System.currentTimeMillis()/1000;
+    JSONObject claim=new JSONObject().put("schema_version",1).put("purpose",purpose).put("device_id",state().getString("device_id"))
+      .put("issued_at_epoch",now).put("expires_at_epoch",now+seconds).put("data",data);
+    String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));
+  }
   JSONObject signRequest(String purpose,JSONObject request) throws Exception {
     if(pinRequired())require();
     if(!paired())throw new SecurityException("Gerät nicht gekoppelt.");

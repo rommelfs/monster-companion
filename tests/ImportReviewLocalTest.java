@@ -247,4 +247,37 @@ public class ImportReviewLocalTest {
     wrapper.observe("Owner");row.put("status","preparing");ParentStore.write(file,state.toString());wrapper.request(pid,"play_pause",true);row.put("status","blocked");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));row.put("status","completed");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));
   }
 
+  static class ControlAuth implements DeviceControlStore.Auth {
+    final String device=UUID.randomUUID().toString();
+    public String deviceId(){return device;}
+    String mac(String value)throws Exception{javax.crypto.Mac mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(new byte[32],"HmacSHA256"));return ParentStore.hex(mac.doFinal(ParentStore.bytes(value)));}
+    public JSONObject verify(JSONObject value)throws Exception{String raw=value.getString("payload");if(!ParentStore.equal(mac(raw),value.getString("mac")))throw new SecurityException();return new JSONObject(raw);}
+    public JSONObject sign(String purpose,JSONObject data,int seconds)throws Exception{long now=System.currentTimeMillis()/1000;String raw=new JSONObject().put("schema_version",1).put("purpose",purpose).put("device_id",device).put("issued_at_epoch",now).put("expires_at_epoch",now+seconds).put("data",data).toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));}
+  }
+  JSONObject controlEnvelope(DeviceControlStore c,String purpose,JSONObject data,int seconds)throws Exception{
+    return c.auth.sign(purpose,data,seconds);
+  }
+  DeviceControlStore readyControl()throws Exception{
+    android.provider.Settings.Global.putInt(activity.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,2);
+    DeviceControlStore c=new DeviceControlStore(activity,new ControlAuth());ParentStore.write(new File(c.root,"device-control-heartbeat.json"),controlEnvelope(c,"device_control_heartbeat",new JSONObject().put("ready",true).put("boot_count",2),5).toString());return c;
+  }
+  @Test public void pairedControlNeverOffersLoadActivationAndRejectsAnExpiredWorker()throws Exception{
+    DeviceControlStore c=readyControl();
+    try{c.begin(CommandParser.parse("Gewicht einschalten"),"");Assert.fail();}catch(SecurityException expected){}
+    ParentStore.write(new File(c.root,"device-control-heartbeat.json"),controlEnvelope(c,"device_control_heartbeat",new JSONObject().put("ready",true).put("boot_count",2),-1).toString());
+    Assert.assertTrue(c.begin(CommandParser.parse("Bildschirm drehen"),"").contains("nicht verbunden"));Assert.assertEquals("",c.pending);
+  }
+  @Test public void controlResultMustMatchSessionAndPendingRequestAndCannotBeReplayed()throws Exception{
+    DeviceControlStore c=readyControl();c.begin(CommandParser.parse("Bildschirm drehen"),"Bildschirm drehen");String id=c.pending;
+    c.begin(CommandParser.parse("Bildschirm drehen"),"nochmals");Assert.assertEquals(id,c.pending);
+    JSONObject row=new JSONObject().put("request_id",id).put("session_id",UUID.randomUUID().toString()).put("status","completed").put("message","geprüft");
+    ParentStore.write(new File(c.root,"device-control-status.json"),controlEnvelope(c,"device_control_status",row,5).toString());Assert.assertNull(c.result());Assert.assertEquals(id,c.pending);
+    row.put("session_id",c.session);ParentStore.write(new File(c.root,"device-control-status.json"),controlEnvelope(c,"device_control_status",row,5).toString());Assert.assertEquals("geprüft",c.result());Assert.assertEquals("",c.pending);Assert.assertNull(c.result());
+  }
+  @Test public void rotatedRequestsAreShortLivedAndProcessRestartUsesANewSession()throws Exception{
+    DeviceControlStore c=readyControl();c.begin(CommandParser.parse("Bildschirm drehen"),"");JSONObject envelope=new JSONObject(ParentStore.read(new File(c.root,"device-control-request.json")));JSONObject claim=c.auth.verify(envelope);
+    Assert.assertEquals("device_control_request",claim.getString("purpose"));Assert.assertEquals("rotate",claim.getJSONObject("data").getString("action"));Assert.assertEquals(15,claim.getLong("expires_at_epoch")-claim.getLong("issued_at_epoch"));
+    DeviceControlStore restarted=new DeviceControlStore(activity,c.auth);Assert.assertNotEquals(c.session,restarted.session);Assert.assertEquals("",restarted.pending);Assert.assertNull(restarted.result());
+  }
+
 }

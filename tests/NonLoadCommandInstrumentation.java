@@ -91,7 +91,7 @@ public final class NonLoadCommandInstrumentation extends Instrumentation {
       record("load_on","excluded","Never executed by this suite");
       try{volume();}catch(Throwable e){record("volume_up_down_restore","failed",e.getClass().getSimpleName());}
       try{music();}catch(Throwable e){record("spotify","failed",e.getClass().getSimpleName());}
-      try{screen();}catch(Throwable e){record("screen_rotate_restore","failed",e.getClass().getSimpleName());}
+      record("screen_settings_only","excluded","Legacy settings-only path; actual rotation is tested through paired OverlayService control");
       result.putString("cases",cases.toString());result.putBoolean("training_started",false);result.putBoolean("load_activated",false);finish(-1,result);
     }catch(Throwable failure){result.putString("error",failure.toString());finish(0,result);}
   }

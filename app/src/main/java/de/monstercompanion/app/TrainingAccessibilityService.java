@@ -126,7 +126,6 @@ public class TrainingAccessibilityService extends AccessibilityService {
       TrainingControls.Decision decision =
           TrainingControls.choose(
               snapshot.packageName, snapshot.page.toString(), snapshot.elements, command);
-      if(decision.index<0&&command.action.equals("weight_set"))return setVisibleWeight(command,snapshot);
       if (decision.index < 0) return decision.message;
       AccessibilityNodeInfo node = snapshot.nodes.get(decision.index);
       if (!node.refresh() || !node.isEnabled() || !node.isVisibleToUser())
@@ -149,31 +148,6 @@ public class TrainingAccessibilityService extends AccessibilityService {
     }
   }
 
-  static final class Wheel {
-    AccessibilityNodeInfo node;android.graphics.Rect bounds;Integer delta;double current;
-  }
-  Wheel wheel(Snapshot snapshot,double target){Wheel found=null;
-    for(AccessibilityNodeInfo node:snapshot.nodes){if(!node.isVisibleToUser()||!node.isEnabled()||!node.isScrollable()||!"android.widget.HorizontalScrollView".contentEquals(node.getClassName()))continue;
-      android.graphics.Rect bounds=new android.graphics.Rect();node.getBoundsInScreen(bounds);int count=node.getChildCount();if(count<5||count>64)continue;double[] values=new double[count];int[] left=new int[count],right=new int[count];boolean valid=true;
-      for(int i=0;i<count;i++){AccessibilityNodeInfo child=node.getChild(i);try{if(child==null||!child.isVisibleToUser()){valid=false;break;}String text=label(child).replace(',','.');if(!text.matches("[0-9]+(?:\\.[0-9]+)?")){valid=false;break;}values[i]=Double.parseDouble(text);android.graphics.Rect b=new android.graphics.Rect();child.getBoundsInScreen(b);left[i]=b.left;right[i]=b.right;}finally{if(child!=null)child.recycle();}}
-      if(!valid)continue;Integer delta=WeightWheelGeometry.delta(values,left,right,bounds.left,bounds.right,target);if(delta==null)continue;if(found!=null)return null;found=new Wheel();found.node=node;found.bounds=bounds;found.delta=delta;for(int i=0;i<count;i++)if(left[i]<=bounds.centerX()&&right[i]>=bounds.centerX())found.current=values[i];
-    }return found;
-  }
-  private String setVisibleWeight(CommandParser.Command command,Snapshot snapshot){
-    if(command.kilograms==null||!Double.isFinite(command.kilograms)||command.kilograms<=0||command.kilograms>110||Math.abs(command.kilograms*2-Math.rint(command.kilograms*2))>.0001)return "Zielgewicht nicht eindeutig";
-    TrainingControls.Decision idle=TrainingControls.choose(snapshot.packageName,snapshot.page.toString(),snapshot.elements,CommandParser.parse("Gewicht einschalten"));
-    if(idle.index<0)return "Gewicht nur bei eindeutig ausgeschalteter Last einstellbar · keine Änderung";
-    Wheel wheel=wheel(snapshot,command.kilograms);if(wheel==null)return "Ziel nicht eindeutig im sichtbaren kg-Wähler · bitte den Bereich am Gerät wählen";
-    if(wheel.delta==0)return "Gewicht ist bereits auf "+command.kilograms+" kg eingestellt";
-    AccessibilityNodeInfo load=snapshot.nodes.get(idle.index);if(!load.refresh()||!TrainingControls.loadLabel("load_on",label(load))||!wheel.node.refresh()||Thread.currentThread().isInterrupted()||SystemClock.uptimeMillis()>=snapshot.deadline)return "Ansicht geändert · kein Gewicht gesetzt";
-    final java.util.concurrent.CountDownLatch finished=new java.util.concurrent.CountDownLatch(1);final boolean[] moved={false};int x=wheel.bounds.centerX(),y=wheel.bounds.centerY();android.graphics.Path drag=new android.graphics.Path();drag.moveTo(x,y);drag.lineTo(x+wheel.delta,y);
-    final android.accessibilityservice.GestureDescription.StrokeDescription stroke=new android.accessibilityservice.GestureDescription.StrokeDescription(drag,0,600,false);
-    android.accessibilityservice.GestureDescription gesture=new android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build();
-    final String[] gestureState={"keine Rückmeldung"};
-    boolean sent=dispatchGesture(gesture,new GestureResultCallback(){@Override public void onCancelled(android.accessibilityservice.GestureDescription g){gestureState[0]="von Android abgebrochen";finished.countDown();}@Override public void onCompleted(android.accessibilityservice.GestureDescription g){moved[0]=true;finished.countDown();}},null);
-    try{if(!sent)return "Android hat die Gewichtsbedienung abgelehnt";if(!finished.await(1100,TimeUnit.MILLISECONDS)||!moved[0])return "Gewichtsbedienung "+gestureState[0]+" · keine Bestätigung";Thread.sleep(250);try(Snapshot after=capture()){Wheel read=wheel(after,command.kilograms);TrainingControls.Decision off=TrainingControls.choose(after.packageName,after.page.toString(),after.elements,CommandParser.parse("Gewicht einschalten"));if(!after.incomplete&&read!=null&&off.index>=0&&Math.abs(read.current-command.kilograms)<.0001)return "Gewicht auf "+command.kilograms+" kg zurückgelesen · Last bleibt aus";}}
-    catch(InterruptedException interrupted){Thread.currentThread().interrupt();}return "Zielgewicht nicht zurückgelesen · bitte Anzeige am Gerät prüfen";
-  }
   private static String call(Callable<String> action) {
     TrainingAccessibilityService service = instance;
     if (service == null) return "Bitte die Monster-Companion-Bedienungshilfe aktivieren";
@@ -189,8 +163,41 @@ public class TrainingAccessibilityService extends AccessibilityService {
   }
 
   public static String execute(CommandParser.Command command) {
+    if(command.action.equals("weight_set"))return "Gewichtssteuerung benötigt den verbundenen eigenen Rechner-Adapter";
     TrainingAccessibilityService service = instance;
     return call(() -> service.apply(command));
+  }
+
+  public static String weightState(){
+    TrainingAccessibilityService service=instance;
+    return call(()->{
+      try(Snapshot snapshot=service.capture()){
+        if(!service.getSystemService(PowerManager.class).isInteractive()||snapshot.incomplete)throw new IllegalStateException();
+        TrainingControls.Decision idle=TrainingControls.choose(snapshot.packageName,snapshot.page.toString(),snapshot.elements,CommandParser.parse("Gewicht einschalten"));
+        String page=CommandParser.normalize(snapshot.page.toString());
+        if(idle.index<0||!page.matches("(?s).*\\bkg\\b.*")||page.matches("(?s).*\\b(lb|lbs|pfund)\\b.*"))return new org.json.JSONObject().put("error","Gewicht nur bei eindeutig ausgeschalteter Last und kg-Anzeige einstellbar").toString();
+        org.json.JSONObject found=null;
+        for(AccessibilityNodeInfo node:snapshot.nodes){
+          if(!node.isVisibleToUser()||!node.isEnabled()||!node.isScrollable()||!"android.widget.HorizontalScrollView".contentEquals(node.getClassName()))continue;
+          int count=node.getChildCount();if(count<5||count>64)continue;
+          android.graphics.Rect box=new android.graphics.Rect();node.getBoundsInScreen(box);org.json.JSONArray values=new org.json.JSONArray();boolean valid=true;Double current=null;double previous=-1;int end=-1;
+          for(int i=0;i<count;i++){
+            AccessibilityNodeInfo child=node.getChild(i);
+            try{
+              if(child==null||!label(child).replace(',','.').matches("[0-9]+(?:\\.[0-9]+)?")){valid=false;break;}
+              android.graphics.Rect b=new android.graphics.Rect();child.getBoundsInScreen(b);if(!child.isVisibleToUser()||b.width()<=0||b.height()<=0)continue;
+              double value=Double.parseDouble(label(child).replace(',','.'));
+              if(!Double.isFinite(value)||value<0||value>110||b.left<box.left||b.right>box.right||b.top<box.top||b.bottom>box.bottom||end>b.left||(previous>=0&&value-previous!=.5&&value-previous!=1)){valid=false;break;}
+              if(b.left<box.centerX()&&box.centerX()<b.right){if(current!=null){valid=false;break;}current=value;}
+              values.put(new org.json.JSONArray().put(value).put(new org.json.JSONArray().put(b.left).put(b.top).put(b.right).put(b.bottom)));previous=value;end=b.right;
+            }finally{if(child!=null)child.recycle();}
+          }
+          if(!valid||values.length()<5||current==null)continue;if(found!=null)return new org.json.JSONObject().put("error","Mehrere Gewichtsregler sichtbar · keine Änderung").toString();
+          found=new org.json.JSONObject().put("package",snapshot.packageName).put("load_off",true).put("unit","kg").put("current_kg",current).put("bounds",new org.json.JSONArray().put(box.left).put(box.top).put(box.right).put(box.bottom)).put("values",values);
+        }
+        return found==null?new org.json.JSONObject().put("error","Kein eindeutiger sichtbarer kg-Wähler").toString():found.toString();
+      }catch(Exception failure){return "{\"error\":\"Trainingsansicht nicht rechtzeitig lesbar · keine Änderung\"}";}
+    });
   }
 
   public static String checkConnection() {

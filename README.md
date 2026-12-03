@@ -2,11 +2,11 @@
 
 Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschiebbares Overlay, deutsche Offline-Spracheingabe und Musiksteuerung während des Trainings.
 
-**Status: Prototyp 0.13.1.** Dauerhaftes lokales Zuhören mit Stillefilter, gezielte Spotify-Medientasten und überprüfte Verbindung der eigenen Bedienungshilfe. Die Gewichtsbedienung im sichtbaren Wähler ist noch nicht erfolgreich am Gerät bestätigt. [Details und Prüfgrenzen](docs/voice-0.13.1.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
+**Status: Prototyp 0.13.2.** Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung sind mit dem eigenen gekoppelten Rechner-Adapter verbunden und im vollständigen Overlay-Befehlspfad am Gerät bestätigt. Der neue BOYA-Sprechtest steht noch aus. [Details und Prüfgrenzen](docs/voice-0.13.2.md). Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
 ## Aktuelle Version
 
-- [Eigener Gewichtsadapter für Speediance 3.15.02](docs/weight-control-3.15.02.md): getrennt von der Overlay-APK über den vorhandenen WLAN-ADB-Zugang geprüft; kleine absolute Änderungen bei ausgeschalteter Last mit tatsächlichem Rücklesen. Keine Lastaktivierung und keine Steuerung unter Last. [Wiederholbare Befehlstestsuite](docs/command-test-suite.md) mit getrennten lokalen und ausdrücklich aktivierten Geräteprüfungen; fehlgeschlagene oder nicht ausgeführte Funktionen bleiben gekennzeichnet.
+- [Sprachsteuerung 0.13.2](docs/voice-0.13.2.md): authentifizierte, kurz gültige Geräteaufträge, frische Profilzuordnung, Gewichtsänderungen nur bei Last aus und tatsächliches Rücklesen im Overlay. Auch die 180°-Drehung mit vollständiger Rückstellung ist bestätigt. Benötigt den verbundenen eigenen Rechner; kein Root oder fremder Helfer. [Wiederholbare Testsuite](docs/command-test-suite.md) mit getrennten lokalen und ausdrücklich aktivierten Geräteprüfungen.
 
 - [Sprach- und Spotify-Korrekturen 0.13.1](docs/voice-0.13.1.md): Stille erzeugt im Nutzer-Hörtest kein „nun“ mehr; zwei gesprochene Befehle wurden nacheinander erkannt. Spotify-Wiedergabe und Pause wurden ohne manuellen Kontowechsel im Android-Wiedergabestatus zurückgelesen. Gewichtsänderungen bleiben bis zum erfolgreichen Rücklesen unbestätigt.
 

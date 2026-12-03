@@ -68,6 +68,22 @@ class ProfileCacheTests(unittest.TestCase):
                 c.command(*command)
         c.stream.sendall.assert_not_called()
 
+    def test_selected_lookup_refuses_secret_or_arbitrary_keys_before_reading(self):
+        c=object.__new__(probe.ProfileClient);c.signature=Mock()
+        for key in ['flutter.token','password','arbitrary']:
+            with self.assertRaises(ValueError):c.selected_value(b'm',key)
+        c.signature.assert_not_called()
+
+    def test_selected_bucket_walk_is_bounded_and_does_not_read_value_strings(self):
+        import struct
+        c=object.__new__(probe.ProfileClient);c.object_size=1;c.signature=Mock(return_value='Ljava/util/HashMap;');c.field=Mock(return_value=b't');c.references=Mock(return_value=[b'\x01']*8);c.object_type=Mock(return_value=b'o');c.find_field=Mock(return_value=(b'o',(b'f','L;',0)));c.map_entries=Mock(side_effect=AssertionError('Full scan forbidden'))
+        def packet(key,value,next_node):return struct.pack('>I',3)+b's'+key+b's'+value+b'L'+next_node
+        c.command=Mock(side_effect=[packet(b'k',b'v',b'\x02'),packet(b'j',b'w',b'\x00')]);c.string_value=Mock(side_effect=['unrelated','flutter.HealthUserInfo'])
+        self.assertEqual(c.selected_value(b'm','flutter.HealthUserInfo'),b'w');self.assertEqual(c.command.call_count,2);self.assertEqual(c.string_value.call_args_list[0].args,(b'k',));self.assertEqual(c.string_value.call_args_list[1].args,(b'j',));c.map_entries.assert_not_called()
+        c.command=Mock(return_value=packet(b'k',b'v',b'\x01'));c.string_value=Mock(return_value='unrelated')
+        with self.assertRaisesRegex(ValueError,'bucket limit'):c.selected_value(b'm','flutter.HealthUserInfo')
+        c.command.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

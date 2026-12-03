@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName()))));
     button(
         body,
-        "3 · Systemeinstellungen ändern (Bildschirmdrehung)",
+        "3 · Lokale Dreheinstellungen erlauben (optional)",
         () ->
             startActivity(
                 new Intent(
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         });
     TextView help = new TextView(this);
     help.setText(
-        "\nBefehle\n„Spotify öffnen“ · „Musik abspielen“ · „Musik pausieren“ · „Weiter“ · „Zurück“ · „Lauter“ · „Leiser“ · „Bildschirm drehen“ · „Pause überspringen“ · „Gewicht einschalten“ · „Gewicht ausschalten“ · „Gewicht auf zehn Kilo“\n\nTrainingsbefehle benötigen die Monster-Companion-Bedienungshilfe und passende sichtbare Speediance-Bedienelemente. Gewichte als eindeutiges Ziel in Kilo nennen; unklare Zahlen werden nicht geraten. Gewichtsänderungen unter Last sind noch nicht verfügbar. „Weiter mit dem Training“ überspringt nur eine eindeutig erkennbare Trainingspause.\n\nBildschirm drehen benötigt einmalig „Systemeinstellungen ändern“. Erneutes Drehen stellt die vorherige Dreheinstellung wieder her.\n\nMusiktasten steuern den aktiven Android-Player. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Mikrofon und Details findest du unter den drei Punkten. Der kleine Griff verschiebt die Leiste; das Minus minimiert sie.\n\nMikrofonquelle im Overlay: USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset. Für Stereo während der Eingabe ein separates USB-Mikrofon verwenden. Das AirPods-Mikrofon schaltet die Musik vorübergehend in Telefoniequalität. Ein nicht erkanntes USB-Mikrofon führt zu einer Fehlermeldung; die App wechselt nicht unbemerkt auf einen anderen Eingang.");
+        "\nBefehle\n„Spotify öffnen“ · „Musik abspielen“ · „Musik pausieren“ · „Weiter“ · „Zurück“ · „Lauter“ · „Leiser“ · „Bildschirm drehen“ · „Pause überspringen“ · „Gewicht einschalten“ · „Gewicht ausschalten“ · „Gewicht auf zehn Kilo“\n\nTrainingsbefehle benötigen die Monster-Companion-Bedienungshilfe und passende sichtbare Speediance-Bedienelemente. Gewichte als eindeutiges Ziel in Kilo nennen; unklare Zahlen werden nicht geraten. Gewichte lassen sich nur bei ausgeschalteter Last und sichtbarem Ziel ändern. „Weiter mit dem Training“ überspringt nur eine eindeutig erkennbare Trainingspause.\n\nGewichtsbefehle und Bildschirmdrehung benötigen deinen verbundenen Rechner. Ohne diese Verbindung erfolgt keine Änderung. Erneutes Drehen stellt die vorherigen Dreheinstellungen wieder her.\n\nMusiktasten steuern Spotify. Spotify muss zunächst angemeldet sein und einmal Musik abspielen. Mikrofon und Details findest du unter den drei Punkten. Der kleine Griff verschiebt die Leiste; das Minus minimiert sie.\n\nMikrofonquelle im Overlay: USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset. Für Stereo während der Eingabe ein separates USB-Mikrofon verwenden. Das AirPods-Mikrofon schaltet die Musik vorübergehend in Telefoniequalität. Ein nicht erkanntes USB-Mikrofon führt zu einer Fehlermeldung; die App wechselt nicht unbemerkt auf einen anderen Eingang.");
     help.setTextSize(16);
     help.setTextColor(Color.LTGRAY);
     body.addView(help);
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
                   : "noch nicht erlaubt")
               + " · Overlay: "
               + (Settings.canDrawOverlays(this) ? "erlaubt" : "noch nicht erlaubt")
-              + " · Bildschirmdrehung: "
+              + " · Lokale Dreheinstellung: "
               + (Settings.System.canWrite(this) ? "erlaubt" : "noch nicht erlaubt"));
   }
 }

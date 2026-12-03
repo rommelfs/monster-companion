@@ -1,5 +1,7 @@
 # Wiederholbare Befehlstests ohne Lastaktivierung
 
+**Update 0.13.2:** Die neue [gekoppelte Overlay-Steuerung](voice-0.13.2.md) besteht Gewichtsänderungen samt Rücklesen und die tatsächliche Drehung 0°→180°→0°. Die frühere 0.13.1-Drehblockade ist damit für den neuen Overlay-Pfad behoben. Die Suite prüft Gewicht und Drehung jetzt zusätzlich über separate dekodierte Sprachsegmente durch den produktiven Overlay-Dispatcher. Der historische, reine `Settings.System`-Drehtest wird ausdrücklich ausgelassen und nicht als Beleg für den neuen Pfad verwendet. Ein echter neuer BOYA-Sprechtest steht aus.
+
 ## Bedienung
 
 Nur lokale Prüfungen, ohne Gerätezugriff:
@@ -55,6 +57,6 @@ Die erste Spotify-Kontoprüfung blieb unbestätigt. Dabei wurde ein echter Rück
 
 Rohberichte und Protokolle liegen ausschließlich im ignorierten Verzeichnis `diagnostics/command-suite/`. `passed`, `failed`, `unconfirmed`, `not_run` und `excluded` bleiben unterscheidbar. Ein fehlgeschlagener oder nicht ausgeführter Test wird nicht als bestandene Funktion zusammengefasst.
 
-Der Prozess liefert bei fehlgeschlagenen Funktionen Exitcode 1, bei unbestätigten oder nicht ausgeführten angeforderten Fällen Exitcode 2. Die ausdrücklich ausgelassene Gewichtsgruppe einer Kontroll-Nachprüfung und die unveränderliche Lastaktivierungs-Sperre zählen nicht als Fehler. Der aktuelle vollständige Gerätebefund bleibt wegen der ausgebliebenen Bildschirmdrehung rot.
+Der Prozess liefert bei fehlgeschlagenen Funktionen Exitcode 1, bei unbestätigten oder nicht ausgeführten angeforderten Fällen Exitcode 2. Die ausdrücklich ausgelassene Gewichtsgruppe einer Kontroll-Nachprüfung und die unveränderliche Lastaktivierungs-Sperre zählen nicht als Fehler. Der damalige 0.13.1-Gerätebefund blieb wegen der ausgebliebenen Bildschirmdrehung rot; die beiden neuen 0.13.2-Overlay-Integrationstests bestehen.
 
 Die Text-/Dispatcherprüfungen sind kein neuer Ende-zu-Ende-Hörtest über BOYA. Die zuvor vom Nutzer bestätigten zwei aufeinanderfolgenden gesprochenen Musikbefehle und die ruhige Anzeige bei Stille bleiben ein separater Nachweis. Es wurden weder echtes Training, Lastaktivierung, Kalenderübernahme noch Familienfreigaben durch diese Suite ausgelöst.

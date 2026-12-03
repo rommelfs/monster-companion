@@ -5,5 +5,4 @@
     android:notificationTimeout="200"
     android:packageNames="com.speediance.faraday,com.spotify.music"
     android:canRetrieveWindowContent="true"
-    android:canPerformGestures="true"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows" />

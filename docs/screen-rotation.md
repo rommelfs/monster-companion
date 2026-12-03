@@ -1,5 +1,7 @@
 # Bildschirm drehen – Overlay 0.1.2
 
+**Aktueller Stand 0.13.2 / Speediance 3.15.02:** Der hier historisch beschriebene reine Systemeinstellungs-Weg drehte das aktuelle Display nicht mehr. Die [neue gekoppelte Overlay-Steuerung](voice-0.13.2.md) verwendet die geprüfte rootfreie Android-Displaysteuerung über den eigenen Rechner; 0°→180°→0° und vollständige Rückstellung sind bestätigt. Die folgenden Belege betreffen den früheren Build.
+
 Der lokale Sprachbefehl **„Bildschirm drehen“** ist implementiert. Er dreht zwischen normalem und um 180° gedrehtem Hochformat. Beim zweiten Aufruf werden die vor dem ersten Aufruf gespeicherten Einstellungen für automatische Drehung und Benutzerausrichtung wiederhergestellt. Die Wiederherstellungsdaten bleiben auch über einen Prozessneustart erhalten. Wurde die Ausrichtung zwischenzeitlich extern geändert, wird der aktuelle Zustand als neuer Ausgangspunkt verwendet.
 
 ## Einrichtung und Verhalten

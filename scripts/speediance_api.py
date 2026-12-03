@@ -624,15 +624,11 @@ def _load_device_sessions_locked(adb, serial):
                 for file_id, preferences in client.map_entries(files):
                     if Path(client.string_value(client.field(file_id, 'path'))).name != 'FlutterSharedPreferences.xml':
                         continue
-                    for key_id, value_id in client.map_entries(client.field(preferences, 'mMap')):
-                        key = client.string_value(key_id)
-                        if key not in ('flutter.users', 'flutter.HealthUserInfo'):
-                            continue
-                        value = json.loads(client.string_value(value_id, 262144))
-                        if key == 'flutter.users':
-                            profiles = value
-                        else:
-                            active = value.get('appUserId')
+                    native_map=client.field(preferences,'mMap')
+                    profiles=json.loads(client.string_value(client.selected_value(native_map,'flutter.users'),262144))
+                    active=json.loads(client.string_value(client.selected_value(native_map,'flutter.HealthUserInfo'),262144)).get('appUserId')
+                    break
+                if profiles is not None and active is not None:break
             if not isinstance(profiles, list) or not 1 <= len(profiles) <= 16:
                 raise ApiReadError('Unsupported cached session list')
             sessions = [AccountSession(item.get('serverType'), item.get('appUserId'), item.get('token')) for item in profiles]

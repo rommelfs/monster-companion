@@ -105,6 +105,35 @@ class ProfileClient(base_probe.MetadataClient):
                 key, value, node = [self.reference_value(data) for _ in range(3)]
                 yield key, value
 
+    def selected_value(self, object_id, name):
+        """Lookup a fixed allowed preference key, without scanning unrelated keys.
+
+        HashMap's String hash selects one bounded bucket. Each lookup follows
+        the current preferences map; no process/object reference is cached.
+        """
+        if name not in PROFILE_KEYS|CONFIG_KEYS:raise ValueError('Preference key is not permitted')
+        signature=self.signature(object_id)
+        if signature=='Landroid/util/ArrayMap;':
+            for key,value in self.map_entries(object_id):
+                if self.string_value(key)==name:return value
+            raise ValueError('Selected preference missing')
+        if signature not in {'Ljava/util/HashMap;','Ljava/util/LinkedHashMap;'}:raise ValueError('Unsupported preference map')
+        table=self.field(object_id,'table');refs=self.references(table)
+        if not refs or len(refs)&(len(refs)-1):raise ValueError('Unexpected map capacity')
+        h=0;encoded=name.encode('utf-16-be')
+        for i in range(0,len(encoded),2):h=(31*h+int.from_bytes(encoded[i:i+2],'big'))&0xffffffff
+        node=refs[(h^(h>>16))&(len(refs)-1)];seen=set();fields=None
+        while any(node):
+            if node in seen or len(seen)>=32:raise ValueError('Selected preference bucket limit')
+            seen.add(node)
+            if fields is None:
+                owner=self.object_type(node);fields=[self.find_field(owner,key)[1][0] for key in ('key','value','next')]
+            data=base_probe.Reader(self.command(9,2,node+struct.pack('>I',3)+b''.join(fields)))
+            if data.uint()!=3:raise ValueError('Unexpected selected preference reply')
+            key,value,node=[self.reference_value(data) for _ in range(3)]
+            if self.string_value(key)==name:return value
+        raise ValueError('Selected preference missing')
+
     def config_value(self, object_id):
         signature = self.signature(object_id)
         if signature == 'Ljava/lang/String;':
