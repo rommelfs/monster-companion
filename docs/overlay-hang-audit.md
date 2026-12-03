@@ -35,3 +35,7 @@ Vor dem erneuten Overlay-Start zuerst Input-Geräte/USB, Fensterfokus, Prozess-/
 ## Lokale Prüfung
 
 Der zugehörige [Prüfbeleg](overlay-hang-audit-validation.json) nennt den endgültigen Teststand. Die Tests verwenden künstliche Profile und Android-13-Robolectric. Sie prüfen echte Widgets/Dateipfade, Pause/Resume/Schließen sowie die begrenzte Bedienungshilfe-Warteschlange und verworfene Timeout-Aufgaben. USB-Treiber, native Vosk-Aufnahme und Langzeitstabilität sind damit nicht am echten Gym Monster getestet.
+
+## Nachfolgender Gerätetest
+
+Nach Wiedererreichbarkeit wurden die Logs vor dem Update gesichert und 0.11.1 installiert. Der aktuelle Stand und die wichtige Trennung zwischen ADB-Touch und fehlendem physischem Touchscreen stehen im [Geräteprüfbericht](device-validation-0.11.1.md).

@@ -23,5 +23,6 @@
   "native_audio_driver_tested": false,
   "long_running_device_tested": false,
   "local_bridge_stop_requested": true,
-  "training_started": false
+  "training_started": false,
+  "subsequent_device_validation": "device-validation-0.11.1.json"
 }
