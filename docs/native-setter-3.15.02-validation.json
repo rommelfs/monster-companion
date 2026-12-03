@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "scope": "Read-only runtime capability investigation; no native weight invocation",
+  "exact_build": {
+    "speediance_version": "3.15.02",
+    "installed_library_sha256": "233d8d31dee7fc475dd0c449eeec84ca5d3ae43b94f08565f6a87d0c84e453d8",
+    "analysis_library_sha256": "233d8d31dee7fc475dd0c449eeec84ca5d3ae43b94f08565f6a87d0c84e453d8",
+    "exact_match": true
+  },
+  "modern_voice_routing": {
+    "activity_found": true,
+    "engine_present": true,
+    "modern_plugin_found": true,
+    "method_channel_present": true,
+    "event_channel_present": true,
+    "event_sink_connected": false,
+    "controller_present": true,
+    "runtime_present": false,
+    "runtime_binding_present": false
+  },
+  "metadata_probe": {
+    "elapsed_ms": 4167,
+    "commands_sent": 298,
+    "app_method_invocations": false,
+    "thread_suspensions": false,
+    "field_reads": true,
+    "field_writes": false
+  },
+  "own_agent": {
+    "source": "tests/native/agent_probe.c",
+    "sha256": "0e677764ab3efaa6d8d010d06195d597a81b52733a18fe3b612b1e4674cc1d22",
+    "caller_uid": 2000,
+    "target_uid": 1000,
+    "loaded": true,
+    "jni_status": 0,
+    "jvmti_status": -3,
+    "library_presence": {
+      "libapp": true,
+      "libflutter": true
+    },
+    "attach_dispatch_ms": 78,
+    "weight_latency_measured": false,
+    "process_unchanged": true,
+    "temporary_file_removed": true,
+    "hooks_or_background_threads": false,
+    "before_kg": 20.0,
+    "after_kg": 20.0,
+    "before_load_off": true,
+    "after_load_off": true
+  },
+  "weight_command_sent": false,
+  "load_command_sent": false,
+  "training_started": false,
+  "root_invoked": false,
+  "firmware_modified": false,
+  "production_overlay_modified": false,
+  "native_setter_executed": false,
+  "target_6_to_34_in_500ms_verified": false,
+  "tests": {
+    "read_only_jdwp_cases": 7,
+    "passed": true,
+    "native_probe_build": "passed"
+  }
+}

@@ -230,6 +230,45 @@ class MetadataClient:
                 node = self.field(node, 'next')
         return dict(activity_found=True, engine_present=True, voice_plugin_found=False)
 
+    def inspect_modern_voice_routing(self):
+        """3.15.02 bridge presence only; never read event/credential payloads."""
+        thread = self.static_reference('Landroid/app/ActivityThread;', 'sCurrentActivityThread')
+        records = self.references(self.field(self.field(thread, 'mActivities'), 'mArray'))
+        activity = None
+        for record in records:
+            if any(record) and self.signature(record) == 'Landroid/app/ActivityThread$ActivityClientRecord;':
+                candidate = self.field(record, 'activity')
+                if any(candidate) and self.signature(candidate) == 'Lcom/speediance/faraday/MainActivity;':
+                    activity = candidate
+                    break
+        if activity is None:
+            return dict(activity_found=False)
+        engine = self.field(activity, 'lastEngine')
+        if not any(engine):
+            return dict(activity_found=True, engine_present=False)
+        table = self.field(self.field(self.field(engine, 'pluginRegistry'), 'plugins'), 'table')
+        seen = set()
+        for bucket in self.references(table):
+            node = bucket
+            while any(node):
+                if node in seen or len(seen) >= 128:
+                    raise ValueError('Repeated or oversized plugin map')
+                seen.add(node)
+                plugin = self.field(node, 'value')
+                if any(plugin) and self.signature(plugin) == 'Lcom/speediance/speediance_voice/SpeedianceVoicePlugin;':
+                    emitter = self.field(plugin, 'eventEmitter')
+                    controller = self.field(plugin, 'controller')
+                    return dict(activity_found=True, engine_present=True,
+                                modern_plugin_found=True,
+                                method_channel_present=any(self.field(plugin, 'methodChannel')),
+                                event_channel_present=any(self.field(plugin, 'eventChannel')),
+                                event_sink_connected=bool(any(emitter) and any(self.field(emitter, 'sink'))),
+                                controller_present=any(controller),
+                                runtime_present=bool(any(controller) and any(self.field(controller, 'runtime'))),
+                                runtime_binding_present=bool(any(controller) and any(self.field(controller, 'binding'))))
+                node = self.field(node, 'next')
+        return dict(activity_found=True, engine_present=True, modern_plugin_found=False)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -237,6 +276,8 @@ def main():
     parser.add_argument('--adb', default='adb')
     parser.add_argument('--inspect-routing', action='store_true',
                         help='Also follow bounded framework/plugin object references, without invoking methods')
+    parser.add_argument('--inspect-modern-routing', action='store_true',
+                        help='Read presence of the 3.15.02 voice bridge, never its events or credentials')
     args = parser.parse_args()
     base = [args.adb, '-s', args.serial]
 
@@ -255,7 +296,7 @@ def main():
     try:
         with socket.create_connection(('127.0.0.1', int(port)), timeout=3) as stream:
             stream.settimeout(3)
-            client = MetadataClient(stream, routing=args.inspect_routing)
+            client = MetadataClient(stream, routing=args.inspect_routing or args.inspect_modern_routing)
             report = dict(adb_uid=2000, root_enabled_by_probe=False, vm=client.version(), classes=[
                 client.inspect('Lcom/speediance/faraday/MainActivity;'),
                 client.inspect('Lcom/speediance/voice_assistant_plugin/VoiceAssistantPlugin;'),
@@ -265,6 +306,9 @@ def main():
                 field_reads=False, field_writes=False)
             if args.inspect_routing:
                 report['routing'] = client.inspect_voice_routing()
+                report['field_reads'] = True
+            if args.inspect_modern_routing:
+                report['modern_routing'] = client.inspect_modern_voice_routing()
                 report['field_reads'] = True
             print(json.dumps(report, ensure_ascii=False, indent=2))
     finally:

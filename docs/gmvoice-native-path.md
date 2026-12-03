@@ -7,6 +7,11 @@ Es wurden keine fremden Binaries, Offsettabellen oder Implementierungen in
 die Produktions-App übernommen. Rohdateien und Disassemblierungen bleiben
 privat unter `diagnostics/gmvoice-analysis/`.
 
+**Nachfolgende eigene Untersuchung:** Ein eigener rein diagnostischer nativer
+Agent wurde auf unserem Gerät inzwischen ohne Root im Speediance-Prozess
+ausgeführt. Das ist ein neuer Zugang, noch kein implementierter Gewichtssollwert-
+Aufruf. Details und Grenzen: [nativer Setzweg 3.15.02](native-setter-3.15.02.md).
+
 ## Zwei unterschiedliche Wege
 
 ### Direkter nativer Weg

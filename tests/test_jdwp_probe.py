@@ -45,6 +45,48 @@ class FakeVM:
 
 
 class MetadataSafetyTests(unittest.TestCase):
+    def modern_graph(self, cycle=False, connected=False):
+        # A registered channel alone must not be reported as a working runtime.
+        client = object.__new__(probe.MetadataClient)
+        null = b'\0'
+        values = {('thread', 'mActivities'): b'activities',
+                  ('activities', 'mArray'): b'records',
+                  ('record', 'activity'): b'activity',
+                  ('activity', 'lastEngine'): b'engine',
+                  ('engine', 'pluginRegistry'): b'registry',
+                  ('registry', 'plugins'): b'plugins',
+                  ('plugins', 'table'): b'buckets',
+                  ('node', 'value'): b'plugin',
+                  ('node', 'next'): b'node' if cycle else null,
+                  ('plugin', 'eventEmitter'): b'emitter',
+                  ('plugin', 'controller'): b'controller',
+                  ('plugin', 'methodChannel'): b'method',
+                  ('plugin', 'eventChannel'): b'events',
+                  ('emitter', 'sink'): b'sink' if connected else null,
+                  ('controller', 'runtime'): b'runtime' if connected else null,
+                  ('controller', 'binding'): b'binding' if connected else null}
+        signatures = {b'record': 'Landroid/app/ActivityThread$ActivityClientRecord;',
+                      b'activity': 'Lcom/speediance/faraday/MainActivity;',
+                      b'plugin': 'Lother/Plugin;' if cycle else
+                      'Lcom/speediance/speediance_voice/SpeedianceVoicePlugin;'}
+        client.static_reference = lambda *args: b'thread'
+        client.field = lambda obj, name: values[(obj.decode(), name)]
+        client.references = lambda obj: [b'record'] if obj == b'records' else [b'node']
+        client.signature = signatures.__getitem__
+        return client
+
+    def test_registered_modern_channels_do_not_imply_connected_runtime(self):
+        result = self.modern_graph().inspect_modern_voice_routing()
+        self.assertTrue(result['modern_plugin_found'])
+        self.assertTrue(result['method_channel_present'])
+        for key in ('event_sink_connected', 'runtime_present', 'runtime_binding_present'):
+            self.assertFalse(result[key])
+            self.assertTrue(self.modern_graph(connected=True).inspect_modern_voice_routing()[key])
+
+    def test_modern_routing_rejects_plugin_map_cycle(self):
+        with self.assertRaisesRegex(ValueError, 'Repeated or oversized'):
+            self.modern_graph(cycle=True).inspect_modern_voice_routing()
+
     def test_fragmented_protocol_and_missing_class(self):
         vm = FakeVM()
         client = probe.MetadataClient(vm)

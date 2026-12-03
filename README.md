@@ -101,6 +101,7 @@ Gewichtssteuerung unter Last bleibt eine zentrale, vorerst zurückgestellte offe
 ## Weitere Dokumentation
 
 - [Neustartprüfung und 0.14.1: lokaler Zugang bleibt erhalten, korrigierte Drehrückstellung auf der Startseite](docs/local-adapter-reboot.md)
+- [Nativer Setzweg 3.15.02: eigener Diagnose-Agent ohne Root nachgewiesen, 500-ms-Gewichtssteuerung noch offen](docs/native-setter-3.15.02.md)
 
 - [Adapter direkt auf dem Gerät: rootfreier lokaler Zugang und Drehung ohne Rechner nachgewiesen](docs/local-device-adapter.md)
 
