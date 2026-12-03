@@ -17,7 +17,7 @@ import java.util.TreeMap;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
-/** Experimental exact-build bridge loaded only by the opt-in native agent.
+/** Exact-build bridge loaded by the bundled local native agent.
  * One fixed Flutter scroll action; no load, training, tap or gesture action. */
 public final class NativeWeightBridge {
   private static final int SCROLL_TO_OFFSET = 1 << 23;

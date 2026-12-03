@@ -38,7 +38,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
     if(receipt!=null)check.put("at_epoch",receipt.optLong("at_epoch"));
     if(command.action.equals("weight_set")){
       JSONObject nativeState=new JSONObject(TrainingAccessibilityService.weightState());check.put("native_kg",nativeState.optDouble("current_kg",-1)).put("load_off",nativeState.optBoolean("load_off"));success=success&&nativeState.optBoolean("load_off")&&nativeState.optDouble("current_kg",-1)==command.kilograms;
-      try{JSONObject record=new JSONObject(ParentStore.read(new File(getTargetContext().getFilesDir(),"local-control-last.json")));check.put("confirmed_steps",record.optJSONArray("confirmed_steps"));}catch(Exception ignored){}
+      try{JSONObject record=new JSONObject(ParentStore.read(new File(getTargetContext().getFilesDir(),"local-control-last.json")));check.put("native_result",record.optJSONObject("native_result"));}catch(Exception ignored){}
     }else check.put("display_rotation",((android.view.WindowManager)getTargetContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRotation());
     check.put("passed",success).put("elapsed_ms",SystemClock.elapsedRealtime()-began);results.put(check);
     return success;
@@ -51,7 +51,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         state.put("voice_enabled",c.getSharedPreferences("overlay",0).getBoolean("voice_enabled",true)).put("autostart",BootStart.enabled(c)).put("input",c.getSharedPreferences("overlay",0).getInt("input",0)).put("microphone_permission",new MicrophoneMonitor(c,()->{}).permitted()).put("usb_audio_available",new MicrophoneMonitor(c,()->{}).find(SpeechEngine.INPUT_USB)!=null);
         result.putString("display_state",state.toString());finish(-1,result);return;
       }
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("weight_reject")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
@@ -110,6 +110,17 @@ public final class OverlayControlInstrumentation extends Instrumentation {
             &&record.optInt("boot_count",-1)==android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-2);
         check.put("action","weight_guard").put("passed",blocked).put("native_profile_verified_before_guard",blocked).put("weight_input_blocked",blocked);
         check.remove("load_off");check.put("load_state","not_confirmed");
+      }else if(mode.equals("weight_reject")){
+        JSONObject before=new JSONObject(TrainingAccessibilityService.weightState());double initial=before.getDouble("current_kg");
+        if(!before.optBoolean("load_off"))throw new SecurityException("OFF required");
+        double target=Double.parseDouble(restoreKg);LocalControlRules.kg(target);
+        submit("Gewicht auf "+target+" Kilo");
+        JSONObject record=new JSONObject(ParentStore.read(new File(c.getFilesDir(),"local-control-last.json")));
+        JSONObject nativeReply=record.optJSONObject("native_result"),after=new JSONObject(TrainingAccessibilityService.weightState());
+        JSONObject check=results.getJSONObject(results.length()-1);
+        check.put("expected_rejection",true).put("passed","blocked".equals(record.optString("status"))&&nativeReply!=null&&
+            LocalNativeWeight.rejected(nativeReply)&&"target_index_ambiguous".equals(nativeReply.optString("reason"))&&
+            after.optBoolean("load_off")&&after.optDouble("current_kg",-1)==initial);
       }else if(mode.equals("single_weight")){
         double target=Double.parseDouble(restoreKg);LocalControlRules.kg(target);
         submit("Gewicht auf "+target+" Kilo");

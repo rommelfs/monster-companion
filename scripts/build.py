@@ -76,12 +76,15 @@ def main():
     dex = CACHE / 'dex'
     dex.mkdir(exist_ok=True)
     run(JAVA11 / 'bin/java', '-cp', CACHE / 'r8.jar', 'com.android.tools.r8.D8', '--min-api', '26', '--lib', android, '--output', dex, CACHE / 'app.jar', *jars)
+    run(sys.executable, ROOT/'scripts/build-native-agent-probe.py', '--ndk',
+        os.environ.get('ANDROID_NDK_ROOT', str(SDK/'ndk-bundle')), '--probe', 'weight')
     unsigned = CACHE / 'unsigned.apk'
     if unsigned.exists():
         unsigned.unlink()
     run(BT / 'aapt', 'package', '-f', '-M', ROOT / 'app/src/main/AndroidManifest.xml', '-I', android, '-S', ROOT / 'app/src/main/res', '-A', assets, '-F', unsigned)
     with zipfile.ZipFile(unsigned, 'a', compression=zipfile.ZIP_DEFLATED) as z:
         z.write(dex / 'classes.dex', 'classes.dex')
+        z.write(OUT/'monster-companion-semantic-weight.so', 'lib/arm64-v8a/libmonster_weight_bridge.so')
         for name in ('vosk', 'jna'):
             for so in (CACHE / name / 'jni/arm64-v8a').glob('*.so'):
                 z.write(so, 'lib/arm64-v8a/' + so.name)

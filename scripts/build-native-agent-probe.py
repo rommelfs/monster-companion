@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build opt-in native probes or the guarded weight test bridge; no device access."""
+"""Build opt-in probes or the bundled guarded weight bridge; no device access."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -15,13 +15,13 @@ def main():
     args = parser.parse_args()
     ndk = args.ndk.resolve()
     candidates = sorted(ndk.glob('toolchains/llvm/prebuilt/*/bin/aarch64-linux-android26-clang'))
-    flags = []
+    flags = ['-I'+str(ROOT/'app/src/main/native')]
     if not candidates:
         candidates = sorted(ndk.glob('toolchains/aarch64-linux-android-4.9/prebuilt/*/bin/aarch64-linux-android-gcc'))
         sysroot = ndk / 'platforms/android-24/arch-arm64'
         if not sysroot.is_dir():
             parser.error('No supported ARM64 Android compiler/sysroot found')
-        flags = ['--sysroot=' + str(sysroot)]
+        flags += ['--sysroot=' + str(sysroot)]
     if len(candidates) != 1:
         parser.error('Expected exactly one supported ARM64 Android compiler')
     source = {'basic':'agent_probe.c','dart':'agent_dart_probe.c','weight':'agent_semantic_weight.c'}[args.probe]
@@ -31,10 +31,10 @@ def main():
         work=ROOT/'.build-cache/native-weight-bridge';classes=work/'classes';classes.mkdir(parents=True,exist_ok=True)
         unit=work/'tests';unit.mkdir(exist_ok=True)
         app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-d',unit,
-                ROOT/'tests/native/NativeWeightChecks.java',ROOT/'tests/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightGeometryTest.java')
+                ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightGeometryTest.java')
         app.run(app.JAVA/'bin/java','-cp',unit,'de.monstercompanion.nativebridge.NativeWeightGeometryTest')
         app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-classpath',app.CACHE/'android.jar',
-                '-d',classes,ROOT/'tests/native/NativeWeightChecks.java',ROOT/'tests/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightBridge.java')
+                '-d',classes,ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'app/src/main/native/NativeWeightBridge.java')
         app.run(app.JAVA/'bin/jar','cf',work/'bridge.jar','-C',classes,'.')
         app.run(app.JAVA11/'bin/java','-cp',app.CACHE/'r8.jar','com.android.tools.r8.D8',
                 '--min-api','26','--lib',app.CACHE/'android.jar','--output',work,work/'bridge.jar')
@@ -49,9 +49,9 @@ def main():
     subprocess.run([str(candidates[0]), *flags, '-std=gnu11', '-shared', '-fPIC', '-O2',
                     '-Wall', '-Wextra', '-Werror', '-Wl,-z,relro,-z,now',
                     '-Wl,-soname,' + output.name,
-                    str(ROOT / 'tests/native' / source), '-o', str(output),
+                    str(ROOT / ('app/src/main/native' if args.probe == 'weight' else 'tests/native') / source), '-o', str(output),
                     '-llog', '-ldl'], check=True)
-    print('Built opt-in native test artifact (not part of overlay APK):', output)
+    print('Built native artifact:', output)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-/* Opt-in guarded Flutter absolute-scroll bridge; no raw Dart/motor calls. */
+/* Guarded Flutter absolute-scroll bridge; no raw Dart/motor calls. */
 #define _GNU_SOURCE
 #include <jni.h>
 #include <android/log.h>

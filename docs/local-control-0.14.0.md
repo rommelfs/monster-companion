@@ -3,6 +3,8 @@
 Nachfolgende Prüfung mit vollständigen Android-Neustarts und Korrektur der
 Drehrückstellung in 0.14.1: [Neustartprüfung](local-adapter-reboot.md).
 
+Nachfolger für Gewichtsbefehle: [0.16.0 mit gebündeltem nativem Setzadapter](native-voice-0.16.0.md). Der unten beschriebene Wischweg wird damit ersetzt; die Drehungslogik bleibt bestehen.
+
 ## Verhalten
 
 `Gewicht auf zwölf Kilo` und `Bildschirm drehen` werden im Overlay direkt

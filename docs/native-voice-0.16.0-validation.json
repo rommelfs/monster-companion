@@ -1,0 +1,130 @@
+{
+  "version": "0.16.0",
+  "date": "2026-12-04",
+  "speediance_version": "3.15.02",
+  "scope": "Decoded German speech through production OverlayService; not an acoustic BOYA test",
+  "training_started": false,
+  "load_activated": false,
+  "adapter_unit_tests": 33,
+  "native_grid_and_scene_checks": 27,
+  "cases": [
+    {
+      "target_kg": 34,
+      "native_kg": 34,
+      "load_off": true,
+      "passed": true,
+      "elapsed_ms": 1537,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 20,
+        "target_kg": 34,
+        "after_kg": 34,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 46,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 2240,
+        "dispatch_to_result_ms": 243
+      },
+      "external_adb_disconnected": true
+    },
+    {
+      "target_kg": 8,
+      "native_kg": 20,
+      "load_off": true,
+      "passed": true,
+      "elapsed_ms": 1028,
+      "expected_rejection": true,
+      "native_result": {
+        "phase": "rejected",
+        "before_kg": 20,
+        "target_kg": 8,
+        "load_off": false,
+        "action_issued": false,
+        "elapsed_ms": 15,
+        "reason": "target_index_ambiguous",
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "dispatch_to_result_ms": 142
+      },
+      "external_adb_disconnected": true
+    },
+    {
+      "target_kg": 20,
+      "native_kg": 20,
+      "load_off": true,
+      "passed": true,
+      "elapsed_ms": 1530,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 34,
+        "target_kg": 20,
+        "after_kg": 20,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 47,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 1194.6666666666667,
+        "dispatch_to_result_ms": 247
+      },
+      "external_adb_disconnected": true
+    },
+    {
+      "target_kg": 19,
+      "native_kg": 19,
+      "load_off": true,
+      "passed": true,
+      "elapsed_ms": 1530,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 20,
+        "target_kg": 19,
+        "after_kg": 19,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 41,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 1120,
+        "dispatch_to_result_ms": 247
+      },
+      "external_adb_disconnected": true
+    },
+    {
+      "target_kg": 20,
+      "native_kg": 20,
+      "load_off": true,
+      "passed": true,
+      "elapsed_ms": 1530,
+      "native_result": {
+        "phase": "confirmed",
+        "before_kg": 19,
+        "target_kg": 20,
+        "after_kg": 20,
+        "load_off": true,
+        "action_issued": true,
+        "elapsed_ms": 45,
+        "native_min_kg": 7,
+        "native_max_kg": 100,
+        "target_scroll_offset": 1194.6666666666667,
+        "dispatch_to_result_ms": 259
+      },
+      "external_adb_disconnected": true
+    }
+  ],
+  "apk_sha256": "f9c41594b3f8128d711e92d796fe153702d65f5379005ffac7675e1ccab2e1f8",
+  "native_agent_sha256": "72b4392c768aa8e90fb837d5dcf36a4f49c32d8eba760e885fa5d802f7c6ee98",
+  "integration_issue_fixed": {
+    "first_attempt_changed_weight": false,
+    "cause": "ART splits agent paths on equals sign present in Android APK installation paths",
+    "resolution": "Stage own bundled bytes locally at SHA256 filename and verify checksum before attach"
+  },
+  "latency_limit": "500 ms met for dispatch-to-native-result, not for complete decoded speech command with outer guards (about 1.5 s). Acoustic recognition excluded.",
+  "final_state": {
+    "current_kg": 20,
+    "load_off": true,
+    "planning_helper_restored": true
+  }
+}

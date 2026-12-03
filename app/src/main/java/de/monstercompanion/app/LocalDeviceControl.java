@@ -33,19 +33,31 @@ class LocalDeviceControl {
     if(!parameters.equals("--check")&&!parameters.matches("[0-9]{1,4} [0-9]{1,4} [0-9]{1,4}"))throw new SecurityException("Eingabe nicht erlaubt");
     return LocalAdb.shell("env CLASSPATH="+path+" app_process /system/bin de.monstercompanion.shell.ShellWeightDrag "+parameters);
   }
+  String nativeAgent()throws Exception{return LocalNativeWeight.agent(context);}
+  String nativePid()throws Exception{return LocalNativeWeight.pid();}
+  JSONObject nativeSet(String agent,String pid,String options,String id)throws Exception{return LocalNativeWeight.dispatch(agent,pid,options,id);}
+  JSONObject nativeResult;
   String weight(CommandParser.Command command)throws Exception{
     if(command.kilograms==null)throw new IllegalArgumentException("Zielgewicht fehlt");double target=LocalControlRules.kg(command.kilograms);
     if(SpotifyControlStore.checking(context))throw new IOException("Spotify-Prüfung läuft · bitte danach erneut sprechen");
-    stage="initial_profile";focus();JSONObject initialProfile=profile();stage="initial_weight";JSONObject first=snapshot();double expected=first.getDouble("current_kg");LocalControlRules.plan(first,expected,target);
-    if(!runner("--check").equals("own_runner_ready uid=2000 no_input_sent"))throw new IOException("Eigener Eingabehelfer nicht bereit");
-    stage="confirm_profile";JSONObject current=profile();if(!LocalControlRules.sameProfile(initialProfile,current))throw new SecurityException("Speediance-Benutzer hat gewechselt · keine Änderung");
-    focus();JSONObject before=snapshot();long readAt=SystemClock.elapsedRealtime();LocalControlRules.Plan plan=LocalControlRules.plan(before,expected,target);
-    if(expected==target)return "Gewicht auf "+target+" kg zurückgelesen · Last bleibt aus";
-    focus();live();if(SystemClock.elapsedRealtime()-readAt>400||SpotifyControlStore.checking(context))throw new IOException("Trainingsansicht nicht mehr aktuell · keine Änderung");
-    stage="input";inputStarted=true;
-    if(!runner(plan.x+" "+plan.y+" "+plan.end).equals("own_drag_finished requires_native_readback"))throw new IOException("Gewichtseingabe nicht bestätigt");
-    stage="readback_weight";SystemClock.sleep(250);live();JSONObject after=snapshot();
-    LocalControlRules.plan(after,target,target);stage="readback_profile";if(!LocalControlRules.sameProfile(initialProfile,profile()))throw new IOException("Profilwechsel während der Bedienung");
+    stage="initial_profile";focus();JSONObject initialProfile=profile();stage="initial_weight";JSONObject first=snapshot();double expected=first.getDouble("current_kg");
+    // Validate the selected OFF wheel, not visibility of the distant target.
+    // The native agent verifies the complete index mapping immediately before dispatch.
+    LocalControlRules.plan(first,expected,expected);
+    String agent=nativeAgent(),pid=nativePid();
+    stage="confirm_profile";if(!LocalControlRules.sameProfile(initialProfile,profile()))throw new SecurityException("Speediance-Benutzer hat gewechselt · keine Änderung");
+    focus();JSONObject before=snapshot();LocalControlRules.plan(before,expected,expected);
+    live();if(SpotifyControlStore.checking(context))throw new IOException("Spotify-Prüfung läuft · keine Änderung");
+    String id=LocalNativeWeight.nonce();
+    String options=LocalNativeWeight.request(id,initialProfile,expected,target,Math.min(deadline,SystemClock.elapsedRealtime()+2500));
+    JSONObject pending=new JSONObject(ParentStore.read(journal));pending.put("status","dispatch_pending").put("native_request_id",id);ParentStore.write(journal,pending.toString());
+    stage="native_set";inputStarted=true;
+    nativeResult=nativeSet(agent,pid,options,id);
+    if(!id.equals(nativeResult.optString("request_id")))throw new IOException("Falsche native Rückmeldung");
+    if(LocalNativeWeight.rejected(nativeResult)){inputStarted=false;throw new IllegalArgumentException(LocalNativeWeight.rejection(nativeResult));}
+    LocalNativeWeight.confirmed(nativeResult,expected,target);
+    stage="readback_weight";live();focus();JSONObject after=snapshot();LocalControlRules.plan(after,target,target);
+    stage="readback_profile";if(!LocalControlRules.sameProfile(initialProfile,profile())||!pid.equals(nativePid()))throw new IOException("Profil oder Speediance-Prozess während der Bedienung gewechselt");
     return "Gewicht auf "+target+" kg zurückgelesen · Last bleibt aus";
   }
   int setting(String name)throws Exception{return Integer.parseInt(LocalAdb.read("settings get system "+name));}
@@ -98,18 +110,18 @@ class LocalDeviceControl {
   String execute(CommandParser.Command command){
     synchronized(LOCK){
       if(!command.action.equals("weight_set")&&!command.action.equals("rotate"))return "Lokaler Steuerbefehl nicht erlaubt · keine Änderung";
-      deadline=SystemClock.elapsedRealtime()+20000;inputStarted=false;stage="lease";JSONObject record=new JSONObject();
+      deadline=SystemClock.elapsedRealtime()+20000;inputStarted=false;nativeResult=null;stage="lease";JSONObject record=new JSONObject();
       try(LocalAdb lease=LocalAdb.lease()){
         if(!LocalAdb.read("id").startsWith("uid=2000(shell)"))throw new SecurityException("Lokaler Shell-Zugang nicht bestätigt");
         record.put("request_id",UUID.randomUUID().toString()).put("boot_count",boot()).put("action",command.action).put("status","running");
         if(command.kilograms!=null)record.put("target_kg",command.kilograms);ParentStore.write(journal,record.toString());
         String result=command.action.equals("weight_set")?weight(command):rotate();
-        record.put("status","completed");ParentStore.write(journal,record.toString());return result;
+        if(nativeResult!=null)record.put("native_result",nativeResult);record.put("status","completed");ParentStore.write(journal,record.toString());return result;
       }catch(Exception failure){
         String message=inputStarted?"Änderung nicht sicher bestätigt · Anzeige am Gerät prüfen · kein erneutes Senden":failure instanceof IllegalArgumentException||failure instanceof SecurityException||failure instanceof IOException?failure.getMessage():"Lokaler Steuerweg oder Speediance-Profil nicht bestätigt · keine Änderung";
         if(message==null||message.length()>180)message="Lokale Steuerung nicht bestätigt · keine Änderung";
         android.util.Log.w("MonsterLocalControl",stage+":"+failure.getClass().getSimpleName());
-        try{record.put("status",inputStarted?"uncertain":"blocked").put("stage",stage).put("error_type",failure.getClass().getSimpleName());ParentStore.write(journal,record.toString());}catch(Exception ignored){}
+        try{if(nativeResult!=null)record.put("native_result",nativeResult);record.put("status",inputStarted?"uncertain":"blocked").put("stage",stage).put("error_type",failure.getClass().getSimpleName());ParentStore.write(journal,record.toString());}catch(Exception ignored){}
         return message;
       }
     }

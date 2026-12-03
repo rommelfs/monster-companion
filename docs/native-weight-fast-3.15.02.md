@@ -4,8 +4,10 @@ Stand: 3. Dezember 2026. **Absolute Sprünge auf 34 kg sind bei ausgeschalteter
 Last praktisch nachgewiesen, auch über 15 beziehungsweise 25 kg.** Der neue
 Setzkern inklusive seiner eigenen Profil-/Lastprüfungen und Rückmeldung blieb
 in diesen Versuchen unter 500 ms. Er ist ein separat gebauter Testadapter und
-noch nicht in der installierten Overlay-APK aktiviert. Die bisherige
-Sprachsteuerung wurde durch diesen Versuch nicht ersetzt.
+in diesem ursprünglichen Versuch noch nicht in der Overlay-APK aktiviert.
+**Nachtrag 4. Dezember: Die Integration in Version 0.16.0 ist separat
+[dokumentiert](native-voice-0.16.0.md).** Die folgenden Messungen beziehen sich
+weiterhin auf den ursprünglichen isolierten Prototyp.
 
 ## Weg zum richtigen Thread
 
@@ -167,5 +169,5 @@ Weitere negative Fälle heißen `region`, `stale`, `expired` und `replay`.
 Der Testtreiber protokolliert vor dem Senden dauerhaft einen offenen Auftrag,
 serialisiert den Gerätezugriff und führt weder Navigation noch Wiederholung,
 Ersatzgeste oder Lastaktivierung aus. Er aktiviert die neue Methode nicht im
-Overlay. Als nächster Integrationsschritt müssen der lokale APK-Aufruf und
-seine gesamte Sprachbefehl-Latenz mit denselben Schutzprüfungen geprüft werden.
+Overlay. Der lokale APK-Aufruf und seine gesamte Befehlslatenz mit denselben
+Schutzprüfungen sind Gegenstand der späteren [Overlay-Integration](native-voice-0.16.0.md).

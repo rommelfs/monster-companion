@@ -19,13 +19,21 @@ public class LocalDeviceControlLocalTest {
   }
   static JSONObject identity(long id)throws Exception{return new JSONObject().put("profile_id","profile-"+id).put("server_type",1).put("app_user_id",id);}
   static class Fake extends LocalDeviceControl {
-    final Queue<JSONObject> states=new LinkedList<>(),identities=new LinkedList<>();int motions,focusCalls;boolean brokenRunner,brokenFocus,missingAfter;
-    Fake()throws Exception{super(RuntimeEnvironment.getApplication());deadline=SystemClock.elapsedRealtime()+20000;}
+    final Queue<JSONObject> states=new LinkedList<>(),identities=new LinkedList<>();int motions,focusCalls;boolean brokenRunner,brokenFocus,missingAfter;String nativeReject="";
+    Fake()throws Exception{super(RuntimeEnvironment.getApplication());deadline=SystemClock.elapsedRealtime()+20000;ParentStore.write(journal,"{}");}
     JSONObject next(Queue<JSONObject> q)throws Exception{if(q.isEmpty())throw new IOException("No fresh fixture");return q.remove();}
     @Override JSONObject profile()throws Exception{return next(identities);}
     @Override JSONObject snapshot()throws Exception{if(missingAfter&&motions>0)throw new IOException("Readback missing");return next(states);}
     @Override void focus()throws Exception{live();focusCalls++;if(brokenFocus)throw new IOException("Native focus missing");}
-    @Override String runner(String parameters)throws Exception{if(brokenRunner)throw new IOException("Runner rejected");if(parameters.equals("--check"))return "own_runner_ready uid=2000 no_input_sent";motions++;return "own_drag_finished requires_native_readback";}
+    @Override String nativeAgent()throws Exception{if(brokenRunner)throw new IOException("Agent unavailable");return "/own/agent.so";}
+    @Override String nativePid(){return "12345";}
+    @Override JSONObject nativeSet(String agent,String pid,String options,String id)throws Exception{
+      String[] parts=options.split("\\|",-1);double expected=Double.parseDouble(parts[4]),target=Double.parseDouble(parts[5]);
+      JSONObject r=new JSONObject().put("request_id",id).put("action_issued",false);
+      if(!nativeReject.isEmpty())return r.put("phase","rejected").put("reason",nativeReject);
+      if(expected!=target)motions++;
+      return r.put("phase",expected==target?"preview":"confirmed").put("before_kg",expected).put("target_kg",target).put("after_kg",target).put("load_off",true).put("action_issued",expected!=target);
+    }
   }
   Fake ready()throws Exception{Fake f=new Fake();f.states.add(state(16));f.states.add(state(16));f.states.add(state(15));for(int i=0;i<3;i++)f.identities.add(identity(101));return f;}
   CommandParser.Command command(){return CommandParser.parse("Gewicht auf fünfzehn Kilo");}
@@ -39,10 +47,42 @@ public class LocalDeviceControlLocalTest {
   @Test public void missingReadbackNeverRetries()throws Exception{Fake f=ready();f.missingAfter=true;rejects(()->f.weight(command()));Assert.assertEquals(1,f.motions);Assert.assertTrue(f.inputStarted);}
   @Test public void wrongReadbackNeverRetries()throws Exception{Fake f=ready();f.states.clear();f.states.add(state(16));f.states.add(state(16));f.states.add(state(14));rejects(()->f.weight(command()));Assert.assertEquals(1,f.motions);}
   @Test public void postMotionProfileChangeIsUnconfirmed()throws Exception{Fake f=ready();f.identities.clear();f.identities.add(identity(101));f.identities.add(identity(101));f.identities.add(identity(102));rejects(()->f.weight(command()));Assert.assertEquals(1,f.motions);}
-  @Test public void runnerMustBeReadyBeforeMotion()throws Exception{Fake f=ready();f.brokenRunner=true;rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);}
+  @Test public void bundledAgentMustBeReadyBeforeMotion()throws Exception{Fake f=ready();f.brokenRunner=true;rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);}
   @Test public void focusMustBeNative()throws Exception{Fake f=ready();f.brokenFocus=true;rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);}
   @Test public void expiredRequestNeverMoves()throws Exception{Fake f=ready();f.deadline=SystemClock.elapsedRealtime()-1;rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);}
-  @Test public void alreadyAtTargetDoesNotMove()throws Exception{Fake f=ready();f.states.clear();f.states.add(state(15));f.states.add(state(15));Assert.assertTrue(f.weight(command()).contains("zurückgelesen"));Assert.assertEquals(0,f.motions);}
+  @Test public void alreadyAtTargetDoesNotMove()throws Exception{Fake f=ready();f.states.clear();f.states.add(state(15));f.states.add(state(15));f.states.add(state(15));Assert.assertTrue(f.weight(command()).contains("zurückgelesen"));Assert.assertEquals(0,f.motions);}
+  @Test public void distantTargetUsesOneAbsoluteAction()throws Exception{Fake f=ready();f.states.clear();f.states.add(state(16));f.states.add(state(16));f.states.add(state(34));Assert.assertTrue(f.weight(CommandParser.parse("Gewicht auf 34 Kilo")).contains("zurückgelesen"));Assert.assertEquals(1,f.motions);}
+  @Test public void ambiguousRasterDoesNotFallBackOrRetry()throws Exception{Fake f=ready();f.nativeReject="target_index_ambiguous";rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);Assert.assertFalse(f.inputStarted);}
+  @Test public void rejectedNativeProfileDoesNotFallBack()throws Exception{Fake f=ready();f.nativeReject="profile_changed";rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);Assert.assertFalse(f.inputStarted);}
+  @Test public void nativeConfirmationMustMatchTargetAndOffState()throws Exception{
+    JSONObject r=new JSONObject("{phase:'confirmed',before_kg:16,target_kg:15,after_kg:15,load_off:true,action_issued:true}");LocalNativeWeight.confirmed(r,16,15);
+    rejects(()->LocalNativeWeight.confirmed(new JSONObject(r.toString()).put("load_off",false),16,15));
+    rejects(()->LocalNativeWeight.confirmed(new JSONObject(r.toString()).put("after_kg",14),16,15));
+    rejects(()->LocalNativeWeight.confirmed(new JSONObject(r.toString()).put("phase","preview"),16,15));
+  }
+  @Test public void missingNativeReceiptNeverRetriesOrFallsBack()throws Exception{
+    Fake f=new Fake(){@Override JSONObject nativeSet(String agent,String pid,String options,String id)throws Exception{motions++;throw new IOException("Lost native reply");}};
+    f.states.add(state(16));f.states.add(state(16));f.identities.add(identity(101));f.identities.add(identity(101));
+    rejects(()->f.weight(command()));Assert.assertEquals(1,f.motions);Assert.assertTrue(f.inputStarted);
+  }
+  @Test public void replacedSpeedianceProcessCannotBeConfirmed()throws Exception{
+    Fake f=new Fake(){int reads;@Override String nativePid(){return ++reads==1?"12345":"67890";}};
+    f.states.add(state(16));f.states.add(state(16));f.states.add(state(15));for(int i=0;i<3;i++)f.identities.add(identity(101));
+    rejects(()->f.weight(command()));Assert.assertEquals(1,f.motions);Assert.assertTrue(f.inputStarted);
+  }
+  @Test public void agentPathCannotContainArtOptionSeparatorOrShellText()throws Exception{
+    String id=LocalNativeWeight.nonce(),options=LocalNativeWeight.request(id,identity(101),16,34,123456);
+    // ART splits on the FIRST '=', even in the middle of an installation path.
+    rejects(()->LocalNativeWeight.dispatch("/data/app/~~padded==/own/lib/arm64/libmonster_weight_bridge.so","123",options,id));
+    rejects(()->LocalNativeWeight.dispatch("/data/local/tmp/monster-companion-weight-';id;.so","123",options,id));
+  }
+  @Test public void nativeRequestAndReceiptAreBoundToUniqueNonce()throws Exception{
+    String id=LocalNativeWeight.nonce();Assert.assertTrue(LocalNativeWeight.request(id,identity(101),16,34,123456).startsWith("set-semantic31502|"+id+"|101|1|16.0|34.0|"));
+    rejects(()->LocalNativeWeight.request("x'|bad",identity(101),16,34,123456));
+    Assert.assertNull(LocalNativeWeight.find("I MCNativeWeight: {\"request_id\":\"other\",\"phase\":\"confirmed\"}",id));
+    String line="I MCNativeWeight: {\"request_id\":\""+id+"\",\"phase\":\"confirmed\"}";
+    Assert.assertNotNull(LocalNativeWeight.find(line,id));rejects(()->LocalNativeWeight.find(line+"\n"+line,id));
+  }
   @Test public void loadAndTrainingActionsNotInLocalAllowlist()throws Exception{Fake f=ready();Assert.assertTrue(f.execute(CommandParser.parse("Gewicht einschalten")).contains("nicht erlaubt"));Assert.assertEquals(0,f.motions);}
   @Test public void unitAndPackageMustMatch()throws Exception{rejects(()->LocalControlRules.plan(state(16).put("unit","lb"),16,15));rejects(()->LocalControlRules.plan(state(16).put("package","other"),16,15));}
   @Test public void explicitOffRequired()throws Exception{rejects(()->LocalControlRules.plan(state(16).put("load_off",false),16,15));rejects(()->LocalControlRules.plan(state(16).put("error","stale"),16,15));}
