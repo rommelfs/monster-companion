@@ -243,10 +243,12 @@ def request_status(store):
                     for exercise in content['exercises']:exercise['title']=catalog.get(exercise['movement_id'],{}).get('title','Unbekannte Übung')
                     result['preview']={'content':content,'version':plan['version'],'status':'draft','conflicts':plan['conflicts']}
                     from speediance_import import device_preview
-                    result['preview']['import_preview']=device_preview(store,row['profile_id'],link[0],link[1])
+                    result['preview']['import_preview']=device_preview(store,row['profile_id'],link[0],link[1],interactive=True)
                     from datetime import datetime
                     from zoneinfo import ZoneInfo
                     day=datetime.fromtimestamp(json.loads(row['payload'])['created_at_epoch'],ZoneInfo('Europe/Berlin')).date().isoformat()
+                    transfer=result['preview']['import_preview'].get('transfer') or {}
+                    if transfer.get('status')=='completed' and transfer.get('result',{}).get('reservation_verified') is True:day=transfer['result']['date']
                     from calendar_delivery import display
                     result['preview']['import_preview']['calendar_delivery']=display(store,row['profile_id'],link[0],link[1],day)
         results.append(result)

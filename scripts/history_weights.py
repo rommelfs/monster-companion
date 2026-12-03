@@ -132,9 +132,15 @@ def refresh(store,profile_id,plan_id,version,reader):
             history.update(records);cache_groups(store,profile_id,records)
     loads=[]
     for i,e in enumerate(exercises,1):
+        # Match the exact detail configuration used by the native importer;
+        # the list projection can omit flags for exercises without cable load.
+        detail=reader.get('/app/actionLibraryGroup/'+str(e['movement_id']))['data']
+        if not isinstance(detail,dict) or detail.get('id')!=e['movement_id']:raise ApiReadError('Incomplete native configuration')
+        groups[e['movement_id']]=detail
         value=reference(e,groups[e['movement_id']],history.get(e['movement_id'],[]))
         if e['movement_id'] in unavailable:value['reason']='history_unavailable'
-        loads.append({'position':i,**value})
+        from native_import import configuration
+        loads.append({'position':i,**value,'configuration':configuration(groups[e['movement_id']])})
     result={'schema_version':1,'content_hash':plan['content_hash'],'constraints_hash':plan['constraints_hash'],'fetched_at':now_iso(),
             'loads':loads}
     # Revalidate after the network round trip; never bind returned data to a changed draft.

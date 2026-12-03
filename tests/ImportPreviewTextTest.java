@@ -4,6 +4,9 @@ public class ImportPreviewTextTest {
   static int checks;
   static void check(boolean value){if(!value)throw new AssertionError("Import preview case "+(checks+1));checks++;}
   public static void main(String[] args){
+    check(ImportPreviewText.sides(45,null,2).contains("links 22 s / rechts 23 s"));
+    check(ImportPreviewText.sides(60,null,2).contains("30 s je Seite"));
+    check(ImportPreviewText.sides(null,6,2).contains("je Seite"));
     check(ImportPreviewText.phase("warm_up").equals("Aufwärmen"));
     check(ImportPreviewText.phase("cool_down").equals("Cool-down"));
     check(ImportPreviewText.phase(null).equals("Phase noch offen"));

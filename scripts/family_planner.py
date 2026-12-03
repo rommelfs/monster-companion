@@ -555,7 +555,7 @@ class FamilyStore:
                 approved=value['status']=='approved'
                 (plans if approved else optional_plans).append({'plan_id': value['plan_id'], 'version': value['version'],
                               'approved': approved, 'approval_optional':not approved, 'constraints_hash':ctx['constraints_hash'], 'content': content,
-                              'import_preview': device_preview(self, pid, value['plan_id'], value['version'])})
+                              'import_preview': device_preview(self, pid, value['plan_id'], value['version'],interactive=profile['role']=='adult')})
             ideas = [{'movement_id': x['movement_id'], 'title': x['title']}
                      for x in choices['exercise_options']]
             from training_context import display_context

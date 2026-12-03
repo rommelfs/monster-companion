@@ -34,7 +34,7 @@ def display(store,profile_id,plan_id,version,day):
     return value
 
 
-def book_once(store,intent,proof,client,receipt,capability):
+def book_once(store,intent,proof,client,receipt,capability,*,allow_create=True):
     store._owner(capability)
     expected=prepare(store,intent['profile_id'],intent['plan_id'],intent['version'],intent['date'],capability)
     if expected!=intent:raise FamilyError('Calendar plan or account changed; review again')
@@ -67,12 +67,12 @@ def book_once(store,intent,proof,client,receipt,capability):
         if pair not in (['0'],['1','2'],['2','1']) or type(wanted.get('sets')) is not int or sides!=pair*wanted['sets']:raise FamilyError('Imported side/set structure does not match the reviewed plan')
         timed='duration_seconds' in wanted
         if timed==('repetitions' in wanted):raise FamilyError('Unresolved reviewed set dosage')
-        if not timed and pair!=['0']:raise FamilyError('Unverified repetition side dosage')
+        # Native editor pairs 1,2 with the repetition target repeated per side.
         dose=wanted['duration_seconds'] if timed else wanted['repetitions']
-        if type(dose) is not int or dose<=0 or (timed and dose%len(pair)):raise FamilyError('Unresolved reviewed set dosage')
+        if type(dose) is not int or dose<len(pair):raise FamilyError('Unresolved reviewed set dosage')
         goals=numeric_csv(actual.get('setsAndReps'))
-        expected_goal=Decimal(dose//len(pair) if timed else dose)
-        if len(goals)!=len(sides) or any(x!=expected_goal for x in goals):raise FamilyError('Imported set goals differ from the reviewed plan')
+        expected_goals=[Decimal((dose+i%len(pair))//len(pair) if timed else dose) for i in range(len(sides))]
+        if goals!=expected_goals:raise FamilyError('Imported set goals differ from the reviewed plan')
         mode=csv(actual.get('selectCompletionMethod'))
         if not mode and actual.get('completionMethod')==0:mode=['0']*len(sides)
         if mode!=['0' if timed else '1']*len(sides):raise FamilyError('Imported completion mode differs from the reviewed plan')
@@ -89,6 +89,7 @@ def book_once(store,intent,proof,client,receipt,capability):
     before=month()
     matches=[x for day in before if day.get('date')==intent['date'] for x in day['trainingPlanList'] if isinstance(x,dict) and x.get('code')==code]
     if not matches:
+        if not allow_create:raise FamilyError('import_date_expired')
         if Path(receipt).exists():raise FileExistsError('Calendar attempt exists; reconcile instead of resending')
         _send_once(client,'POST',BOOK,{'status':1,'templateCode':code,'thatDay':intent['date'],'deviceType':1},receipt)
         observed=month()

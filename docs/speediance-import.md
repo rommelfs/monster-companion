@@ -1,5 +1,7 @@
 # Speediance-Import vorbereiten
 
+Seit 0.11.0 ist die [automatische Erwachsenen-Übernahme mit Gerätebestätigung](automatic-import.md) als eigener validierter Pfad angeschlossen. Die folgenden älteren Abschnitte dokumentieren insbesondere das weiterhin geschlossene Offline-Intent-Format und die vorausgehenden Vertragsprüfungen.
+
 **Ergänzung 0.10.1:** [Historische Gewichtsreferenzen](historical-weights.md) sind jetzt in der privaten Vorschau verfügbar. Passende Werte werden mit Quelldatum dargestellt; fehlende oder unklare Gewichte bleiben zur Bestätigung offen. Die allgemeine Importausführung bleibt gesperrt.
 
 **Aktueller Live-Stand:** Ein ausdrücklich beauftragter 60-Minuten-Erwachsenenentwurf wurde inzwischen als zwölfteilige persönliche Vorlage gespeichert und im bestätigten Konto reserviert. Vollständiges Rücklesen erfolgreich; Speediance schätzt dieselben Vorgaben auf 68 Minuten. Dieser enge Besitzer-Testweg ist noch kein allgemeiner Overlay-Importer. [Vertrag und Prüfergebnis](speediance-calendar.md).

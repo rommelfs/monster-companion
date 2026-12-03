@@ -1,0 +1,57 @@
+package de.monstercompanion.app;
+
+import android.app.*;
+import android.content.*;
+import android.os.Looper;
+import android.view.View;
+import org.json.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.*;
+import java.io.File;
+import java.util.UUID;
+
+/** Local production-widget tests; fake status/outbox only, no signer or network. */
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest=Config.NONE,sdk=33,qualifiers="w540dp-h960dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+public class ImportReviewLocalTest {
+  ActivityController<WorkoutRequestActivity> controller;WorkoutRequestActivity activity;ImportRequestStore store;ParentStore parent;JSONObject model,source;
+  @Before public void setup()throws Exception {
+    Context context=RuntimeEnvironment.getApplication();File external=context.getExternalFilesDir(null);external.mkdirs();
+    String pid=UUID.randomUUID().toString();
+    ParentStore.write(new File(external,"family-profiles.json"),new JSONObject().put("owner_profile_id",pid).put("expires_at_epoch",System.currentTimeMillis()/1000+3600).put("profiles",new JSONArray().put(new JSONObject().put("profile_id",pid).put("display_name","Beispielprofil").put("role","adult"))).toString());
+    controller=Robolectric.buildActivity(WorkoutRequestActivity.class);activity=controller.get();activity.setTheme(android.R.style.Theme_Material_Dialog_NoActionBar);controller.create().start().resume().visible();Shadows.shadowOf(Looper.getMainLooper()).idle();
+    store=new ImportRequestStore(activity,"local-ui-"+UUID.randomUUID());parent=new ParentStore(activity,"local-parent-"+UUID.randomUUID());
+    source=new JSONObject().put("profile_id",pid).put("plan_id",UUID.randomUUID().toString()).put("version",1).put("content_hash","a").put("constraints_hash","b").put("configuration_hash","c").put("eligible",true).put("role","adult");
+    JSONArray exercises=new JSONArray();for(int i=1;i<=3;i++)exercises.put(new JSONObject().put("movement_id",900000000000100L+i).put("title","Beispielübung "+i).put("sets",2).put("repetitions",6).put("rest_seconds",30).put("phase","main"));
+    model=ImportPreview.fromPlan(new JSONObject().put("version",1).put("content",new JSONObject().put("name","Beispieltraining").put("duration_minutes",45).put("exercises",exercises)),"Beispielprofil",false,false,System.currentTimeMillis()/1000+3600).put("import_review",source);
+    model.getJSONArray("exercises").getJSONObject(0).put("load",new JSONObject().put("status","history_reference").put("weight_kg",8).put("source_date","2026-01-01").put("side_count",1));
+    model.getJSONArray("exercises").getJSONObject(1).put("load",new JSONObject().put("status","confirmation_required").put("weight_kg",JSONObject.NULL).put("side_count",2));
+    model.getJSONArray("exercises").getJSONObject(2).put("load",new JSONObject().put("status","not_required"));
+  }
+  AlertDialog open(ImportReview editor)throws Exception {AlertDialog d=NativeFlow.builder(activity).setView(ImportPreview.content(activity,model,editor)).setPositiveButton("Prüfung schließen",null).create();d.show();NativeFlow.decorate(d);editor.attach(d);return d;}
+  @After public void cleanup(){controller.pause().stop().destroy();}
+  @Test public void initialFieldsAndImmediateTouchClose()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
+    Assert.assertEquals(2,editor.weights.size());Assert.assertTrue(editor.weights.get("1").getText().toString().startsWith("8"));Assert.assertEquals("",editor.weights.get("2").getText().toString());Assert.assertFalse(editor.submit.isEnabled());
+    dialog.getButton(-1).performClick();Assert.assertTrue(editor.closed);Assert.assertFalse(dialog.isShowing());Shadows.shadowOf(Looper.getMainLooper()).idle();
+    Assert.assertEquals(0,store.requests().length());
+  }
+  @Test public void validationPersistenceAndVerifiedCompletion()throws Exception {
+    ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);
+    editor.checks.get("1").setChecked(true);editor.weights.get("2").setText("6,25");editor.checks.get("2").setChecked(true);editor.reviewed.setChecked(true);Assert.assertFalse(editor.submit.isEnabled());
+    editor.weights.get("2").setText("6,5");Assert.assertFalse(editor.checks.get("2").isChecked());editor.checks.get("2").setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
+    // Emulate an existing local request; the actual signer is tested separately on device.
+    JSONObject req=new JSONObject().put("request_id",UUID.randomUUID().toString()).put("review",source).put("weights",new JSONObject().put("1","8").put("2","6.5")).put("date",editor.date).put("reviewed",true);
+    ParentStore.write(new File(store.root,"outbox.json"),new JSONArray().put(new JSONObject().put("payload",new JSONObject().put("request",req).toString()).put("mac","local-ui-only-not-an-authorization")).toString());editor.refresh();Assert.assertFalse(editor.submit.isEnabled());Assert.assertEquals(View.VISIBLE,editor.progress.getVisibility());
+    dialog.getButton(-1).performClick();Assert.assertFalse(dialog.isShowing());Assert.assertTrue(editor.closed);
+    ImportReview next=new ImportReview(activity,model,store,parent);AlertDialog reopened=open(next);next.refresh();Assert.assertFalse(next.submit.isEnabled());Assert.assertEquals("6,5",next.weights.get("2").getText().toString());
+    JSONObject status=new JSONObject().put("request_id",req.getString("request_id")).put("profile_id",source.getString("profile_id")).put("plan_id",source.getString("plan_id")).put("source_version",1).put("confirmed_version",2).put("status","completed");
+    File file=new File(activity.getExternalFilesDir(null),"import-status.json");ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertNotEquals("Im Kalender gespeichert",next.submit.getText().toString());
+    status.put("result",new JSONObject().put("reservation_verified",true).put("date",editor.date).put("native_duration_minutes",48).put("confirmed_version",2));ParentStore.write(file,new JSONObject().put("requests",new JSONArray().put(status)).toString());next.refresh();Assert.assertEquals("Im Kalender gespeichert",next.submit.getText().toString());Assert.assertTrue(next.status.getText().toString().contains("48 Min"));Assert.assertFalse(next.submit.isEnabled());reopened.getButton(-1).performClick();Assert.assertFalse(reopened.isShowing());
+  }
+}

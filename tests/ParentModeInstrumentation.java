@@ -33,6 +33,7 @@ public class ParentModeInstrumentation extends Instrumentation {
     try {
       checks+=MuscleGraphicsChecks.run();
       checks+=WorkoutProgressChecks.run(this,context,namespace+"-progress");
+      checks+=ImportReviewChecks.run(this,context,namespace+"-imports");
       ParentStore store=new ParentStore(context,namespace);
       ok(!store.paired()&&!store.configured()&&!store.active(),"initial locked");
       byte[] secret=new byte[32];java.util.Arrays.fill(secret,(byte)7);String device=java.util.UUID.randomUUID().toString();

@@ -76,7 +76,7 @@ class HistoryBindingTests(unittest.TestCase):
     def setup_plan(self):return self.store.draft(self.ids[101],{'kind':'pull','duration_minutes':60,'exercises':[{'movement_id':2,'sets':3,'repetitions':12,'phase':'main','rest_seconds':30}]})
     def reader(self):
         reader=Mock();reader.session.server_type=10;reader.session.app_user_id=101
-        reader.get.side_effect=[{'data':[group()]},{'data':raw()}]
+        reader.get.side_effect=[{'data':[group()]},{'data':raw()},{'data':group()}]
         return reader
     def test_history_bound_to_account_plan_hash_restrictions_and_preview(self):
         plan=self.setup_plan();reader=self.reader();result=h.refresh(self.store,self.ids[101],plan['plan_id'],1,reader)
@@ -97,8 +97,9 @@ class HistoryBindingTests(unittest.TestCase):
         with self.assertRaises(FamilyError):h.refresh(self.store,self.ids[201],child['plan_id'],1,self.reader())
     def test_restrictions_changing_during_read_do_not_store_history(self):
         plan=self.setup_plan();reader=self.reader()
-        def read(path,params):
+        def read(path,params=None):
             if path.endswith('/list'):return {'data':[group()]}
+            if path.endswith('/2'):return {'data':group()}
             self.store.set_preferences(self.ids[101],{'excluded_muscle_ids':[1]},self.cap)
             return {'data':raw()}
         reader.get.side_effect=read
@@ -127,7 +128,7 @@ class HistoryBindingTests(unittest.TestCase):
     def test_selected_exercises_always_use_single_group_history_queries(self):
         plan=self.store.draft(self.ids[101],{'kind':'pull','duration_minutes':60,'exercises':[{'movement_id':2,'sets':2,'repetitions':12},{'movement_id':5,'sets':2,'repetitions':12}]})
         g2=group();g5={**group(),'id':5};r2=raw();r5=raw();r5['actionGroupHistoryList'][0]['actionLibraryGroupId']=5
-        reader=self.reader();reader.get.side_effect=[{'data':[g2,g5]},{'data':r2},{'data':r5}]
+        reader=self.reader();reader.get.side_effect=[{'data':[g2,g5]},{'data':r2},{'data':r5},{'data':g2},{'data':g5}]
         h.refresh(self.store,self.ids[101],plan['plan_id'],1,reader)
         calls=[c.args[1] for c in reader.get.call_args_list if c.args[0].endswith('userActionTrainingHistory')]
         self.assertEqual(calls,[{'actionLibraryGroupIdList':'2'},{'actionLibraryGroupIdList':'5'}])
@@ -135,7 +136,7 @@ class HistoryBindingTests(unittest.TestCase):
     def test_one_unavailable_history_leaves_only_that_load_open(self):
         plan=self.store.draft(self.ids[101],{'kind':'pull','duration_minutes':60,'exercises':[{'movement_id':2,'sets':2,'repetitions':12},{'movement_id':5,'sets':2,'repetitions':12}]})
         other=raw();other['actionGroupHistoryList'][0]['actionLibraryGroupId']=5
-        reader=self.reader();reader.get.side_effect=[{'data':[group(),{**group(),'id':5}]},ApiReadError('Unsupported history'),{'data':other}]
+        reader=self.reader();reader.get.side_effect=[{'data':[group(),{**group(),'id':5}]},ApiReadError('Unsupported history'),{'data':other},{'data':group()},{'data':{**group(),'id':5}}]
         data=h.refresh(self.store,self.ids[101],plan['plan_id'],1,reader)
         self.assertEqual(data['loads'][0]['reason'],'history_unavailable');self.assertIsNone(data['loads'][0]['weight_kg'])
         self.assertEqual(data['loads'][1]['weight_kg'],11)

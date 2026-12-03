@@ -211,10 +211,16 @@ final class ParentStore {
     write(new File(external,"parent-approvals.json"),receipts().toString());
   }
   JSONObject signGeneration(JSONObject request) throws Exception {
+    return signRequest("workout_generation",request);
+  }
+  JSONObject signImport(JSONObject request) throws Exception {
+    return signRequest("adult_plan_import",request);
+  }
+  JSONObject signRequest(String purpose,JSONObject request) throws Exception {
     if(pinRequired())require();
     if(!paired())throw new SecurityException("Gerät nicht gekoppelt.");
     long now=System.currentTimeMillis()/1000;
-    JSONObject claim=new JSONObject().put("purpose","workout_generation").put("device_id",state().getString("device_id"))
+    JSONObject claim=new JSONObject().put("purpose",purpose).put("device_id",state().getString("device_id"))
         .put("request",new JSONObject(request.toString())).put("issued_at_epoch",now).put("expires_at_epoch",now+86400);
     String raw=claim.toString();return new JSONObject().put("payload",raw).put("mac",mac(raw));
   }

@@ -2,7 +2,8 @@
 """Offline Speediance import preparation. No network, ADB, model calls or device writes.
 
 This is a Companion intent format, NOT a reverse-engineered manufacturer API payload.
-The current editor contract remains unverified; every bundle is non-executable.
+The legacy intent bundles remain non-executable. Interactive adult previews use
+the separately validated adult_imports/native_import production path.
 """
 import argparse
 import copy
@@ -112,7 +113,7 @@ def _prepare(store, profile_id, plan_id, version):
                                          'complete_saved_template_readback']})
 
 
-def device_preview(store, profile_id, plan_id, version):
+def device_preview(store, profile_id, plan_id, version, *, interactive=False):
     """Display projection. Pending child content requires an explicit optional-approval policy; no account IDs."""
     from family_planner import MAX_SNAPSHOT_AGE, parse_time
     profile = store.profile(profile_id)
@@ -121,7 +122,10 @@ def device_preview(store, profile_id, plan_id, version):
         raise FamilyError('Child import preview requires current parent approval')
     bundle = _prepare(store, profile_id, plan_id, version)
     fetched = store.context(profile_id)['snapshot'].get('fetched_at')
+    from adult_imports import review,status
     return {'schema_version': 1, 'profile_label': profile['display_name'],
+            'import_review':review(store,profile_id,plan_id,version) if interactive and profile['role']=='adult' else None,
+            'transfer':status(store,profile_id,plan_id,version) if interactive and profile['role']=='adult' else None,
             'parent_approval_required': profile['role'] == 'child' and store.child_approval_required(),
             'approval_optional': profile['role']=='child' and not store.child_approval_required(),
             'approved': plan['status'] == 'approved',

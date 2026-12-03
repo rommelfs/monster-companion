@@ -111,6 +111,9 @@ def main():
     try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError:raise SystemExit('A Monster Companion planning bridge is already running')
     key=args.owner_key.read_text().strip();store=FamilyStore(args.db);store._owner(key);store._parent_device()
+    from adult_imports import tables as import_tables,accept as import_accept,run as import_job
+    import_tables(store)
+    with store.db:store.db.execute("UPDATE adult_imports SET status='queued' WHERE status IN ('importing','booking')")
     store.db.execute('CREATE TABLE IF NOT EXISTS planning_errors(request_id TEXT PRIMARY KEY,code TEXT NOT NULL)')
     # Interrupted paid calls are never automatically repeated after a worker restart.
     with store.db:
@@ -136,6 +139,13 @@ def main():
                     if approvals is not None:store.import_parent_receipts(approvals,key)
                     policy=adb_read(adb,'family-policy.json')
                     if policy is not None:store.import_family_policy(policy,key)
+                    transfers=adb_read(adb,'import-requests.json')
+                    if transfers is not None:import_accept(store,transfers,key)
+                    if future is None:
+                        transfer=store.db.execute("SELECT request_id FROM adult_imports WHERE status='queued' ORDER BY updated_at LIMIT 1").fetchone()
+                        if transfer is not None:
+                            with store.db:store.db.execute("UPDATE adult_imports SET status='importing' WHERE request_id=?",(transfer['request_id'],))
+                            future=executor.submit(import_job,args.db,args.adb,args.serial,key,transfer['request_id'])
                     if future is None and client.status()['using_chatgpt_plan']:
                         for row in store.db.execute("SELECT request_id,payload FROM workout_requests WHERE status IN ('awaiting_planning','awaiting_context') ORDER BY received_at"):
                             request=json.loads(row['payload'])
@@ -153,6 +163,10 @@ def main():
                         if row['request_id'] in errors:row['message']=friendly(errors[row['request_id']])
                     connection=client.status()
                     publish(adb,'planning-status.json',{'schema_version':1,'updated_at_epoch':int(time.time()),'chatgpt':connection,'requests':state})
+                    import_state=[]
+                    for row in store.db.execute('SELECT request_id,profile_id,plan_id,source_version,confirmed_version,status,result,error,payload FROM adult_imports ORDER BY updated_at DESC,rowid DESC LIMIT 100'):
+                        item={k:row[k] for k in row.keys() if k!='payload'};item['review']=json.loads(row['payload']).get('review');item['result']=json.loads(item['result']) if item['result'] else None;import_state.append(item)
+                    publish(adb,'import-status.json',{'updated_at_epoch':int(time.time()),'requests':import_state})
                     current=fingerprint(store)
                     if current!=last:
                         publish(adb,'family-profiles.json',store.device_view());publish(adb,'parent-review.json',store.parent_review(key));last=current

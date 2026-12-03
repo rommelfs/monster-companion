@@ -8,7 +8,7 @@ import android.widget.*;
 import java.util.LinkedHashSet;
 import org.json.*;
 
-/** Native Flow read-only review. All manufacturer actions and approvals remain separate. */
+/** Native Flow preview with optional authenticated adult weight/calendar review. */
 final class ImportPreview {
   static Integer number(JSONObject row,String field){
     Object value=row.opt(field);
@@ -32,6 +32,9 @@ final class ImportPreview {
     block.addView(open,new LinearLayout.LayoutParams(-1,-2));block.addView(details,new LinearLayout.LayoutParams(-1,-2));return block;
   }
   static LinearLayout content(Activity a,JSONObject preview)throws Exception {
+    return content(a,preview,null);
+  }
+  static LinearLayout content(Activity a,JSONObject preview,ImportReview editor)throws Exception {
     if(preview.getInt("schema_version")!=1)throw new JSONException("preview schema");
     ScrollView scroll=new ScrollView(a);LinearLayout body=NativeFlow.column(a);body.setPadding(NativeFlow.dp(a,24),NativeFlow.dp(a,8),NativeFlow.dp(a,24),NativeFlow.dp(a,18));scroll.addView(body);
     body.addView(line(a,preview.optString("profile_label","")+" · IMPORTVORSCHAU",12,NativeFlow.MUTED));
@@ -41,7 +44,7 @@ final class ImportPreview {
     if(preview.optBoolean("avoid_core"))body.addView(line(a,"Ohne Bauch-/Core-Übungen",14,NativeFlow.TEXT));
     JSONObject calendar=preview.optJSONObject("calendar_delivery");
     if(calendar!=null){
-      body.addView(line(a,"Kalenderziel: "+calendar.optString("profile_label",preview.optString("profile_label"))+" · "+calendar.optString("date"),14,NativeFlow.TEXT));
+      TextView caption=line(a,"Kalenderziel: "+calendar.optString("profile_label",preview.optString("profile_label"))+" · "+calendar.optString("date"),14,NativeFlow.TEXT);body.addView(caption);if(editor!=null)editor.calendarCaption=caption;
       boolean verified="verified_after_transfer".equals(calendar.optString("status"))&&calendar.optBoolean("reservation_verified");
       String notice=verified?"Kalendereintrag nach Übernahme durch Rücklesen geprüft.":"Kalenderübernahme ausstehend · erst nach bestätigten Gewichten und geprüfter Vorlagenübernahme.";
       if(verified&&calendar.optLong("verified_at_epoch",0)>0)notice+=" Stand: "+java.time.Instant.ofEpochSecond(calendar.getLong("verified_at_epoch")).atZone(java.time.ZoneId.of("Europe/Berlin")).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm"));
@@ -72,7 +75,7 @@ final class ImportPreview {
         NativeFlow.gap(body,16);TextView group=line(a,ImportPreviewText.phase(phase).toUpperCase(java.util.Locale.GERMAN),12,NativeFlow.MUTED);group.setLetterSpacing(.12f);body.addView(group);previous=phase;
       }
       JSONArray sets=row.getJSONArray("sets");JSONObject first=sets.optJSONObject(0);if(first==null)first=new JSONObject();
-      String summary=ImportPreviewText.summary(sets.length(),number(first,"repetitions"),number(first,"duration_seconds"),number(first,"rest_seconds"),uniform(sets));
+      String summary=ImportPreviewText.summary(sets.length(),number(first,"repetitions"),number(first,"duration_seconds"),number(first,"rest_seconds"),uniform(sets))+ImportPreviewText.sides(number(first,"duration_seconds"),number(first,"repetitions"),row.optJSONObject("load")==null?0:row.getJSONObject("load").optInt("side_count"));
       String title=row.optString("title","Übungstitel nicht verfügbar");
       LinearLayout exercise=NativeFlow.column(a),header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,NativeFlow.dp(a,10),0,NativeFlow.dp(a,10));header.setMinimumHeight(NativeFlow.dp(a,60));
       TextView index=line(a,String.format(java.util.Locale.ROOT,"%02d",i+1),12,NativeFlow.MUTED);header.addView(index,new LinearLayout.LayoutParams(NativeFlow.dp(a,32),-2));
@@ -89,7 +92,7 @@ final class ImportPreview {
         full.append(ImportPreviewText.set(n+1,number(set,"repetitions"),number(set,"duration_seconds"),number(set,"rest_seconds")));
       }
       full.append("\n\n").append(loadText);
-      if(load!=null&&load.optInt("side_count")==2&&number(first,"duration_seconds")!=null)full.append("\nDie Satzzeit gilt für beide Seiten zusammen, hälftig je Seite.");
+      if(load!=null&&load.optInt("side_count")==2&&number(first,"duration_seconds")!=null)full.append("\nDie Satzzeit gilt für beide Seiten zusammen").append(ImportPreviewText.sides(number(first,"duration_seconds"),null,2)).append(".");
       if(load!=null&&"history_reference".equals(load.optString("status"))){full.append("\nQuelle: letzter passender, vollständig absolvierter Satz");if(load.optBoolean("target_dosage_changed"))full.append("\nSatzvorgabe weicht vom Verlauf ab · Gewicht ist eine Referenz, keine neue Lastfreigabe.");}
       if(sets.length()>100)full.append("\nWeitere Sätze können hier nicht vollständig angezeigt werden. Bitte Plan prüfen.");
       details.addView(line(a,full.toString(),15,NativeFlow.TEXT));
@@ -97,21 +100,24 @@ final class ImportPreview {
       header.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(v,info);info.setClassName("android.widget.Button");}});
       header.setContentDescription(title+" · "+summary+" · Satzdetails anzeigen");
       header.setOnClickListener(v->{boolean expanded=details.getVisibility()!=View.VISIBLE;details.setVisibility(expanded?View.VISIBLE:View.GONE);header.setSelected(expanded);chevron.setText(expanded?"⌃":"⌄");header.setContentDescription(title+" · "+summary+(expanded?" · Satzdetails ausblenden":" · Satzdetails anzeigen"));});
-      exercise.addView(header);exercise.addView(details);NativeFlow.rule(exercise);body.addView(exercise);
+      exercise.addView(header);if(editor!=null)editor.input(exercise,i+1,row);exercise.addView(details);NativeFlow.rule(exercise);body.addView(exercise);
     }
     if(rows.length()>100)body.addView(line(a,"Die Übungsliste ist zu lang für eine vollständige Vorschau. Bitte Plan prüfen.",14,NativeFlow.WARNING));
     NativeFlow.gap(body,20);
     TextView caveats=line(a,"Gewichtsreferenzen stammen aus vollständig absolvierten Speediance-Sätzen derselben Übung und Konfiguration. Datum und geänderte Satzvorgaben prüfen. Fehlende Werte bleiben offen; es werden keine Standardgewichte ergänzt. Die Vorschau aktiviert keine Last.",14,NativeFlow.WARNING);
     body.addView(disclosure(a,"Vor dem Import noch zu klären",caveats));
-    NativeFlow.gap(body,10);body.addView(line(a,"Nur Vorschau · noch kein Import",14,NativeFlow.MUTED));body.addView(line(a,"Diese Ansicht erteilt keine Freigabe und startet kein Training.",13,NativeFlow.MUTED));
+    NativeFlow.gap(body,10);body.addView(line(a,editor==null?"Nur Vorschau · noch kein Import":"Gewichte ausdrücklich bestätigen, dann geprüfte Vorlage und Kalender speichern.",14,NativeFlow.MUTED));body.addView(line(a,"Es wird kein Training gestartet.",13,NativeFlow.MUTED));
     LinearLayout frame=NativeFlow.column(a);frame.setBackground(NativeFlow.background(a,NativeFlow.PANEL,24));
-    frame.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(NativeFlow.dp(a,560),(int)(a.getResources().getDisplayMetrics().heightPixels*.58))));return frame;
+    int height=Math.min(NativeFlow.dp(a,720),(int)(a.getResources().getDisplayMetrics().heightPixels*.70));
+    frame.addView(scroll,new LinearLayout.LayoutParams(-1,editor==null?Math.min(NativeFlow.dp(a,560),(int)(a.getResources().getDisplayMetrics().heightPixels*.58)):Math.max(NativeFlow.dp(a,160),height-NativeFlow.dp(a,230))));
+    if(editor!=null)frame.addView(editor.footer());return frame;
   }
   static AlertDialog.Builder builder(Activity a,JSONObject preview)throws Exception {
     return NativeFlow.builder(a).setView(content(a,preview)).setPositiveButton("Prüfung schließen",null);
   }
   static void show(Activity a,JSONObject preview){
-    try {AlertDialog d=builder(a,preview).create();d.show();NativeFlow.decorate(d);}
+    try {JSONObject review=preview.optJSONObject("import_review");ImportReview editor=a instanceof CompanionDialogActivity&&review!=null&&review.optBoolean("eligible")&&"adult".equals(review.optString("role"))?new ImportReview((CompanionDialogActivity)a,preview):null;
+      AlertDialog d=editor==null?builder(a,preview).create():NativeFlow.builder(a).setView(content(a,preview,editor)).setPositiveButton("Prüfung schließen",null).create();d.show();NativeFlow.decorate(d);if(editor!=null)editor.attach(d);}
     catch(Exception unavailable){NativeFlow.builder(a).setMessage("Importvorschau nach dem nächsten Abgleich erneut öffnen.").setPositiveButton("Schließen",null).show();}
   }
   /** Fallback for older bundles and locally approved plans; incomplete fields stay visible. */
