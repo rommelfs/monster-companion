@@ -23,6 +23,8 @@ public final class SpeechEngine {
 
     void result(String s);
 
+    default void result(String s,long recognizedAt){result(s);}
+
     void done();
 
     default void decision(String stage,CommandParser.Command command) {}
@@ -195,7 +197,7 @@ public final class SpeechEngine {
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");
-            byte[] buffer = new byte[4096];
+            byte[] buffer = new byte[2048];
 
             boolean inputChecked = false;
             PcmSpeechGate gate=new PcmSpeechGate();SpeechEndpoint endpoint=new SpeechEndpoint(android.os.SystemClock.elapsedRealtime());
@@ -230,7 +232,7 @@ public final class SpeechEngine {
               } else {
                 String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();endpoint.partial(t,audioNow);
                 if(PcmSpeechGate.meaningfulPartial(t)&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
-                if(gate.quiet(audioNow)||endpoint.finish(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";}
+                if(gate.quiet(audioNow)||endpoint.fastWeightEnd(audioNow,gate.lastVoiceAt)||endpoint.finish(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";}
               }
             }
             // Manual stop, unplugging and shutdown discard any unfinished utterance.
@@ -266,6 +268,7 @@ public final class SpeechEngine {
   }
 
   static void deliver(JSONObject decoded,Listener listener)throws Exception {
+    long recognizedAt=android.os.SystemClock.elapsedRealtime();
     String text=decoded.optString("text").trim();if(text.isEmpty()||text.length()>160)return;
     CommandParser.Command command=CommandParser.parse(text);
     if(command.action.equals("none"))return;
@@ -275,7 +278,7 @@ public final class SpeechEngine {
       if(words!=null)for(int i=0;i<words.length();i++)if(words.getJSONObject(i).optDouble("conf",0)<threshold)confident=false;
       if(!confident){listener.decision("rejected_confidence",command);listener.status(CommandFeedback.format(text,"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;}
     }
-    listener.decision("accepted_final",command);listener.result(text);
+    listener.decision("accepted_final",command);listener.result(text,recognizedAt);
   }
   public void close() {
     closed = true;

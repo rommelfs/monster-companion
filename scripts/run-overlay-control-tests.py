@@ -19,7 +19,7 @@ from weight_ui_adapter import Device,bounds
 
 ROOT=Path(__file__).resolve().parents[1];OWN='de.monstercompanion.app';REMOTE='/sdcard/Android/data/'+OWN+'/files/'
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','single_weight','weight_reject','key_probe','spotify','rotation','local_checks','long_lease','weight_guard'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--fresh-spotify-check',action='store_true');parser.add_argument('--hold-music-lease-ms',type=int,choices=[0,2000],default=0);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','single_weight','mapped_probe','weight_reject','key_probe','spotify','rotation','local_checks','long_lease','weight_guard'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--fresh-spotify-check',action='store_true');parser.add_argument('--hold-music-lease-ms',type=int,choices=[0,2000],default=0);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
     if args.fresh_spotify_check and args.mode!='spotify':parser.error('Spotify-only account check')
     if args.hold_music_lease_ms and args.mode!='spotify':parser.error('Read-only lease hold is music-only')
     if args.restore_kg is not None and args.mode not in ('weights','single_weight','weight_reject'):parser.error('Weight target requires weights mode')
@@ -36,7 +36,7 @@ def main():
     if args.offline:
         health=json.loads(subprocess.check_output([sys.executable,'scripts/start-chatgpt-bridge.py','status'],cwd=ROOT,text=True))
         if health.get('running'):raise RuntimeError('Stop host helper before offline tests')
-    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0161'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
+    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0170'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
     d.run('install','-r',str(ROOT/'dist/monster-companion-overlay-control-tests.apk'),timeout=50)
     process=None;raw='';disconnected_at=None;reconnected_at=None;remote_log='/data/local/tmp/monster-overlay-test-'+run_id+'.txt'
     try:
@@ -91,7 +91,7 @@ def main():
         b=bounds(choices[0]);d.run('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2));d.run('shell','rm','-f','/sdcard/companion-restart.xml')
     match=re.search(r'^INSTRUMENTATION_RESULT: cases=(.+)$',raw,re.M)
     cases=json.loads(match.group(1)) if match else []
-    expected=1 if args.mode in ('weight_guard','single_weight','weight_reject','key_probe') else 3 if args.mode=='local_checks' else 2 if args.mode=='long_lease' else 2 if args.mode=='spotify' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
+    expected=1 if args.mode in ('weight_guard','single_weight','mapped_probe','weight_reject','key_probe') else 3 if args.mode=='local_checks' else 2 if args.mode=='long_lease' else 2 if args.mode=='spotify' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
     passed=len(cases)==expected and all(c.get('passed') for c in cases)
     if args.offline:passed=passed and all(disconnected_at<=c.get('at_epoch',0)<reconnected_at for c in cases)
     if args.mode=='rotation':passed=passed and [c.get('display_rotation') for c in cases] in ([2,0],[0,2])

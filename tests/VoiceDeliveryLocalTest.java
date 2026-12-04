@@ -10,6 +10,17 @@ import java.util.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest=Config.NONE,sdk=33)
 public class VoiceDeliveryLocalTest {
+ @Test public void visibleMotorFaultIsNotAnOffConfirmation(){Assert.assertTrue(TrainingControls.motorFault("Der Motor befindet sich in einem gesperrten Zustand (Fehlercode 6)"));Assert.assertTrue(TrainingControls.motorFault("Motor locked (error code 6)"));Assert.assertFalse(TrainingControls.motorFault("Freies Training · 16 kg · Einschalten"));}
+ @Test public void fastWeightEndpointRequiresFullTargetAndRealQuiet(){
+  SpeechEndpoint e=new SpeechEndpoint(1000);e.partial("Gewicht auf 34 Kilo",1100);
+  Assert.assertFalse(e.fastWeightEnd(1279,1100));Assert.assertTrue(e.fastWeightEnd(1280,1100));
+  e.partial("Gewicht auf 34,5 Kilo",1250);Assert.assertFalse(e.fastWeightEnd(1280,1100));Assert.assertTrue(e.fastWeightEnd(1314,1100));
+ }
+ @Test public void fastEndpointNeverActivatesLoadOrAcceptsIncompleteNumber(){
+  for(String text:new String[]{"Gewicht einschalten","Gewicht ausschalten","Gewicht auf 34","Gewicht auf","Gewicht nicht auf 34 Kilo","Musik abspielen"}){
+   SpeechEndpoint e=new SpeechEndpoint(1000);e.partial(text,1100);Assert.assertFalse(e.fastWeightEnd(2000,1100));
+  }
+ }
  @Test public void stableCommandFinalizesEvenWithoutQuietPcm(){SpeechEndpoint e=new SpeechEndpoint(1000);e.partial("Musik abspielen",1100);Assert.assertFalse(e.finish(2299));Assert.assertTrue(e.finish(2300));}
  @Test public void changingTargetRestartsWait(){SpeechEndpoint e=new SpeechEndpoint(1000);e.partial("Gewicht auf dreißig Kilo",1100);e.partial("Gewicht auf vierunddreißig Kilo",2000);Assert.assertFalse(e.finish(2300));Assert.assertTrue(e.finish(3200));}
  @Test public void incompleteAndNegatedCommandsDoNotGetEarlyEndpoint(){for(String text:new String[]{"Gewicht auf","Gewicht nicht einschalten","nun"}){SpeechEndpoint e=new SpeechEndpoint(1000);e.partial(text,1100);Assert.assertFalse(e.finish(3000));Assert.assertTrue(e.finish(11000));}}

@@ -4,6 +4,8 @@ Ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**: verschi
 
 **Status: Prototyp 0.16.1.** [Spotify-Profilprüfung und Sprache unter Dauergeräuschen](docs/voice-spotify-0.16.1.md): aktive Identität lokal, automatische WLAN-Debug-Wiederverbindung des Helfers, begrenzte Decodersegmente und getrennte Erkennungs-/Ausführungsrückmeldungen. Das Overlay startet nach einem vollständigen Neustart ohne Rechner und übernimmt die gespeicherte Mikrofoneinstellung. [Autostart und Neustarttests](docs/boot-autostart-0.15.0.md). Gewichts-Sprachbefehle bei ausgeschalteter Last und Bildschirmdrehung verwenden einen eigenen Adapter direkt auf dem Gym Monster. Er prüft das angemeldete native Profil und liest den Last-/Gewichtszustand erneut zurück. Kein Root oder fremder Helfer erforderlich. [Lokaler Adapter](docs/local-control-0.14.0.md). Der [native Setzweg](docs/native-weight-fast-3.15.02.md) ist jetzt in die Sprachsteuerung eingebunden; die APK enthält den eigenen Adapter. Er setzt auch entfernte Ziele mit einer einzigen Flutter-Aktion und lehnt mehrdeutige Raster ab. [Integration und Gerätetests](docs/native-voice-0.16.0.md). Die [GMVoice-Analyse](docs/gmvoice-native-path.md) dokumentiert den zuvor untersuchten fremden Steuerweg. Der separate [USB-Ausfall nach Standby](docs/controlled-standby-test.md) ist auch ohne Overlay reproduziert; eine dauerhafte Behebung steht aus. Unabhängiges Projekt ohne Verbindung zu Speediance oder Spotify.
 
+**Vorbereitet, noch nicht installiert: 0.17.0.** [Optimierte Gewichts-Befehlsstrecke](docs/weight-latency-0.17.0.md) mit zusammengeführten frischen Profilprüfungen und kürzerem Abschluss vollständiger Gewichtsansagen. Sicherheitstests bestanden; eine reale Änderung auf 34 kg unter 0,5 Sekunden ist wegen des aktuellen Gerätefehlzustands noch nicht nachgewiesen.
+
 ## Aktuelle Version
 
 - [Lokale Sprachsteuerung 0.14.0](docs/local-control-0.14.0.md): feste Loopback-Verbindung, eigene signierte Familienzuordnung, frisches natives Profil, Gewichtsänderungen nur bei Last aus und tatsächliches Rücklesen. Bildschirmdrehung mit vollständiger Rückstellung. Rechner für diese beiden Befehle nicht erforderlich; ChatGPT-Planung und Spotify-Kontowechsel nutzen weiterhin den Rechner-Helfer. [Wiederholbare Testsuite](docs/command-test-suite.md).
@@ -80,7 +82,7 @@ Bedienung, Build-Anleitung, Grenzen und genaue Installationsnachweise: **[Protot
 python3 scripts/build.py
 ```
 
-Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Der native Adapter benötigt zusätzlich ein ARM64-Android-NDK, standardmäßig `ANDROID_SDK_ROOT/ndk-bundle`, alternativ über `ANDROID_NDK_ROOT`. Ergebnis: `dist/monster-companion-0.16.1.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
+Voraussetzungen und Umgebungsvariablen stehen in der Build-Anleitung. Der native Adapter benötigt zusätzlich ein ARM64-Android-NDK, standardmäßig `ANDROID_SDK_ROOT/ndk-bundle`, alternativ über `ANDROID_NDK_ROOT`. Ergebnis des aktuellen Quellstands: `dist/monster-companion-0.17.0.apk`. Abhängigkeiten und Modell werden anhand festgelegter SHA-256-Werte geprüft; die Sprachparser- und Trainingsadapter-Prüfungen laufen während des Builds. Die APK ist eine lokal signierte Entwicklungsversion für ARM64.
 
 ## Architektur und nächste Schritte
 

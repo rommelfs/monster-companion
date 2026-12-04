@@ -31,10 +31,11 @@ def main():
         work=ROOT/'.build-cache/native-weight-bridge';classes=work/'classes';classes.mkdir(parents=True,exist_ok=True)
         unit=work/'tests';unit.mkdir(exist_ok=True)
         app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-d',unit,
-                ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightGeometryTest.java')
+                ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'tests/native/NativeWeightGeometryTest.java',ROOT/'app/src/main/native/NativeWeightProfiles.java',ROOT/'tests/native/NativeWeightProfilesTest.java')
         app.run(app.JAVA/'bin/java','-cp',unit,'de.monstercompanion.nativebridge.NativeWeightGeometryTest')
+        app.run(app.JAVA/'bin/java','-cp',unit,'de.monstercompanion.nativebridge.NativeWeightProfilesTest')
         app.run(app.JAVA/'bin/javac','-encoding','UTF-8','-classpath',app.CACHE/'android.jar',
-                '-d',classes,ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'app/src/main/native/NativeWeightBridge.java')
+                '-d',classes,ROOT/'app/src/main/native/NativeWeightChecks.java',ROOT/'app/src/main/native/NativeWeightGeometry.java',ROOT/'app/src/main/native/NativeWeightProfiles.java',ROOT/'app/src/main/native/NativeWeightBridge.java')
         app.run(app.JAVA/'bin/jar','cf',work/'bridge.jar','-C',classes,'.')
         app.run(app.JAVA11/'bin/java','-cp',app.CACHE/'r8.jar','com.android.tools.r8.D8',
                 '--min-api','26','--lib',app.CACHE/'android.jar','--output',work,work/'bridge.jar')

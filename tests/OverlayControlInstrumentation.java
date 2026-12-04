@@ -21,24 +21,19 @@ public final class OverlayControlInstrumentation extends Instrumentation {
     if(!command.action.equals("weight_set")&&!command.action.equals("rotate"))throw new SecurityException("Non-load test allowlist");
     long before=System.currentTimeMillis()/1000;String previous="";try{previous=ParentStore.read(new File(root,"voice-command-status.json"));}catch(Exception ignored){}
     OverlayService overlay=service();if(overlay==null)throw new IllegalStateException("Overlay absent");
-    final boolean[] delivered={false};
-    SpeechEngine.deliver(new JSONObject().put("text",phrase).put("result",new JSONArray().put(new JSONObject().put("conf",.99))),new SpeechEngine.Listener(){
-      public void status(String s){}public void partial(String s){}public void done(){}
-      public void result(String text){delivered[0]=true;new Handler(Looper.getMainLooper()).post(()->overlay.execute(CommandParser.parse(text),text));}
-    });
-    if(!delivered[0])throw new IllegalStateException("Decoder rejected fixture");
+    SpeechEngine.deliver(new JSONObject().put("text",phrase).put("result",new JSONArray().put(new JSONObject().put("conf",.99))),overlay.recognitionListener());
     long deadline=SystemClock.elapsedRealtime()+35000;JSONObject receipt=null;
     while(SystemClock.elapsedRealtime()<deadline){
       try{String raw=ParentStore.read(new File(root,"voice-command-status.json"));JSONObject row=new JSONObject(raw);
         if(!raw.equals(previous)&&row.optLong("at_epoch")>=before&&command.action.equals(row.optString("action"))&&(command.kilograms==null||command.kilograms.doubleValue()==row.optDouble("target_kg",-1))){receipt=row;break;}
-      }catch(Exception ignored){}SystemClock.sleep(100);
+      }catch(Exception ignored){}SystemClock.sleep(10);
     }
     boolean success=receipt!=null&&(command.action.equals("rotate")?receipt.optString("result").contains("geprüft"):receipt.optString("result").contains("zurückgelesen"));
     JSONObject check=new JSONObject().put("action",command.action).put("target_kg",command.kilograms==null?JSONObject.NULL:command.kilograms).put("message",receipt==null?"No fresh final receipt":receipt.optString("result"));
-    if(receipt!=null)check.put("at_epoch",receipt.optLong("at_epoch"));
+    if(receipt!=null)check.put("at_epoch",receipt.optLong("at_epoch")).put("command_to_confirmation_ms",receipt.optLong("command_latency_ms",-1));
     if(command.action.equals("weight_set")){
       JSONObject nativeState=new JSONObject(TrainingAccessibilityService.weightState());check.put("native_kg",nativeState.optDouble("current_kg",-1)).put("load_off",nativeState.optBoolean("load_off"));success=success&&nativeState.optBoolean("load_off")&&nativeState.optDouble("current_kg",-1)==command.kilograms;
-      try{JSONObject record=new JSONObject(ParentStore.read(new File(getTargetContext().getFilesDir(),"local-control-last.json")));check.put("native_result",record.optJSONObject("native_result"));}catch(Exception ignored){}
+      try{JSONObject record=new JSONObject(ParentStore.read(new File(getTargetContext().getFilesDir(),"local-control-last.json")));check.put("native_result",record.optJSONObject("native_result")).put("timings_ms",record.optJSONObject("timings_ms"));}catch(Exception ignored){}
     }else check.put("display_rotation",((android.view.WindowManager)getTargetContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRotation());
     check.put("passed",success).put("elapsed_ms",SystemClock.elapsedRealtime()-began);results.put(check);
     return success;
@@ -73,7 +68,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         state.put("voice_enabled",c.getSharedPreferences("overlay",0).getBoolean("voice_enabled",true)).put("autostart",BootStart.enabled(c)).put("input",c.getSharedPreferences("overlay",0).getInt("input",0)).put("microphone_permission",new MicrophoneMonitor(c,()->{}).permitted()).put("usb_audio_available",new MicrophoneMonitor(c,()->{}).find(SpeechEngine.INPUT_USB)!=null);
         result.putString("display_state",state.toString());finish(-1,result);return;
       }
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("spotify")&&!mode.equals("weight_reject")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("mapped_probe")&&!mode.equals("spotify")&&!mode.equals("weight_reject")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
@@ -106,6 +101,16 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         JSONObject finalState=new JSONObject(TrainingAccessibilityService.weightState());
         boolean success=(delta==-.5||delta==-1)&&restored.contains("zurückgelesen")&&finalState.optBoolean("load_off")&&finalState.optDouble("current_kg",-1)==initial;
         results.put(new JSONObject().put("action","key_probe").put("before_kg",initial).put("after_key_kg",value).put("delta_kg",delta).put("key_roundtrip_ms",keyMs).put("key_to_readback_ms",changeMs).put("elapsed_ms",SystemClock.elapsedRealtime()-began).put("restored_kg",finalState.optDouble("current_kg",-1)).put("load_off",finalState.optBoolean("load_off")).put("restore_message",restored).put("passed",success).put("at_epoch",System.currentTimeMillis()/1000));
+      }else if(mode.equals("mapped_probe")){
+        try(LocalAdb lease=LocalAdb.lease()){
+          if(!LocalAdb.read("id").startsWith("uid=2000(shell)"))throw new SecurityException("Nonroot shell required");
+          LocalControlProfiles profiles=new LocalControlProfiles(c);JSONArray rows=profiles.mappings();
+          String id=LocalNativeWeight.nonce(),agent=LocalNativeWeight.agent(c),pid=LocalNativeWeight.pid();
+          String options=LocalNativeWeight.mappedRequest(id,rows,16,34,SystemClock.elapsedRealtime()+2500).replace("set-mapped31502|","probe-mapped31502|");
+          long began=SystemClock.elapsedRealtime();JSONObject reply=LocalNativeWeight.dispatch(agent,pid,options,id);
+          boolean bound=false;for(int n=0;n<rows.length();n++)if(rows.getJSONObject(n).getString("profile_id").equals(reply.optString("profile_id")))bound=true;
+          results.put(new JSONObject().put("action","mapped_profile_probe").put("passed",bound&&!reply.optBoolean("action_issued",true)&&("rejected".equals(reply.optString("phase"))||"preview".equals(reply.optString("phase")))).put("native_result",reply).put("at_epoch",System.currentTimeMillis()/1000).put("elapsed_ms",SystemClock.elapsedRealtime()-began));
+        }
       }else if(mode.equals("local_checks")||mode.equals("long_lease")){
         for(int i=0;i<(mode.equals("long_lease")?2:3);i++){
           long began=SystemClock.elapsedRealtime();
@@ -130,7 +135,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
             &&"weight_set".equals(record.optString("action"))&&record.optDouble("target_kg",-1)==13
             &&"blocked".equals(record.optString("status"))&&"initial_weight".equals(record.optString("stage"))
             &&record.optInt("boot_count",-1)==android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-2);
-        check.put("action","weight_guard").put("passed",blocked).put("native_profile_verified_before_guard",blocked).put("weight_input_blocked",blocked);
+        check.put("action","weight_guard").put("passed",blocked).put("signed_profile_mapping_verified_before_guard",blocked).put("weight_input_blocked",blocked);
         check.remove("load_off");check.put("load_state","not_confirmed");
       }else if(mode.equals("spotify")){
         if(freshSpotifyCheck)new SpotifyControlStore(c).invalidate();

@@ -397,8 +397,10 @@ public class OverlayService extends Service {
     if(command.kilograms!=null)value.put("target_kg",command.kilograms);
     ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-recognition-status.json"),value.toString());
   }catch(Exception ignored){}}
-  void commandStatus(CommandParser.Command command,String outcome){try{org.json.JSONObject value=new org.json.JSONObject().put("event_id",java.util.UUID.randomUUID().toString()).put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
-  void execute(CommandParser.Command command, String heard) {
+  void commandStatus(CommandParser.Command command,String outcome){commandStatus(command,outcome,0);}
+  void commandStatus(CommandParser.Command command,String outcome,long recognizedAt){try{org.json.JSONObject value=new org.json.JSONObject().put("event_id",java.util.UUID.randomUUID().toString()).put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(recognizedAt>0)value.put("command_latency_ms",android.os.SystemClock.elapsedRealtime()-recognizedAt);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
+  void execute(CommandParser.Command command,String heard){execute(command,heard,android.os.SystemClock.elapsedRealtime());}
+  void execute(CommandParser.Command command, String heard,long recognizedAt) {
     if(busy){
       if(command.action.equals("load_off")){stopAfterAction=true;stopHeard=heard;showStatus("Ausschalten angefordert · vorherige Bedienaktion wird abgeschlossen",true);}
       else showStatus("Vorheriger Trainingsbefehl wird noch verarbeitet · bitte kurz warten",true);
@@ -415,7 +417,7 @@ public class OverlayService extends Service {
       commands.execute(()->{
         String message;
         try{message=deviceControl.execute(command);}catch(Exception unavailable){message="Steuerverbindung oder Trainingszustand nicht bestätigt · keine Änderung";}
-        final String result=message;ui(()->{busy=false;updateMic();commandStatus(command,result);showStatus(CommandFeedback.format(heard,result),true);if(stopAfterAction){stopAfterAction=false;execute(CommandParser.parse("Gewicht ausschalten"),stopHeard);}});
+        final String result=message;ui(()->{busy=false;updateMic();commandStatus(command,result,recognizedAt);showStatus(CommandFeedback.format(heard,result),true);if(stopAfterAction){stopAfterAction=false;execute(CommandParser.parse("Gewicht ausschalten"),stopHeard);}});
       });return;
     }
     if (CommandParser.trainingAction(command.action)) {
@@ -462,9 +464,11 @@ public class OverlayService extends Service {
       showStatus(microphones.describe(input), true);
       return;
     }
-    engine.start(
-        input,
-        new SpeechEngine.Listener() {
+    engine.start(input,recognitionListener());
+    updateMic();
+  }
+  SpeechEngine.Listener recognitionListener(){
+    return new SpeechEngine.Listener() {
           public void status(String s) {
             ui(
                 () -> {
@@ -479,9 +483,8 @@ public class OverlayService extends Service {
 
           public void decision(String stage,CommandParser.Command command){ui(()->recognitionStatus(stage,command));}
 
-          public void result(String s) {
-            ui(() -> execute(CommandParser.parse(s), s));
-          }
+          public void result(String s){result(s,android.os.SystemClock.elapsedRealtime());}
+          public void result(String s,long recognizedAt){ui(()->execute(CommandParser.parse(s),s,recognizedAt));}
 
           public void done() {
             ui(
@@ -491,8 +494,7 @@ public class OverlayService extends Service {
                   if(reconnectPending)ensureListening();
                 });
           }
-        });
-    updateMic();
+        };
   }
 
   void drag(View grip, Runnable tap) {

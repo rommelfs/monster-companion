@@ -175,6 +175,7 @@ public class TrainingAccessibilityService extends AccessibilityService {
         if(!service.getSystemService(PowerManager.class).isInteractive()||snapshot.incomplete)throw new IllegalStateException();
         TrainingControls.Decision idle=TrainingControls.choose(snapshot.packageName,snapshot.page.toString(),snapshot.elements,CommandParser.parse("Gewicht einschalten"));
         String page=CommandParser.normalize(snapshot.page.toString());
+        if(TrainingControls.motorFault(page))return new org.json.JSONObject().put("error","Speediance meldet einen Motorfehler · keine Änderung").toString();
         if(idle.index<0||!page.matches("(?s).*\\bkg\\b.*")||page.matches("(?s).*\\b(lb|lbs|pfund)\\b.*"))return new org.json.JSONObject().put("error","Gewicht nur bei eindeutig ausgeschalteter Last und kg-Anzeige einstellbar").toString();
         org.json.JSONObject found=null;
         for(AccessibilityNodeInfo node:snapshot.nodes){

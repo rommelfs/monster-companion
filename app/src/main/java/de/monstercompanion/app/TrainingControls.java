@@ -67,6 +67,7 @@ public final class TrainingControls {
         : "Trainingsansicht erkannt · keine eindeutige Pausentaste · Gewichtssteuerung unter Last offen";
   }
 
+  static boolean motorFault(String page){String s=CommandParser.normalize(page);return s.contains("fehlercode")||s.contains("error code")||(s.contains("motor")&&(s.contains("gesperrt")||s.contains("locked")));}
   static boolean loadLabel(String action,String raw){String label=CommandParser.normalize(raw);return action.equals("load_on")?java.util.Arrays.asList("einschalten","turn on","gewicht einschalten","last einschalten").contains(label):action.equals("load_off")&&java.util.Arrays.asList("ausschalten","turn off","gewicht ausschalten","last ausschalten").contains(label);}
   public static Decision choose(
       String packageName, String page, List<Element> elements, CommandParser.Command command) {

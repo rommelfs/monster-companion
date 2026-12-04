@@ -1,0 +1,43 @@
+{
+  "version": "0.17.0",
+  "date": "2026-12-04",
+  "installed": false,
+  "installed_version": "0.16.1",
+  "actual_weight_change_test": false,
+  "entire_weight_command_under_500ms_verified": false,
+  "training_started": false,
+  "load_activated": false,
+  "tests": {
+    "local_adapter_and_voice": 46,
+    "real_java_bridge_with_own_test_doubles": 17,
+    "native_grid_and_scene": 27,
+    "native_profile_candidates": 12,
+    "command_parser": 70,
+    "training_policy_and_context": 35,
+    "workout_options": 18,
+    "import_preview": 31,
+    "bridge_connection": 6,
+    "spotify_wrapper": 16
+  },
+  "read_only_device_probe": {
+    "actual_weight_latency_test": false,
+    "dispatch_to_observed_result_ms": 274,
+    "load_activated": false,
+    "native_result": {
+      "action_issued": false,
+      "elapsed_ms": 14,
+      "load_off": false,
+      "phase": "rejected",
+      "reason": "motor_fault_visible",
+      "target_kg": 34
+    },
+    "passed": true,
+    "profile_bound_to_owner_mapping": true,
+    "training_started": false,
+    "weight_action_issued": false,
+    "device_load_state": "not_confirmed_due_to_visible_motor_fault"
+  },
+  "device_precondition": "Last observed: native home with motor locked/error code 6; user must resolve and open free training with load off",
+  "apk_sha256": "d098c3bc64a0c95f0c6a0d459d15a4c200f436048039bf36c60ff79877dac5b7",
+  "native_agent_sha256": "86fe5ee4f22fc4b11c4156a568a56c02f6690448c4991781d8bc55d5fb215464"
+}

@@ -17,22 +17,26 @@ public class LocalDeviceControlLocalTest {
     JSONArray rows=new JSONArray();for(int i=-4;i<=4;i++)rows.put(new JSONArray().put(current+i).put(new JSONArray().put(50+(i+4)*100).put(1500).put(150+(i+4)*100).put(1700)));
     return new JSONObject().put("package","com.speediance.faraday").put("load_off",true).put("unit","kg").put("current_kg",current).put("bounds",new JSONArray("[50,1500,950,1700]")).put("values",rows);
   }
-  static JSONObject identity(long id)throws Exception{return new JSONObject().put("profile_id","profile-"+id).put("server_type",1).put("app_user_id",id);}
+  static JSONObject identity(long id)throws Exception{return new JSONObject().put("profile_id",String.format(java.util.Locale.ROOT,"00000000-0000-0000-0000-%012d",id)).put("server_type",1).put("app_user_id",id);}
   static class Fake extends LocalDeviceControl {
     final Queue<JSONObject> states=new LinkedList<>(),identities=new LinkedList<>();int motions,focusCalls;boolean brokenRunner,brokenFocus,missingAfter;String nativeReject="";
     Fake()throws Exception{super(RuntimeEnvironment.getApplication());deadline=SystemClock.elapsedRealtime()+20000;ParentStore.write(journal,"{}");}
     JSONObject next(Queue<JSONObject> q)throws Exception{if(q.isEmpty())throw new IOException("No fresh fixture");return q.remove();}
-    @Override JSONObject profile()throws Exception{return next(identities);}
+    @Override JSONObject profile()throws Exception{throw new AssertionError("No external current-profile lookup on fast path");}
+    @Override JSONArray mappedProfiles()throws Exception{return new JSONArray().put(identity(101)).put(identity(102));}
     @Override JSONObject snapshot()throws Exception{if(missingAfter&&motions>0)throw new IOException("Readback missing");return next(states);}
     @Override void focus()throws Exception{live();focusCalls++;if(brokenFocus)throw new IOException("Native focus missing");}
     @Override String nativeAgent()throws Exception{if(brokenRunner)throw new IOException("Agent unavailable");return "/own/agent.so";}
     @Override String nativePid(){return "12345";}
     @Override JSONObject nativeSet(String agent,String pid,String options,String id)throws Exception{
-      String[] parts=options.split("\\|",-1);double expected=Double.parseDouble(parts[4]),target=Double.parseDouble(parts[5]);
+      String[] parts=options.split("\\|",-1);double expected=Double.parseDouble(parts[3]),target=Double.parseDouble(parts[4]);
       JSONObject r=new JSONObject().put("request_id",id).put("action_issued",false);
       if(!nativeReject.isEmpty())return r.put("phase","rejected").put("reason",nativeReject);
+      focus();JSONObject initial=next(identities);LocalControlRules.plan(next(states),expected,expected);
+      focus();if(!LocalControlRules.sameProfile(initial,next(identities)))return r.put("phase","rejected").put("reason","profile_changed");
       if(expected!=target)motions++;
-      return r.put("phase",expected==target?"preview":"confirmed").put("before_kg",expected).put("target_kg",target).put("after_kg",target).put("load_off",true).put("action_issued",expected!=target);
+      focus();if(!LocalControlRules.sameProfile(initial,next(identities)))return r.put("phase","unconfirmed").put("action_issued",expected!=target).put("reason","profile_changed");
+      return r.put("profile_id",initial.getString("profile_id")).put("phase",expected==target?"preview":"confirmed").put("before_kg",expected).put("target_kg",target).put("after_kg",target).put("load_off",true).put("action_issued",expected!=target);
     }
   }
   Fake ready()throws Exception{Fake f=new Fake();f.states.add(state(16));f.states.add(state(16));f.states.add(state(15));for(int i=0;i<3;i++)f.identities.add(identity(101));return f;}
@@ -54,6 +58,16 @@ public class LocalDeviceControlLocalTest {
   @Test public void distantTargetUsesOneAbsoluteAction()throws Exception{Fake f=ready();f.states.clear();f.states.add(state(16));f.states.add(state(16));f.states.add(state(34));Assert.assertTrue(f.weight(CommandParser.parse("Gewicht auf 34 Kilo")).contains("zurückgelesen"));Assert.assertEquals(1,f.motions);}
   @Test public void ambiguousRasterDoesNotFallBackOrRetry()throws Exception{Fake f=ready();f.nativeReject="target_index_ambiguous";rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);Assert.assertFalse(f.inputStarted);}
   @Test public void rejectedNativeProfileDoesNotFallBack()throws Exception{Fake f=ready();f.nativeReject="profile_changed";rejects(()->f.weight(command()));Assert.assertEquals(0,f.motions);Assert.assertFalse(f.inputStarted);}
+  @Test public void nativeBindingMustBelongToSignedCandidates()throws Exception{
+    JSONObject r=new JSONObject("{phase:'confirmed',before_kg:16,target_kg:15,after_kg:15,load_off:true,action_issued:true}");
+    JSONArray rows=new JSONArray().put(identity(101));rejects(()->LocalNativeWeight.confirmedMapped(r,rows,16,15));
+    r.put("profile_id",identity(102).getString("profile_id"));rejects(()->LocalNativeWeight.confirmedMapped(r,rows,16,15));
+    r.put("profile_id",identity(101).getString("profile_id"));LocalNativeWeight.confirmedMapped(r,rows,16,15);
+  }
+  @Test public void malformedOrDuplicateCandidateMapNeverDispatches()throws Exception{
+    String id=LocalNativeWeight.nonce();rejects(()->LocalNativeWeight.mappedRequest(id,new JSONArray().put(identity(101)).put(identity(101)),16,34,123));
+    rejects(()->LocalNativeWeight.mappedRequest(id,new JSONArray().put(identity(101).put("profile_id","';bad")),16,34,123));
+  }
   @Test public void nativeConfirmationMustMatchTargetAndOffState()throws Exception{
     JSONObject r=new JSONObject("{phase:'confirmed',before_kg:16,target_kg:15,after_kg:15,load_off:true,action_issued:true}");LocalNativeWeight.confirmed(r,16,15);
     rejects(()->LocalNativeWeight.confirmed(new JSONObject(r.toString()).put("load_off",false),16,15));
