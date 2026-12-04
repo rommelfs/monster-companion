@@ -12,8 +12,8 @@ import org.json.*;
  * Separate signed test APK. The production APK exposes no test entry point.
  */
 public final class OverlayControlInstrumentation extends Instrumentation {
-  String runId,mode,restoreKg;File root;JSONArray results=new JSONArray();
-  @Override public void onCreate(Bundle args){super.onCreate(args);runId=args==null?"":args.getString("run_id","");mode=args==null?"":args.getString("mode","");restoreKg=args==null?null:args.getString("restore_kg");start();}
+  String runId,mode,restoreKg;boolean freshSpotifyCheck;File root;JSONArray results=new JSONArray();
+  @Override public void onCreate(Bundle args){super.onCreate(args);freshSpotifyCheck=args!=null&&"true".equals(args.getString("fresh_spotify_check"));runId=args==null?"":args.getString("run_id","");mode=args==null?"":args.getString("mode","");restoreKg=args==null?null:args.getString("restore_kg");start();}
   OverlayService service()throws Exception{Field field=OverlayService.class.getDeclaredField("running");field.setAccessible(true);return (OverlayService)field.get(null);}
   boolean submit(String phrase)throws Exception{
     long began=SystemClock.elapsedRealtime();
@@ -43,6 +43,28 @@ public final class OverlayControlInstrumentation extends Instrumentation {
     check.put("passed",success).put("elapsed_ms",SystemClock.elapsedRealtime()-began);results.put(check);
     return success;
   }
+  int spotifyPlayback()throws Exception{
+    String current="";int found=-1,count=0;
+    for(String line:LocalAdb.shell("dumpsys media_session").split("\n")){
+      String text=line.trim();if(text.startsWith("package="))current=text.substring(8);
+      if(current.equals("com.spotify.music")&&text.startsWith("state=PlaybackState")){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("state=PlaybackState \\{state=([0-9]+)").matcher(text);
+        if(m.find()){found=Integer.parseInt(m.group(1));count++;current="";}
+      }
+    }return count==1?found:-1;
+  }
+  boolean spotifyVoice(String phrase,int expected)throws Exception{
+    CommandParser.Command command=CommandParser.parse(phrase);
+    if(!command.action.equals("play")&&!command.action.equals("pause"))throw new SecurityException("Music-only test");
+    long began=SystemClock.elapsedRealtime();OverlayService overlay=service();
+    SpeechEngine.deliver(new JSONObject().put("text",phrase).put("result",new JSONArray().put(new JSONObject().put("conf",.99))),new SpeechEngine.Listener(){
+      public void status(String s){}public void partial(String s){}public void done(){}
+      public void result(String text){new Handler(Looper.getMainLooper()).post(()->overlay.execute(CommandParser.parse(text),text));}
+    });
+    long until=SystemClock.elapsedRealtime()+55000;int observed=-1;
+    do{SystemClock.sleep(300);observed=spotifyPlayback();if(observed==expected)break;}while(SystemClock.elapsedRealtime()<until);
+    boolean passed=observed==expected;results.put(new JSONObject().put("action",command.action).put("expected_spotify_state",expected).put("observed_spotify_state",observed).put("passed",passed).put("at_epoch",System.currentTimeMillis()/1000).put("elapsed_ms",SystemClock.elapsedRealtime()-began));return passed;
+  }
   @Override public void onStart(){Bundle result=new Bundle();
     try{
       if(mode.equals("display_state")){
@@ -51,7 +73,7 @@ public final class OverlayControlInstrumentation extends Instrumentation {
         state.put("voice_enabled",c.getSharedPreferences("overlay",0).getBoolean("voice_enabled",true)).put("autostart",BootStart.enabled(c)).put("input",c.getSharedPreferences("overlay",0).getInt("input",0)).put("microphone_permission",new MicrophoneMonitor(c,()->{}).permitted()).put("usb_audio_available",new MicrophoneMonitor(c,()->{}).find(SpeechEngine.INPUT_USB)!=null);
         result.putString("display_state",state.toString());finish(-1,result);return;
       }
-      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("weight_reject")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
+      java.util.UUID.fromString(runId);if(!mode.equals("weights")&&!mode.equals("single_weight")&&!mode.equals("spotify")&&!mode.equals("weight_reject")&&!mode.equals("key_probe")&&!mode.equals("rotation")&&!mode.equals("local_checks")&&!mode.equals("long_lease")&&!mode.equals("weight_guard"))throw new SecurityException("Unknown test mode");
       Context c=getTargetContext();root=c.getExternalFilesDir(null);c.startForegroundService(new Intent(c,OverlayService.class));
       long deadline=SystemClock.elapsedRealtime()+10000;while(service()==null&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(100);
       ParentStore.write(new File(root,"control-test-ready.json"),new JSONObject().put("run_id",runId).put("ready",service()!=null).toString());
@@ -110,6 +132,13 @@ public final class OverlayControlInstrumentation extends Instrumentation {
             &&record.optInt("boot_count",-1)==android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-2);
         check.put("action","weight_guard").put("passed",blocked).put("native_profile_verified_before_guard",blocked).put("weight_input_blocked",blocked);
         check.remove("load_off");check.put("load_state","not_confirmed");
+      }else if(mode.equals("spotify")){
+        if(freshSpotifyCheck)new SpotifyControlStore(c).invalidate();
+        if(spotifyVoice("Musik abspielen",3)){
+          spotifyVoice("Musik pausieren",2);SystemClock.sleep(4000);
+          SpotifyControlStore wrapper=new SpotifyControlStore(c);JSONObject last=wrapper.latest();
+          results.getJSONObject(results.length()-1).put("last_spotify_account_cache_ready",last!=null&&wrapper.ready(last.optString("profile_id")));
+        }
       }else if(mode.equals("weight_reject")){
         JSONObject before=new JSONObject(TrainingAccessibilityService.weightState());double initial=before.getDouble("current_kg");
         if(!before.optBoolean("load_off"))throw new SecurityException("OFF required");

@@ -50,6 +50,16 @@ def account_target(root,label):
  if len(matches)!=1:raise FamilyError('spotify_account_login_required')
  return matches[0]
 
+def playback_state(raw):
+ current='';states=[]
+ for line in raw.splitlines():
+  text=line.strip()
+  if text.startswith('package='):current=text[8:]
+  if current=='com.spotify.music' and text.startswith('state=PlaybackState'):
+   match=re.search(r'state=PlaybackState \{state=([0-9]+)',text)
+   if match:states.append(int(match[1]));current=''
+ return states[0] if len(states)==1 else None
+
 class NativeUi:
  def __init__(self,adb,serial):self.adb=[adb,'-s',serial]
  def lease(self):
@@ -97,11 +107,14 @@ class NativeUi:
   raise FamilyError('spotify_account_switch_not_verified')
  def restore(self):
   self.run('shell','am','start','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n','com.speediance.faraday/.MainActivity')
-  command=['shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls','true']
+  command=['shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls' if getattr(self,'return_controls',True) else 'finish_spotify_account_check','true']
   if getattr(self,'verified_label',''):command+=['--es','spotify_verified_label',self.verified_label]
   self.run(*command)
 
  def media(self,action,rid):
+  expected=3 if action=='play' else None
+  if action=='play_pause':
+   before=playback_state(self.run('shell','dumpsys','media_session').decode());expected=2 if before==3 else 3
   self.run('shell','am','start','-n','de.monstercompanion.app/.MainActivity','--es','spotify_media_action',action,'--es','media_request_id',rid)
   for _ in range(12):
    time.sleep(.25)
@@ -109,7 +122,12 @@ class NativeUi:
    except (ValueError,subprocess.CalledProcessError):continue
    if receipt.get('request_id')==rid:
     if not receipt.get('accepted'):raise FamilyError('spotify_media_receiver_unavailable')
-    return
+    if expected is None:return
+    until=time.monotonic()+8
+    while time.monotonic()<until:
+     if playback_state(self.run('shell','dumpsys','media_session').decode())==expected:return
+     time.sleep(.3)
+    raise FamilyError('spotify_media_state_not_confirmed')
   raise FamilyError('spotify_media_dispatch_not_confirmed')
 
 def run(db,adb,serial,key,rid):
@@ -121,6 +139,7 @@ def _run(db,adb,serial,key,rid):
  store=FamilyStore(db);tables(store);ui=NativeUi(adb,serial);result={};ui_started=False;lease=None
  try:
   store._owner(key);row=store.db.execute('SELECT * FROM spotify_requests WHERE request_id=?',(rid,)).fetchone();req=json.loads(row['payload'])
+  ui.return_controls=req['action']=='prepare'
   if row['status']=='completed':return {'spotify_account_verified':True,'reused':True,'training_started':False}
   if row['status']=='blocked':return {'spotify_account_verified':False,'error':row['error'],'training_started':False}
   if int(time.time())-req['created_at_epoch']>120:raise FamilyError('spotify_authorization_expired')

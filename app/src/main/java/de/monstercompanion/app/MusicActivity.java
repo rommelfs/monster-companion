@@ -24,7 +24,9 @@ public class MusicActivity extends CompanionDialogActivity {
   String label=wrapper.label(profileId);JSONObject last=wrapper.latest();
   account.setText(label.isEmpty()?"Spotify-Konto noch nicht verbunden":wrapper.ready(profileId)?"Spotify-Konto: "+label:wrapper.pending(profileId)?"Spotify-Konto wird vorbereitet …":"Spotify-Anmeldung oder Kontowechsel erforderlich");
   if(last!=null&&profileId.equals(last.optString("profile_id"))&&"blocked".equals(last.optString("status")))feedback.setText(last.optString("error").contains("pin")||last.optString("error").contains("login")?"Spotify-Anmeldung oder dortige PIN erforderlich. Danach erneut prüfen.":last.optString("error").contains("media")?"Spotify hat den Medienbefehl nicht bestätigt. Bitte erneut versuchen.":"Spotify-Kontoprüfung unterbrochen · erneut prüfen / wechseln.");
-  else if(wrapper.ready(profileId)&&!wrapper.pending(profileId))feedback.setText("");
+  else {
+   try{JSONObject receipt=new JSONObject(ParentStore.read(new java.io.File(getExternalFilesDir(null),"music-command-status.json")));if(System.currentTimeMillis()/1000-receipt.optLong("at_epoch",0)<30)feedback.setText(receipt.optString("result"));else if(wrapper.ready(profileId)&&!wrapper.pending(profileId))feedback.setText("");}catch(Exception ignored){}
+  }
  }
  @Override protected void onStart(){super.onStart();getWindow().setLayout(Math.min(units(460),(int)(getResources().getDisplayMetrics().widthPixels*.9)),Math.min(units(560),(int)(getResources().getDisplayMetrics().heightPixels*.75)));}
  @Override protected void onResume(){super.onResume();foreground=true;handler.post(poll);}

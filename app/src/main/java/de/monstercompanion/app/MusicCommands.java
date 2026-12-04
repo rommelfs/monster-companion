@@ -22,15 +22,7 @@ public final class MusicCommands {
           ? "Medienlautstärke unverändert · Grenze oder feste Ausgabe"
           : "Medienlautstärke " + after + "/" + audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
     }
-    if(!action.equals("pause")){
-      org.json.JSONObject profile=new ActiveProfileStore(c).current();
-      if(profile==null)return "Speediance-Profil nicht bestätigt · Musik unverändert";
-      SpotifyControlStore wrapper=new SpotifyControlStore(c);String pid=profile.optString("profile_id");
-      if(!wrapper.ready(pid)){
-        try{wrapper.request(pid,action,true);return "Spotify-Konto wird geprüft · kurz warten";}
-        catch(Exception missing){return "Spotify-Konto noch nicht verbunden · Spotify-Steuerung öffnen";}
-      }
-    }
+    if(!action.equals("pause"))return LocalMusicControl.submit(c,action);
     return dispatchSpotify(c,action);
   }
   static String dispatchSpotify(Context c,String action){

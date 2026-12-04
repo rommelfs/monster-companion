@@ -385,11 +385,18 @@ public class OverlayService extends Service {
     clampSoon();
   }
 
+  static void musicResult(String action,String result){OverlayService service=running;if(service!=null)service.main.post(()->{if(!service.destroyed){service.commandStatus(new CommandParser.Command(action,null,null),result);service.showStatus(result,true);}});}
+
   void media(String action) {
     if(busy){showStatus("Gerätesteuerung läuft · bitte kurz warten",true);return;}
-    showStatus(VoiceCommands.run(this, action), true);
+    String result=VoiceCommands.run(this,action);commandStatus(new CommandParser.Command(action,null,null),result);showStatus(result,true);
   }
 
+  void recognitionStatus(String stage,CommandParser.Command command){try{
+    org.json.JSONObject value=new org.json.JSONObject().put("stage",stage).put("action",command.action).put("at_epoch",System.currentTimeMillis()/1000);
+    if(command.kilograms!=null)value.put("target_kg",command.kilograms);
+    ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-recognition-status.json"),value.toString());
+  }catch(Exception ignored){}}
   void commandStatus(CommandParser.Command command,String outcome){try{org.json.JSONObject value=new org.json.JSONObject().put("event_id",java.util.UUID.randomUUID().toString()).put("action",command.action).put("result",outcome).put("at_epoch",System.currentTimeMillis()/1000);if(command.kilograms!=null)value.put("target_kg",command.kilograms);ParentStore.write(new java.io.File(getExternalFilesDir(null),"voice-command-status.json"),value.toString());}catch(Exception ignored){}}
   void execute(CommandParser.Command command, String heard) {
     if(busy){
@@ -467,8 +474,10 @@ public class OverlayService extends Service {
           }
 
           public void partial(String s) {
-            ui(() -> {showStatus("Höre: " + s, false);main.postDelayed(hideStatus,2500);});
+            ui(() -> {CommandParser.Command command=CommandParser.parse(s);if(!command.action.equals("none"))recognitionStatus("partial_only",command);showStatus("Höre: " + s, false);main.postDelayed(hideStatus,2500);});
           }
+
+          public void decision(String stage,CommandParser.Command command){ui(()->recognitionStatus(stage,command));}
 
           public void result(String s) {
             ui(() -> execute(CommandParser.parse(s), s));

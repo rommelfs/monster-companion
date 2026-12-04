@@ -25,6 +25,31 @@ from speediance_api import ApiReadError
 REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
 
 
+class DeviceLink:
+    """Reconnect only the configured WLAN debug peer; never retry device actions."""
+    def __init__(self,adb,serial):self.adb=adb;self.serial=serial;self.checked=-100;self.ready=False
+    def ensure(self):
+        now=time.monotonic()
+        if now-self.checked<10:
+            if not self.ready:raise OSError('device_link_unavailable')
+            return
+        self.checked=now;self.ready=False
+        def connected():
+            p=subprocess.run([self.adb,'-s',self.serial,'get-state'],capture_output=True,timeout=4)
+            return p.returncode==0 and p.stdout.strip()==b'device'
+        if connected():self.ready=True;return
+        if re.fullmatch(r'(?:[0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{1,5}',self.serial):
+            subprocess.run([self.adb,'connect',self.serial],capture_output=True,timeout=6)
+            self.ready=connected()
+        if not self.ready:raise OSError('device_link_unavailable')
+
+
+def completed(future,kind):
+    try:return future.result()
+    except Exception as error:
+        return {'background_job_failed':True,'job':kind,'exception_type':type(error).__name__}
+
+
 def adb_read(adb,name):
     p=subprocess.run(adb+['shell','cat',REMOTE+name],capture_output=True,timeout=15)
     if p.returncode:
@@ -148,7 +173,7 @@ def main():
         for row in interrupted:
             store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('error',row[0]))
             store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(row[0],'generation_interrupted'))
-    adb=[args.adb,'-s',args.serial];client=ChatGPT();last='';future=None;music_future=None
+    adb=[args.adb,'-s',args.serial];link=DeviceLink(args.adb,args.serial);client=ChatGPT();last='';future=None;music_future=None
     started_at=time.time();active_checked=0;active_prepared=set()
     atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
     print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
@@ -162,8 +187,11 @@ def main():
                 stop_file=DEFAULT_ROOT/'bridge-stop.json'
                 if stop_file.exists() and json.loads(stop_file.read_text()).get('at',0)>=started_at:break
                 try:
-                    if future is not None and future.done():print(json.dumps(future.result()),flush=True);future=None
-                    if music_future is not None and music_future.done():print(json.dumps(music_future.result()),flush=True);music_future=None
+                    link.ensure()
+                    if future is not None and future.done():
+                        finished=future;future=None;print(json.dumps(completed(finished,'planning')),flush=True)
+                    if music_future is not None and music_future.done():
+                        finished=music_future;music_future=None;print(json.dumps(completed(finished,'spotify')),flush=True)
                     if time.monotonic()-active_checked>=6:
                         from active_profile import device as active_device
                         try:active=active_device(store,args.adb,args.serial)

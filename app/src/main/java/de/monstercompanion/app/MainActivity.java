@@ -131,6 +131,10 @@ public class MainActivity extends Activity {
 
   boolean handleMediaProxy(Intent intent){
     if(intent.getBooleanExtra("spotify_account_check",false)){SpotifyControlStore.checking(this,true);OverlayService.accountCheck(true);finish();return true;}
+    if(intent.getBooleanExtra("finish_spotify_account_check",false)){
+      if(intent.hasExtra("spotify_verified_label"))new SpotifyControlStore(this).observe(intent.getStringExtra("spotify_verified_label"));
+      SpotifyControlStore.checking(this,false);OverlayService.accountCheck(false);SpeedianceNavigation.open(this);finish();return true;
+    }
     String action=intent.getStringExtra("spotify_media_action");if(action==null)return false;
     String result=MusicCommands.dispatchSpotify(this,action);try{org.json.JSONObject receipt=new org.json.JSONObject().put("request_id",intent.getStringExtra("media_request_id")).put("accepted",result.equals("Spotify-Befehl angefordert")).put("message",result);ParentStore.write(new java.io.File(getExternalFilesDir(null),"spotify-dispatch-status.json"),receipt.toString());}catch(Exception ignored){}finish();return true;
   }

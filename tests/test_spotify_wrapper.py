@@ -88,3 +88,13 @@ class SpotifyWrapperTests(unittest.TestCase):
   ui=sw.NativeUi('fake','fake');args=['am','start','--es','spotify_verified_label',"Child A's Name"]
   with patch.object(sw.subprocess,'check_output',return_value=b'ok') as call:
    ui.run('shell',*args);self.assertEqual(call.call_args.args[0],['fake','-s','fake','shell',shlex.join(args)])
+
+
+class SpotifyPlaybackStateTests(unittest.TestCase):
+ def test_reads_only_unique_spotify_session(self):
+  raw='package=com.android.bluetooth\nstate=PlaybackState {state=7}\npackage=com.spotify.music\nstate=PlaybackState {state=3}\n'
+  self.assertEqual(sw.playback_state(raw),3);self.assertIsNone(sw.playback_state(raw+raw));self.assertIsNone(sw.playback_state('package=another.app\nstate=PlaybackState {state=3}'))
+ def test_voice_account_check_returns_to_native_app_without_opening_player_dialog(self):
+  ui=sw.NativeUi('fake','fake');ui.return_controls=False
+  with patch.object(ui,'run') as run:
+   ui.restore();args=run.call_args.args;self.assertIn('finish_spotify_account_check',args);self.assertNotIn('open_music_controls',args)

@@ -24,6 +24,8 @@ public final class SpeechEngine {
     void result(String s);
 
     void done();
+
+    default void decision(String stage,CommandParser.Command command) {}
   }
 
   private final Context context;
@@ -196,7 +198,7 @@ public final class SpeechEngine {
             byte[] buffer = new byte[4096];
 
             boolean inputChecked = false;
-            PcmSpeechGate gate=new PcmSpeechGate();
+            PcmSpeechGate gate=new PcmSpeechGate();SpeechEndpoint endpoint=new SpeechEndpoint(android.os.SystemClock.elapsedRealtime());
             String previousPartial = "";
             long partialAt = 0;
             while (listening && !closed) {
@@ -224,11 +226,11 @@ public final class SpeechEngine {
               long audioNow=android.os.SystemClock.elapsedRealtime();gate.process(buffer,n,audioNow);
               if (recognizer.acceptWaveForm(buffer, n)) {
                 JSONObject segment=new JSONObject(recognizer.getResult());
-                if(gate.voiced())deliver(segment,l);recognizer.reset();gate.reset();previousPartial="";
+                if(gate.voiced())deliver(segment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";
               } else {
-                String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();
+                String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();endpoint.partial(t,audioNow);
                 if(PcmSpeechGate.meaningfulPartial(t)&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
-                if(gate.quiet(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();previousPartial="";}
+                if(gate.quiet(audioNow)||endpoint.finish(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";}
               }
             }
             // Manual stop, unplugging and shutdown discard any unfinished utterance.
@@ -267,12 +269,13 @@ public final class SpeechEngine {
     String text=decoded.optString("text").trim();if(text.isEmpty()||text.length()>160)return;
     CommandParser.Command command=CommandParser.parse(text);
     if(command.action.equals("none"))return;
+    listener.decision("final_received",command);
     if(CommandParser.trainingAction(command.action)){
       org.json.JSONArray words=decoded.optJSONArray("result");boolean confident=words!=null&&words.length()>0;double threshold=command.action.equals("load_on")?.90:.80;
       if(words!=null)for(int i=0;i<words.length();i++)if(words.getJSONObject(i).optDouble("conf",0)<threshold)confident=false;
-      if(!confident){listener.status(CommandFeedback.format(text,"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;}
+      if(!confident){listener.decision("rejected_confidence",command);listener.status(CommandFeedback.format(text,"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;}
     }
-    listener.result(text);
+    listener.decision("accepted_final",command);listener.result(text);
   }
   public void close() {
     closed = true;
