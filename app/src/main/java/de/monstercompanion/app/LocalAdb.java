@@ -26,7 +26,10 @@ final class LocalAdb implements Closeable {
   void live()throws IOException{if(Thread.currentThread().isInterrupted()||SystemClock.elapsedRealtime()>deadline)throw new IOException("Lokale Verbindung abgelaufen");}
   void send(String name,int a,int b,byte[] data)throws Exception{
     live();int c=word(name),sum=0;for(byte v:data)sum+=v&255;
-    output.write(ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN).putInt(c).putInt(a).putInt(b).putInt(data.length).putInt(sum).putInt(c^0xffffffff).array());output.write(data);output.flush();
+    byte[] frame=ByteBuffer.allocate(24+data.length).order(ByteOrder.LITTLE_ENDIAN)
+        .putInt(c).putInt(a).putInt(b).putInt(data.length).putInt(sum).putInt(c^0xffffffff).put(data).array();
+    output.write(frame);
+    output.flush();
   }
   Packet packet()throws Exception{
     live();byte[] raw=new byte[24];input.readFully(raw);ByteBuffer b=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
@@ -63,6 +66,17 @@ final class LocalAdb implements Closeable {
       else if(!pump())throw new EOFException();
     }return bytes.toByteArray();
   }
+  String asciiLine()throws Exception{
+    StringBuilder line=new StringBuilder();
+    for(int i=0;i<96;i++){
+      int character=exact(1)[0]&255;
+      if(character=='\n')return line.toString();
+      if(character=='\r')continue;
+      if(character<32||character>126)break;
+      line.append((char)character);
+    }
+    throw new IOException("Ungültige lokale Rückmeldung");
+  }
   String text(int limit)throws Exception{
     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     while(true){
@@ -81,17 +95,19 @@ final class LocalAdb implements Closeable {
     socket.close();
   }
   static String read(String command)throws Exception{
-    if(!command.equals("id")&&!command.equals("pidof com.speediance.faraday")&&!command.equals("dumpsys window")&&!command.equals("dumpsys window displays")&&!command.equals("wm user-rotation")&&!command.equals("wm fixed-to-user-rotation")&&!command.equals("settings get system user_rotation")&&!command.equals("settings get system accelerometer_rotation"))throw new SecurityException("Lesebefehl nicht erlaubt");
+    if(!command.equals("id -u && pidof com.speediance.faraday")&&!command.equals("id")&&!command.equals("pidof com.speediance.faraday")&&!command.equals("pidof com.spotify.music")&&!command.equals("dumpsys window")&&!command.equals("dumpsys window displays")&&!command.equals("wm user-rotation")&&!command.equals("wm fixed-to-user-rotation")&&!command.equals("settings get system user_rotation")&&!command.equals("settings get system accelerometer_rotation"))throw new SecurityException("Lesebefehl nicht erlaubt");
     return shell(command);
   }
   static String shell(String command)throws Exception{try(LocalAdb c=new LocalAdb()){c.open("shell:"+command);return c.text(200000);}}
-  static LocalAdb lease()throws Exception{
+  static LocalAdb lease()throws Exception{return lease(25);}
+  static LocalAdb lease(int seconds)throws Exception{
+    if(seconds<25||seconds>135)throw new IllegalArgumentException("Ungültiges Zeitfenster für Gerätebedienung");
     for(int attempt=0;attempt<4;attempt++){
       LocalAdb c=new LocalAdb();try{
-      c.open("shell:exec 9>/data/local/tmp/monster-companion-native-ui.lock; flock -n 9 9>&9 || exit 73; echo MONSTER_LOCKED; read -r -t 25 monster_release");
+      c.open("shell:exec 9>/data/local/tmp/monster-companion-native-ui.lock; flock -n 9 9>&9 || exit 73; echo MONSTER_LOCKED; read -r -t "+seconds+" monster_release");
       byte[] expected="MONSTER_LOCKED".getBytes(StandardCharsets.US_ASCII);
       // shell PTY may produce CRLF; only consume the fixed prefix.
-      if(!java.util.Arrays.equals(expected,c.exact(expected.length)))throw new EOFException();c.lease=true;c.deadline=SystemClock.elapsedRealtime()+26000;return c;
+      if(!java.util.Arrays.equals(expected,c.exact(expected.length)))throw new EOFException();c.lease=true;c.deadline=SystemClock.elapsedRealtime()+1000L*(seconds+1);return c;
       }catch(EOFException busy){c.close();if(attempt==3)throw new IOException("Gerätebedienung bereits belegt · keine Änderung");SystemClock.sleep(80);}
       catch(Exception e){c.close();throw e;}
     }throw new IOException("Gerätebedienung bereits belegt · keine Änderung");

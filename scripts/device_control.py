@@ -167,6 +167,7 @@ class Bridge:
                 with self.store.db:self.store.db.execute('DELETE FROM device_rotation WHERE serial=?',(self.serial,))
             raise
     def execute(self,req,expires):
+        if req.get('action')=='weight_set':raise Rejected('weight_control_suspended')
         self.live(expires)
         if req['boot_count']!=self.boot():raise Rejected('control_boot_changed')
         if not NATIVE_UI_LOCK.acquire(blocking=False):raise Rejected('native_ui_busy')
@@ -211,7 +212,8 @@ class Bridge:
 
 def friendly(error):
     code=str(error)
-    return {'native_ui_busy':'Spotify-Bedienung läuft · keine Gewichtsänderung · bitte danach erneut sprechen',
+    return {'weight_control_suspended':'Gewichtssteuerung gesperrt · Sollgewicht nicht sicher bestätigt',
+            'native_ui_busy':'Spotify-Bedienung läuft · keine Gewichtsänderung · bitte danach erneut sprechen',
             'active_profile_changed':'Speediance-Benutzer hat gewechselt · keine Änderung',
             'load_off_not_confirmed':'Last nicht eindeutig aus · kein Gewicht gesetzt',
             'control_expired':'Steuerauftrag abgelaufen · keine neue Aktion',

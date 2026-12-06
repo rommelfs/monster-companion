@@ -84,6 +84,17 @@ final class ControlIcon extends View {
     } else if (icon.equals("more")) {
       p.setStyle(Paint.Style.FILL);
       for (int y = -5; y <= 5; y += 5) canvas.drawCircle(0, y, 1.3f, p);
+    } else if (icon.equals("settings")) {
+      Path gear=new Path();
+      for(int point=0;point<32;point++){
+        double angle=(point+.5)*Math.PI/16;
+        float radius=point%4<2?9:6.8f;
+        float x=(float)Math.cos(angle)*radius,y=(float)Math.sin(angle)*radius;
+        if(point==0)gear.moveTo(x,y);else gear.lineTo(x,y);
+      }
+      gear.close();
+      canvas.drawPath(gear,p);
+      canvas.drawCircle(0,0,2.7f,p);
     } else if (icon.equals("close")) {
       canvas.drawLine(-5, -5, 5, 5, p);
       canvas.drawLine(-5, 5, 5, -5, p);

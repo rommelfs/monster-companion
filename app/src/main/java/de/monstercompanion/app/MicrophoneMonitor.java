@@ -66,18 +66,22 @@ final class MicrophoneMonitor {
   }
 
   String describe(int mode) {
-    if (!permitted()) return "Mikrofonfreigabe fehlt · App-Einrichtung öffnen";
+    return describe(mode,false);
+  }
+
+  String describe(int mode,boolean english) {
+    if (!permitted()) return english?"Microphone permission needed · open settings":"Mikrofonfreigabe fehlt · App-Einrichtung öffnen";
     AudioDeviceInfo device = find(mode);
     String source =
         mode == SpeechEngine.INPUT_USB
-            ? "USB-Mikrofon"
-            : mode == SpeechEngine.INPUT_BUILTIN ? "Gerätemikrofon" : "Headset-Mikrofon";
-    if (device == null) return source + " fehlt · Verbindung prüfen";
+            ? (english?"USB microphone":"USB-Mikrofon")
+            : mode == SpeechEngine.INPUT_BUILTIN ? (english?"Device microphone":"Gerätemikrofon") : (english?"Headset microphone":"Headset-Mikrofon");
+    if (device == null) return source + (english?" unavailable · check the connection":" fehlt · Verbindung prüfen");
     String name =
         mode == SpeechEngine.INPUT_USB ? String.valueOf(device.getProductName()).trim() : source;
     if (name.isEmpty()) name = source;
     return name
-        + " · verbunden"
-        + (mode == SpeechEngine.INPUT_BLUETOOTH ? " · Musik kann auf Mono wechseln" : "");
+        + (english?" · connected":" · verbunden")
+        + (mode == SpeechEngine.INPUT_BLUETOOTH ? (english?" · music may switch to mono":" · Musik kann auf Mono wechseln") : "");
   }
 }

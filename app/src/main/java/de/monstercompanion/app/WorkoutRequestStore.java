@@ -9,7 +9,7 @@ import org.json.*;
 final class WorkoutRequestStore {
   final Context context;
   final File root;
-  WorkoutRequestStore(Context context){this(context,"workout-requests");}
+  WorkoutRequestStore(Context context){this(context,DevicePlanning.enabled(context)?"workout-device-requests":"workout-requests");}
   WorkoutRequestStore(Context context,String namespace){this.context=context;root=new File(context.getFilesDir(),namespace);root.mkdirs();}
   static JSONObject clean(JSONObject options)throws Exception {
     String[] fields={"duration_minutes","warm_up","cool_down","kind","low_setup","rest_seconds","notes"};
@@ -22,7 +22,7 @@ final class WorkoutRequestStore {
     JSONObject result=new JSONObject(options.toString());result.put("notes",result.getString("notes").trim());return result;
   }
   JSONArray requests()throws Exception {File file=new File(root,"outbox.json");return file.exists()?new JSONArray(ParentStore.read(file)):new JSONArray();}
-  JSONObject planningState()throws Exception {return new JSONObject(ParentStore.read(new File(context.getExternalFilesDir(null),"planning-status.json")));}
+  JSONObject planningState()throws Exception {return new JSONObject(ParentStore.read(DevicePlanning.file(context,"planning-status.json")));}
   JSONArray planningRequests(){try{JSONArray rows=planningState().optJSONArray("requests");return rows==null?new JSONArray():rows;}catch(Exception missing){return new JSONArray();}}
   JSONObject pending(String profileId,JSONArray remote)throws Exception {
     File file=new File(root,"completed.json");JSONObject completed=file.exists()?new JSONObject(ParentStore.read(file)):new JSONObject();
@@ -34,6 +34,7 @@ final class WorkoutRequestStore {
       for(int j=0;j<remote.length();j++){
         JSONObject row=remote.getJSONObject(j);if(id.equals(row.optString("request_id"))&&profileId.equals(row.optString("profile_id"))){stage=row.optString("status");message=row.optString("message");break;}
       }
+      if(DevicePlanning.enabled(context)&&stage.equals("awaiting_delivery")&&!DevicePlanning.dispatched(id))stage="blocked";
       if(PlanningProgress.finished(stage)){completed.put(id,stage);changed=true;continue;}
       pending=new JSONObject(request.toString()).put("status",stage).put("message",message);
     }
@@ -49,9 +50,12 @@ final class WorkoutRequestStore {
     JSONObject request=new JSONObject().put("schema_version",1).put("request_id",UUID.randomUUID().toString()).put("profile_id",id)
         .put("created_at_epoch",System.currentTimeMillis()/1000).put("options",clean(options));
     if(owner!=null)request.put("authorization",owner.signGeneration(request));
-    queue.put(request);ParentStore.write(new File(root,"outbox.json"),queue.toString());return request;
+    queue.put(request);ParentStore.write(new File(root,"outbox.json"),queue.toString());
+    if(owner!=null&&DevicePlanning.enabled(context))DevicePlanning.submit(context,"draft",request);
+    return request;
   }
   boolean export(){
+    if(DevicePlanning.enabled(context))return true;
     try {File external=context.getExternalFilesDir(null);if(external==null)return false;
       ParentStore.writeIfChanged(new File(external,"workout-requests.json"),requests().toString());return true;
     }catch(Exception failure){return false;}

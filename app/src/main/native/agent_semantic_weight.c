@@ -51,9 +51,11 @@ static jobject activity(JNIEnv *e) {
 }
 JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM *vm, char *options, void *reserved) {
     (void)reserved;
-    if (!vm || !options || strlen(options)>256 || getuid()!=1000 || gettid()!=getpid() ||
+    if (!vm || !options || strlen(options)>2048 || getuid()!=1000 || gettid()!=getpid() ||
         (strncmp(options,"probe-semantic31502|",sizeof("probe-semantic31502|")-1) &&
-         strncmp(options,"set-semantic31502|",sizeof("set-semantic31502|")-1)))
+         strncmp(options,"set-semantic31502|",sizeof("set-semantic31502|")-1) &&
+         strncmp(options,"set-mapped31502|",sizeof("set-mapped31502|")-1) &&
+         strncmp(options,"probe-mapped31502|",sizeof("probe-mapped31502|")-1)))
         return JNI_ERR;
     char process[64]={0};int fd=open("/proc/self/cmdline",O_RDONLY|O_CLOEXEC);
     if(fd<0)return JNI_ERR;

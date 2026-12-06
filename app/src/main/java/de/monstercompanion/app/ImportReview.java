@@ -65,7 +65,7 @@ final class ImportReview {
         else text=reviewed.isChecked()?"Bereit · Vorlage und Kalendereintrag speichern. Kein Trainingsstart.":"Historische Gewichte sind eingetragen · einmal gemeinsam bestätigen.";
       }
       if(!busy&&!complete&&!reconcile&&errorText!=null)text=errorText;
-      if(!complete&&!busy&&!accountMatches)text="Angemeldetes Speediance-Profil wird geprüft. Rechner-Helfer muss erreichbar sein.";
+      if(!complete&&!busy&&!accountMatches)text=DevicePlanning.enabled(activity)?"Angemeldetes Speediance-Profil wird am Gerät geprüft.":"Angemeldetes Speediance-Profil wird geprüft. Rechner-Helfer muss erreichbar sein.";
       if(!text.contentEquals(status.getText()))status.setText(text);if(local!=null&&!complete)store.export();
     }catch(Exception error){submit.setEnabled(false);status.setText("Übernahmestatus nicht lesbar. Bitte Ansicht erneut öffnen.");}
   }

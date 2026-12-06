@@ -595,27 +595,31 @@ def project_muscles(detail, summary, names):
 import threading
 _DEVICE_SESSION_LOCK=threading.Lock()
 
-def load_device_sessions(adb, serial):
+def load_device_sessions(adb, serial, transport=None):
     from device_actions import RemoteUiLease
     with _DEVICE_SESSION_LOCK:
-        with RemoteUiLease(adb,serial):
-            return _load_device_sessions_locked(adb, serial)
+        with (RemoteUiLease(adb,serial) if transport is None else transport.lease()):
+            return _load_device_sessions_locked(adb, serial, transport=transport)
 
-def _load_device_sessions_locked(adb, serial):
+def _load_device_sessions_locked(adb, serial, transport=None):
     spec = importlib.util.spec_from_file_location('profile_cache', Path(__file__).with_name('probe-profile-cache.py'))
     cache = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cache)
     base = [adb, '-s', serial]
     def call(*args):
-        return subprocess.check_output(base + list(args), text=True, timeout=10).strip()
+        if transport is None:return subprocess.check_output(base + list(args), text=True, timeout=10).strip()
+        if not args or args[0]!='shell':raise ApiReadError('Unsupported session read transport')
+        result=transport.shell(list(args[1:]),timeout=10,limit=262144)
+        if result.returncode:raise ApiReadError('Device session read failed')
+        return result.stdout.decode().strip()
     if not call('shell', 'id').startswith('uid=2000(shell)'):
         raise ApiReadError('Existing non-root ADB shell required')
     pid = call('shell', 'pidof', 'com.speediance.faraday')
     if not pid.isdigit():
         raise ApiReadError('Exactly one running Speediance process required')
-    port = call('forward', 'tcp:0', 'jdwp:' + pid)
+    port = call('forward', 'tcp:0', 'jdwp:' + pid) if transport is None else None
     try:
-        with socket.create_connection(('127.0.0.1', int(port)), timeout=3) as stream:
+        with (socket.create_connection(('127.0.0.1', int(port)), timeout=3) if transport is None else transport.open('jdwp:'+pid,timeout=3)) as stream:
             stream.settimeout(3)
             client = cache.ProfileClient(stream)
             outer = client.static_reference('Landroid/app/ContextImpl;', 'sSharedPrefsCache')
@@ -639,7 +643,7 @@ def _load_device_sessions_locked(adb, serial):
                 raise ApiReadError('Ambiguous cached account binding')
             return sessions, active
     finally:
-        call('forward', '--remove', 'tcp:' + port)
+        if port is not None:call('forward', '--remove', 'tcp:' + port)
 
 
 def write_private(path, value):

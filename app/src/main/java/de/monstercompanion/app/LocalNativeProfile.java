@@ -10,8 +10,13 @@ import org.json.*;
  * suspension, writes or token export. All object/field IDs are session-local.
  */
 final class LocalNativeProfile implements AutoCloseable {
+  static final class WeightChangedDuringRead extends IOException {
+    WeightChangedDuringRead(){super("Gewichtszustand beim Lesen geändert");}
+  }
+
   final LocalAdb adb;int sequence,fieldSize,objectSize,typeSize;
   final Map<String,Map<String,Field>> fields=new HashMap<>();
+  private byte[] identityPreferences;
   static final class Field{byte[] owner,id;String type;int flags;}
   static final class Data{
     final ByteBuffer b;Data(byte[] data){b=ByteBuffer.wrap(data);}
@@ -23,7 +28,10 @@ final class LocalNativeProfile implements AutoCloseable {
   static byte[] integer(int n){return ByteBuffer.allocate(4).putInt(n).array();}
   static boolean nonzero(byte[] value){for(byte b:value)if(b!=0)return true;return false;}
   LocalNativeProfile()throws Exception{
-    String pid=LocalAdb.read("pidof com.speediance.faraday");if(!pid.matches("[1-9][0-9]{0,6}"))throw new IOException("Speediance nicht eindeutig erreichbar");
+    this(LocalAdb.read("pidof com.speediance.faraday"));
+  }
+  LocalNativeProfile(String pid)throws Exception{
+    if(!pid.matches("[1-9][0-9]{0,6}"))throw new IOException("Speediance nicht eindeutig erreichbar");
     adb=new LocalAdb();try{
       adb.open("jdwp:"+pid);byte[] h="JDWP-Handshake".getBytes(StandardCharsets.US_ASCII);adb.write(h);
       if(!Arrays.equals(h,adb.exact(h.length)))throw new IOException("Profilzugang nicht bestätigt");
@@ -83,36 +91,151 @@ final class LocalNativeProfile implements AutoCloseable {
     }return result;
   }
   byte[] selected(byte[] map,String key)throws Exception{
-    if(!key.equals("flutter.users")&&!key.equals("flutter.HealthUserInfo"))throw new SecurityException("Profilwert nicht erlaubt");
+    if(!key.equals("flutter.users")&&!key.equals("flutter.HealthUserInfo")
+        &&!key.equals("flutter.powerValue")&&!key.equals("flutter.isLbs"))throw new SecurityException("Profilwert nicht erlaubt");
     if(signature(map).equals("Landroid/util/ArrayMap;")){for(byte[][] e:entries(map))if(string(e[0],1024).equals(key))return e[1];}
-    else {
-      List<byte[]> refs=array(field(map,"table"));int n=refs.size();if(n==0||(n&(n-1))!=0)throw new IOException("Profilmap ungültig");
-      int h=key.hashCode();byte[] node=refs.get((h^(h>>>16))&(n-1));Set<String> seen=new HashSet<>();
-      while(nonzero(node)){
-        if(seen.size()>=32||!seen.add(Arrays.toString(node)))throw new IOException("Profilwert nicht eindeutig");
-        byte[] k=field(node,"key");if(string(k,1024).equals(key))return field(node,"value");node=field(node,"next");
-      }
-    }throw new IOException("Profilwert fehlt");
+    else return selectedHash(array(field(map,"table")),key);
+    throw new IOException("Profilwert fehlt");
   }
-  JSONObject identity()throws Exception{
+  private byte[] selectedHash(List<byte[]> buckets,String key)throws Exception{
+    int n=buckets.size();if(n==0||(n&(n-1))!=0)throw new IOException("Profilmap ungültig");
+    int hash=key.hashCode();
+    byte[] node=buckets.get((hash^(hash>>>16))&(n-1));
+    Set<String> seen=new HashSet<>();
+    while(nonzero(node)){
+      if(seen.size()>=32||!seen.add(Arrays.toString(node)))throw new IOException("Profilwert nicht eindeutig");
+      if(string(field(node,"key"),1024).equals(key))return field(node,"value");
+      node=field(node,"next");
+    }
+    throw new IOException("Profilwert fehlt");
+  }
+  private byte[] preferences()throws Exception{
+    byte[] match=null;
     for(byte[][] pack:entries(cache())){
       if(!string(pack[0],1024).equals("com.speediance.faraday"))continue;
       for(byte[][] file:entries(pack[1])){
         if(!string(field(file[0],"path"),4096).endsWith("/FlutterSharedPreferences.xml"))continue;
-        byte[] map=field(file[1],"mMap");
-        // Raw strings and their embedded credentials stay solely in process memory.
-        JSONArray users=new JSONArray(string(selected(map,"flutter.users"),262144));
-        JSONObject health=new JSONObject(string(selected(map,"flutter.HealthUserInfo"),262144));
-        long active=health.getLong("appUserId");if(active<=0||users.length()<1||users.length()>16)throw new IOException("Aktives Profil fehlt");
-        JSONObject match=null;Set<String> keys=new HashSet<>();
-        for(int i=0;i<users.length();i++){
-          JSONObject u=users.getJSONObject(i);long id=u.getLong("appUserId");int region=u.getInt("serverType");
-          if(id<=0||region<=0||!keys.add(region+":"+id))throw new IOException("Profilzuordnung mehrdeutig");
-          if(id==active){if(match!=null)throw new IOException("Aktives Profil mehrdeutig");match=new JSONObject().put("server_type",region).put("app_user_id",id);}
-        }
-        if(match==null)throw new IOException("Aktives Profil unbekannt");return match;
+        if(match!=null)throw new IOException("Speediance-Profilcache mehrdeutig");
+        match=file[1];
       }
-    }throw new IOException("Speediance-Profilcache fehlt");
+    }
+    if(match==null)throw new IOException("Speediance-Profilcache fehlt");
+    return match;
+  }
+  private JSONObject identity(byte[] usersRef,byte[] healthRef)throws Exception{
+    // Raw strings and their embedded credentials stay solely in process memory.
+    JSONArray users=new JSONArray(string(usersRef,262144));
+    JSONObject health=new JSONObject(string(healthRef,262144));
+    long active=health.getLong("appUserId");if(active<=0||users.length()<1||users.length()>16)throw new IOException("Aktives Profil fehlt");
+    JSONObject match=null;Set<String> keys=new HashSet<>();
+    for(int i=0;i<users.length();i++){
+      JSONObject u=users.getJSONObject(i);long id=u.getLong("appUserId");int region=u.getInt("serverType");
+      if(id<=0||region<=0||!keys.add(region+":"+id))throw new IOException("Profilzuordnung mehrdeutig");
+      if(id==active){if(match!=null)throw new IOException("Aktives Profil mehrdeutig");match=new JSONObject().put("server_type",region).put("app_user_id",id);}
+    }
+    if(match==null)throw new IOException("Aktives Profil unbekannt");return match;
+  }
+  JSONObject identity()throws Exception{
+    if(identityPreferences==null)identityPreferences=preferences();
+    byte[] map=field(identityPreferences,"mMap");
+    byte[] users=selected(map,"flutter.users"),health=selected(map,"flutter.HealthUserInfo");
+    JSONObject active=identity(users,health);
+    if(!Arrays.equals(map,field(identityPreferences,"mMap")))throw new IOException("Speediance-Profil änderte sich beim Lesen");
+    return active;
+  }
+
+  JSONObject activePlanningSession(JSONObject expected)throws Exception{
+    byte[] store=preferences(),map=field(store,"mMap");
+    byte[] users=selected(map,"flutter.users"),health=selected(map,"flutter.HealthUserInfo");
+    JSONObject active=identity(users,health);
+    int region=active.getInt("server_type");
+    long id=active.getLong("app_user_id");
+    if(region!=10||region!=expected.getInt("server_type")||id!=expected.getLong("app_user_id"))
+      throw new SecurityException("active_speediance_profile_changed");
+    JSONArray rows=new JSONArray(string(users,262144));
+    for(int i=0;i<rows.length();i++){
+      JSONObject candidate=rows.getJSONObject(i);
+      if(candidate.getLong("appUserId")!=id||candidate.getInt("serverType")!=region)continue;
+      String token=candidate.getString("token");
+      if(token.isEmpty()||token.length()>8192||token.indexOf('\r')>=0||token.indexOf('\n')>=0
+          ||!Arrays.equals(map,field(store,"mMap"))||!Arrays.equals(users,selected(map,"flutter.users"))
+          ||!Arrays.equals(health,selected(map,"flutter.HealthUserInfo")))throw new SecurityException("speediance_session_changed");
+      return active.put("token",token);
+    }
+    throw new SecurityException("speediance_session_missing");
+  }
+
+  /** One local read-only session bound to the same preference store and active profile. */
+  final class MainWeightReader {
+    private final byte[] store,users;
+    private final long profile;
+    private final int region;
+    private byte[] health,unit,weight;
+    private Field unitField;
+    private double lastKg;
+
+    MainWeightReader()throws Exception{
+      store=preferences();byte[] map=field(store,"mMap");
+      users=selected(map,"flutter.users");health=selected(map,"flutter.HealthUserInfo");
+      JSONObject id=identity(users,health);
+      profile=id.getLong("app_user_id");region=id.getInt("server_type");
+    }
+
+    boolean mappedBy(JSONArray mappings)throws JSONException{
+      int matches=0;
+      for(int i=0;i<mappings.length();i++){
+        JSONObject entry=mappings.getJSONObject(i);
+        if(entry.getInt("server_type")==region&&entry.getLong("app_user_id")==profile)matches++;
+      }
+      return matches==1;
+    }
+
+    private byte[][] values(byte[] map)throws Exception{
+      String[] keys={"flutter.users","flutter.HealthUserInfo","flutter.isLbs","flutter.powerValue"};
+      byte[][] result=new byte[keys.length][];
+      String type=signature(map);
+      if(type.equals("Ljava/util/HashMap;")||type.equals("Ljava/util/LinkedHashMap;")){
+        List<byte[]> buckets=array(field(map,"table"));
+        for(int i=0;i<keys.length;i++)result[i]=selectedHash(buckets,keys[i]);
+      }else{
+        for(int i=0;i<keys.length;i++)result[i]=selected(map,keys[i]);
+      }
+      return result;
+    }
+
+    double kilograms()throws Exception{
+      byte[] map=field(store,"mMap");
+      byte[][] current=values(map);
+      if(!Arrays.equals(users,current[0]))throw new IOException("Profilzuordnung geändert");
+      byte[] currentHealth=current[1];
+      if(!Arrays.equals(health,currentHealth)){
+        if(new JSONObject(string(currentHealth,262144)).getLong("appUserId")!=profile)
+          throw new IOException("Aktives Profil geändert");
+        health=currentHealth;
+      }
+      if(!Arrays.equals(unit,current[2])){
+        byte[] type=objectType(current[2]);
+        if(!rpc(2,1,type).string(1024).equals("Ljava/lang/Boolean;"))throw new IOException("Gewichtseinheit unbekannt");
+        unitField=fieldInfo(type,"value");
+        unit=current[2];
+      }
+      Data unitValue=rpc(9,2,join(unit,integer(1),unitField.id));
+      if(unitValue.u()!=1||unitValue.tag()!='Z'||unitValue.tag()!=0)throw new IOException("kg-Einheit nicht bestätigt");
+      if(!Arrays.equals(weight,current[3])){
+        if(!signature(current[3]).equals("Ljava/lang/String;"))throw new IOException("Hauptgewicht nicht lesbar");
+        String value=string(current[3],128);
+        String prefix="VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu";
+        if(value.startsWith(prefix))value=value.substring(prefix.length());
+        if(!value.matches("[0-9]{1,3}(?:\\.[0-9]{1,5})?"))throw new IOException("Format des Hauptgewichts unbekannt");
+        double kg=Double.parseDouble(value);
+        if(kg<=0||kg>110||kg*2!=Math.rint(kg*2))throw new IOException("Hauptgewicht außerhalb des kg-Rasters");
+        lastKg=kg;
+        weight=current[3];
+      }
+      if(!Arrays.equals(map,field(store,"mMap"))||!Arrays.deepEquals(current,values(map))
+          ||!Arrays.equals(map,field(store,"mMap")))throw new WeightChangedDuringRead();
+      return lastKg;
+    }
   }
   static JSONObject read()throws Exception{try(LocalNativeProfile c=new LocalNativeProfile()){return c.identity();}}
   public void close()throws IOException{adb.close();fields.clear();}

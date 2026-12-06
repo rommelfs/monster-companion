@@ -2,7 +2,7 @@
 
 Monster Companion ist ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**. Ein verschiebbares Overlay verbindet Sprachsteuerung, Spotify und Trainingsplanung direkt am Gerät.
 
-**Entwicklungsstand 0.19.40** · lokal gebaut und am Gym Monster getestet. Der öffentlich verfügbare Quellstand auf `main` ist **0.16.1**. Die Funktionsübersicht beschreibt den neueren Entwicklungsstand.
+**Quellstand 0.19.41** · Android-Entwicklungsversion für den Speediance Gym Monster.
 
 ## Funktionen
 
@@ -30,7 +30,7 @@ Der Übungswechsel wählt Satz 1 der benachbarten Übung. Im jüngsten Gerätete
 ### Spotify und Audio
 
 - Verschiebbarer, separat schließbarer **Spotify-Mini-Player** mit Wiedergabe, Pause und Titelwechsel. Sprachbefehle steuern zusätzlich die Medienlautstärke.
-- Lokale Zuordnung bestätigter Spotify-Konten zu Speediance-Profilen. Nach erfolgreicher Kontoprüfung bleibt Speediance bei der normalen Musiksteuerung sichtbar und bedienbar.
+- Lokale Zuordnung bestätigter Spotify-Konten zu Speediance-Profilen. Bei einem bestätigten Konto bleiben normale Wiedergabebefehle in Speediance. Mit aktiver Bedienungshilfe und demselben Spotify-Prozess gilt die Bestätigung bis zu zwei Stunden. Falls eine neue Prüfung nötig ist, führt Companion den gewählten Befehl direkt danach aus.
 - Spotify-Musik und Speediance-Ansagen wurden gemeinsam über AirPods bestätigt. Mit dem separaten **BOYA mini 2** über USB bleibt Spotify während der Spracheingabe in Stereo.
 
 ### Trainingsplanung und Kalender
@@ -59,7 +59,7 @@ Der Übungswechsel wählt Satz 1 der benachbarten Übung. Im jüngsten Gerätete
 python3 scripts/build.py
 ```
 
-Der Build erzeugt eine lokal signierte ARM64-Entwicklungs-APK unter `dist/monster-companion-<version>.apk`. Die Versionsnummer stammt aus dem [Android-Manifest](app/src/main/AndroidManifest.xml). Für den Entwicklungsstand 0.19.40 lautet die Datei `dist/monster-companion-0.19.40.apk`. Die Einrichtung benötigt Android-Berechtigungen für Overlay und Mikrofon, die Speediance-Steuerung zusätzlich die eigene Bedienungshilfe und den lokalen Gerätezugang. Die Build-Umgebung verwendet ein Android-SDK und, für native Komponenten, ein ARM64-Android-NDK. [Build und Einrichtung](docs/prototype-0.1.md)
+Der Build erzeugt eine lokal signierte ARM64-Entwicklungs-APK unter `dist/monster-companion-<version>.apk`. Die Versionsnummer stammt aus dem [Android-Manifest](app/src/main/AndroidManifest.xml). Für diesen Quellstand lautet die Datei `dist/monster-companion-0.19.41.apk`. Die Einrichtung benötigt Android-Berechtigungen für Overlay und Mikrofon, die Speediance-Steuerung zusätzlich die eigene Bedienungshilfe und den lokalen Gerätezugang. Die Build-Umgebung verwendet ein Android-SDK und, für native Komponenten, ein ARM64-Android-NDK. [Build und Einrichtung](docs/prototype-0.1.md)
 
 ## Architektur und Datenschutz
 

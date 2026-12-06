@@ -9,7 +9,9 @@ final class SpeedianceNavigation {
  static void openTraining(Context context,String profile,String template){
   String result=open(context);
   if(!result.equals("Zurück zu Speediance")){android.widget.Toast.makeText(context,result,android.widget.Toast.LENGTH_LONG).show();return;}
-  if(!TrainingAccessibilityService.available()){android.widget.Toast.makeText(context,"In Speediance die gespeicherte Vorlage öffnen: "+template,android.widget.Toast.LENGTH_LONG).show();return;}
+  if(!TrainingAccessibilityService.available()||!TrainingControls.validTemplateName(template)){
+    android.widget.Toast.makeText(context,"Gespeicherte Vorlage unter „Meine Vorlage“ öffnen",android.widget.Toast.LENGTH_LONG).show();return;
+  }
   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->TrainingAccessibilityService.openTemplate(profile,template),600);
  }
 }

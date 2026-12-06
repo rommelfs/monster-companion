@@ -1,12 +1,15 @@
 # Third-party components
 
-The build downloads the following components from their publishers. Library binaries and the German model are included in the locally built prototype APK, not committed to this repository. License texts are bundled under `assets/licenses` in the APK.
+The build downloads the following components from their publishers. Library binaries and both speech models are included in the locally built prototype APK. License texts are bundled under `assets/licenses` in the APK.
 
 | Component | Version | Source | License |
 | --- | --- | --- | --- |
 | Vosk Android | 0.3.47 | [Alpha Cephei](https://github.com/alphacep/vosk-api), Maven Central | Apache-2.0 |
 | Vosk small German model | small-de-0.15 | [Publisher's model list](https://alphacephei.com/vosk/models) | Apache-2.0 |
+| Vosk small US English model | small-en-us-0.15 | [Publisher's model list](https://alphacephei.com/vosk/models) | Apache-2.0 |
 | JNA | 5.13.0 | [JNA](https://github.com/java-native-access/jna), Maven Central | Apache-2.0 OR LGPL-2.1; this prototype uses the Apache-2.0 option |
+| CPython Android embeddable runtime | 3.14.10 | [Python Software Foundation](https://www.python.org/downloads/release/python-31410/) | PSF and bundled components, see `device-planner.zip/lib/python3.14/LICENSE.txt` |
+| IANA time zone data (Python tzdata) | 2026.2 | [tzdata](https://pypi.org/project/tzdata/2026.2/) | Apache-2.0; license in `device-planner.zip/licenses` |
 
 Android SDK components and D8 are build tools obtained from Google and are not shipped in the APK. Their licenses remain with their publishers. Spotify is installed separately, is not bundled or modified, and remains proprietary software of Spotify.
 
