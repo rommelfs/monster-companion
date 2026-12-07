@@ -22,7 +22,7 @@ public class FamilyActivity extends CompanionDialogActivity {
   @Override public void onResume() {
     super.onResume();
     try {if(parents==null){parents=new ParentStore(this);parentMode=new ParentMode(this,parents);}parents.importInputs();}catch(Exception ignored){}
-    if(parentMode!=null)parentMode.resume();render();
+    if(parentMode!=null)parentMode.resume();DevicePlanning.maintain(this);render();
     if(getIntent().getBooleanExtra("open_parent_mode",false)) {
       getIntent().removeExtra("open_parent_mode");body.post(()->{if(parentMode!=null&&!isFinishing())parentMode.open();});
     }
@@ -49,7 +49,7 @@ public class FamilyActivity extends CompanionDialogActivity {
     try {
       File root = getExternalFilesDir(null);
       if(root == null) throw new IOException();
-      File file = new File(root,"family-profiles.json");
+      File file = DevicePlanning.file(this,"family-profiles.json");
       if(!file.isFile() || file.length()>2000000) throw new IOException();
       ByteArrayOutputStream data = new ByteArrayOutputStream();
       try(InputStream input = new FileInputStream(file)) {

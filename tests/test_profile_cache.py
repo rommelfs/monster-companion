@@ -74,6 +74,22 @@ class ProfileCacheTests(unittest.TestCase):
             with self.assertRaises(ValueError):c.selected_value(b'm',key)
         c.signature.assert_not_called()
 
+    def test_weight_mode_reads_only_weight_and_unit(self):
+        client = object.__new__(probe.WeightPreferenceClient)
+        client.signature = Mock()
+        self.assertEqual(client.selected_keys, {'flutter.powerValue', 'flutter.isLbs'})
+        for key in probe.PROFILE_KEYS | probe.CONFIG_KEYS | {'flutter.token'}:
+            with self.assertRaises(ValueError):
+                client.selected_value(b'm', key)
+        client.signature.assert_not_called()
+
+    def test_weight_preference_accepts_legacy_flutter_doubles_and_rejects_other_values(self):
+        self.assertEqual(probe.parse_weight_preference('VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu13.5'), 13.5)
+        self.assertEqual(probe.parse_weight_preference('150.0'), 150.0)
+        for value in ('nan', 'inf', '-12', '13 kg', '1234567890', '{"weight": 13}'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                probe.parse_weight_preference(value)
+
     def test_selected_bucket_walk_is_bounded_and_does_not_read_value_strings(self):
         import struct
         c=object.__new__(probe.ProfileClient);c.object_size=1;c.signature=Mock(return_value='Ljava/util/HashMap;');c.field=Mock(return_value=b't');c.references=Mock(return_value=[b'\x01']*8);c.object_type=Mock(return_value=b'o');c.find_field=Mock(return_value=(b'o',(b'f','L;',0)));c.map_entries=Mock(side_effect=AssertionError('Full scan forbidden'))

@@ -3,8 +3,8 @@ import android.content.*;
 /** Own control window and explicit native-app escape. Never claims to switch Spotify identities. */
 final class SpotifyWrapper {
  static String controls(Context context){
-  SpeedianceNavigation.open(context);
-  context.startActivity(new Intent(context,MusicActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+  if(!android.provider.Settings.canDrawOverlays(context))return "Bitte zuerst Einblenden über anderen Apps erlauben";
+  context.startForegroundService(new Intent(context,OverlayService.class).setAction("show_spotify_player"));
   return "Spotify-Steuerung geöffnet";
  }
  static String fullScreen(Context context){

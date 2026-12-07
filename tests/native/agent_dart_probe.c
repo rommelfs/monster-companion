@@ -72,9 +72,42 @@ done:
     pthread_mutex_unlock((pthread_mutex_t *)mutex); close(fd); return result;
 }
 
+/* Fixed metadata API entries in the exact guarded engine. No Dart_GetField,
+ * Dart_Invoke, user getter, provider initialization or control message. */
+static void *metadata_entry(const struct module *m, uintptr_t offset, uint32_t first, uint32_t second) {
+    uint32_t actual[2];
+    if (!within(m, m->base + offset, sizeof(actual), PF_X)) return NULL;
+    memcpy(actual, (void *)(m->base + offset), sizeof(actual));
+    if (actual[0] != first || actual[1] != second) return NULL;
+    return (void *)(m->base + offset);
+}
+static int library_presence(const struct module *m, int found[5]) {
+    void *(*root)(void) = metadata_entry(m, 0xa999d0, 0xd10183ff, 0xf9001bfe);
+    void *(*lookup)(void *) = metadata_entry(m, 0xa9b268, 0xd10203ff, 0xa90467fe);
+    void *(*string)(const char *) = metadata_entry(m, 0xa8d244, 0xd10303ff, 0xa9095ffe);
+    bool (*is_library)(void *) = metadata_entry(m, 0xa8a80c, 0xd10143ff, 0xf90013fe);
+    bool (*is_error)(void *) = api(m, 0xb34ed0, "Dart_IsError");
+    if (!root || !lookup || !string || !is_library || !is_error) return 0;
+    void *handle = root();
+    found[0] = !is_error(handle) && is_library(handle);
+    const char *urls[] = {"dart:core", "package:faraday/main.dart",
+        "package:faraday/pages/free_train/free_training_page.dart",
+        "package:speediance_core/runtime/speediance_config.dart"};
+    for (size_t n = 0; n < 4; n++) {
+        void *name = string(urls[n]);
+        if (is_error(name)) return 0;
+        handle = lookup(name);found[n+1] = !is_error(handle) && is_library(handle);
+    }
+    return 1;
+}
+
 JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM *vm, char *options, void *reserved) {
     (void)reserved;
-    int scope_probe = options && strcmp(options, "probe-scope31502") == 0;
+    const char *prefix = "probe-library31502|";
+    int library_probe = options && strlen(options) == strlen(prefix) + 16 && !strncmp(options, prefix, strlen(prefix));
+    if (library_probe) for (size_t n = strlen(prefix); options[n]; n++)
+        if (!((options[n] >= '0' && options[n] <= '9') || (options[n] >= 'a' && options[n] <= 'f'))) return JNI_ERR;
+    int scope_probe = library_probe || (options && strcmp(options, "probe-scope31502") == 0);
     if (!vm || !options || (!scope_probe && strcmp(options, "probe-dart31502")) || getuid() != 1000)
         return JNI_ERR;
     char process[64] = {0};
@@ -90,7 +123,7 @@ JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM *vm, char *options, void *reserved)
     int main_thread = gettid() == getpid();
     void *isolate = main_thread ? current() : NULL;
     int owner = isolate ? owns(port()) : 0;
-    int entered = 0, null_ok = 0, ambiguous = 0;
+    int entered = 0, null_ok = 0, ambiguous = 0, metadata_ok = 0, found[5] = {0};
     if (scope_probe && main_thread && !isolate) {
         int64_t candidate_port = 0;
         void *candidate = owned_isolate(&m.engine, &candidate_port, &ambiguous);
@@ -106,10 +139,18 @@ JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM *vm, char *options, void *reserved)
             entered = current() == candidate && owns(port());
             if (entered) {
                 scope(); null_ok = is_null(null_handle());
+                if (library_probe && null_ok) metadata_ok = library_presence(&m.engine, found);
                 unscope();
             }
             leave();
         }
+    }
+    if (library_probe) {
+        __android_log_print(ANDROID_LOG_INFO, "MCDartLibraries",
+            "run=%s exact_build=1 main_thread=%d entered=%d null_ok=%d ambiguous=%d exited=%d metadata_ok=%d root=%d core=%d main_lookup=%d free_lookup=%d config_lookup=%d user_getters=0 control_calls=0",
+            options + strlen(prefix), main_thread, entered, null_ok, ambiguous, current() == isolate,
+            metadata_ok, found[0], found[1], found[2], found[3], found[4]);
+        return JNI_OK;
     }
     __android_log_print(ANDROID_LOG_INFO, "MCDartProbe",
         "probe-dart31502 exact_build=1 tid=%d main_thread=%d current_isolate=%d owns_isolate=%d entered=%d null_ok=%d ambiguous=%d exited=%d control_calls=0",

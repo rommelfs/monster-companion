@@ -3,7 +3,8 @@
 
 No methods, suspend, writes, heap scans or authentication requests. Direct token/password
 preference keys are never read. Embedded credentials in profile JSON are discarded in memory.
-Only field schemas and a small identity projection can leave this process.
+Only field schemas and a small identity projection can leave this process in profile mode.
+The separate weight mode reads only the stored main weight and unit.
 """
 import argparse
 import importlib.util
@@ -65,6 +66,8 @@ def identity_status(records, metadata):
 
 
 class ProfileClient(base_probe.MetadataClient):
+    selected_keys = PROFILE_KEYS | CONFIG_KEYS
+
     def __init__(self, stream):
         super().__init__(stream, routing=True)
         self.allowed = self.allowed | {(10, 1)}  # StringReference.Value, no VM execution.
@@ -111,7 +114,7 @@ class ProfileClient(base_probe.MetadataClient):
         HashMap's String hash selects one bounded bucket. Each lookup follows
         the current preferences map; no process/object reference is cached.
         """
-        if name not in PROFILE_KEYS|CONFIG_KEYS:raise ValueError('Preference key is not permitted')
+        if name not in self.selected_keys:raise ValueError('Preference key is not permitted')
         signature=self.signature(object_id)
         if signature=='Landroid/util/ArrayMap;':
             for key,value in self.map_entries(object_id):
@@ -180,12 +183,83 @@ class ProfileClient(base_probe.MetadataClient):
         return found, identities
 
 
+def parse_weight_preference(value):
+    prefix = 'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu'
+    number = value.removeprefix(prefix)
+    if not re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,5})?', number):
+        raise ValueError('Unexpected stored weight format')
+    return float(number)
+
+
+class WeightPreferenceClient(ProfileClient):
+    selected_keys = frozenset({'flutter.powerValue', 'flutter.isLbs'})
+
+    def inspect_weight_preference(self):
+        cache = self.static_reference('Landroid/app/ContextImpl;', 'sSharedPrefsCache')
+        preferences = []
+        for package, files in self.map_entries(cache):
+            if self.string_value(package, 240) != 'com.speediance.faraday':
+                continue
+            for file_id, stored in self.map_entries(files):
+                path = Path(self.string_value(self.field(file_id, 'path'), 512))
+                if path.name == 'FlutterSharedPreferences.xml':
+                    preferences.append(stored)
+        if len(preferences) != 1:
+            raise ValueError('Flutter preferences are absent or ambiguous')
+        stored = preferences[0]
+        values = self.field(stored, 'mMap')
+        power = self.selected_value(values, 'flutter.powerValue')
+        units = self.selected_value(values, 'flutter.isLbs')
+        if self.signature(power) != 'Ljava/lang/String;' or self.signature(units) != 'Ljava/lang/Boolean;':
+            raise ValueError('Unexpected weight preference types')
+        weight = parse_weight_preference(self.string_value(power, 128))
+        lbs = self.config_value(units)
+        if lbs not in (0, 1):
+            raise ValueError('Unexpected stored weight unit')
+        if (self.field(stored, 'mMap') != values
+                or self.selected_value(values, 'flutter.powerValue') != power
+                or self.selected_value(values, 'flutter.isLbs') != units):
+            raise ValueError('Weight preferences changed during the read')
+        return {'source': 'speediance_app_preference_cache', 'stored_main_weight': weight,
+                'stored_unit': 'lbs' if lbs else 'kg', 'controller_setpoint_verified': False}
+
+
+def read_weight_preference(transport):
+    def read(*args):
+        result = transport.shell(list(args), timeout=5, limit=2000)
+        if result.returncode:
+            raise ValueError('Device metadata unavailable')
+        return result.stdout.strip()
+
+    if not read('id').startswith(b'uid=2000(shell)'):
+        raise ValueError('Existing non-root ADB shell required')
+    pid = read('pidof', 'com.speediance.faraday')
+    if not re.fullmatch(rb'[1-9][0-9]{0,7}', pid):
+        raise ValueError('Exactly one running Speediance process required')
+    with transport.open('jdwp:' + pid.decode('ascii'), timeout=3) as stream:
+        stream.settimeout(3)
+        client = WeightPreferenceClient(stream)
+        report = client.inspect_weight_preference()
+        report['commands'] = len(client.commands)
+    if read('pidof', 'com.speediance.faraday') != pid:
+        raise ValueError('Speediance process changed during the read')
+    return report
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--serial', required=True)
     p.add_argument('--adb', default=str(Path.home() / 'Library/Android/sdk/platform-tools/adb'))
     p.add_argument('--private-output', type=Path, help='Optional filtered identities; never raw cache or credentials')
+    p.add_argument('--weight-preference', action='store_true', help='Read only the stored main weight and unit')
     args = p.parse_args()
+    if args.weight_preference:
+        if args.private_output:
+            p.error('--weight-preference and --private-output are mutually exclusive')
+        from adb_server import AdbServer
+
+        print(json.dumps(read_weight_preference(AdbServer(args.serial)), ensure_ascii=False))
+        return
     command = [args.adb, '-s', args.serial]
 
     def adb(*parts):

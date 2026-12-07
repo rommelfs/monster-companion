@@ -1,77 +1,49 @@
 # Monster Companion
 
-Monster Companion ist ein unabhängiger Android-Begleiter für den **Speediance Gym Monster**. Ein verschiebbares Overlay verbindet Sprachsteuerung, Spotify und Trainingsplanung direkt am Gerät.
+Monster Companion is an independent Android overlay for the Speediance Gym Monster. It adds offline voice commands, a Spotify mini-player and profile-aware workout planning.
 
-**Entwicklungsstand 0.19.40** · lokal gebaut und am Gym Monster getestet. Der öffentlich verfügbare Quellstand auf `main` ist **0.16.1**. Die Funktionsübersicht beschreibt den neueren Entwicklungsstand.
+**Public beta 0.19.60.** Tested on one Gym Monster with Speediance 3.15.02. A fresh setup on another unit remains unverified. This beta is for testers comfortable with ADB and Android permissions.
 
-## Funktionen
+## Read before using weight or load controls
 
-### Overlay und Sprache
+**Experimental software. Weight commands and voice-controlled load activation are enabled.**
 
-- Verschiebbare, halbtransparente Leiste mit Miniansicht, Schnellzugriffen und optionalem Autostart nach einem Neustart.
-- Deutsche und englische **Offline-Spracherkennung** mit Vosk. Die Sprache kann der Speediance-Oberfläche folgen oder fest eingestellt werden.
-- Dauerhaftes Zuhören bei eingeschaltetem Mikrofon. Das Overlay zeigt den Mikrofonstatus, den erkannten Befehl und das Ergebnis an.
-- USB-Mikrofon, Gerätemikrofon oder Bluetooth-Headset sind auswählbar. Bei unklaren Gewichtsangaben bittet Companion um Wiederholung. Zahlen lassen sich auch als einzelne Ziffern sprechen.
-- „Bildschirm drehen“ dreht das Display um 180°. Derselbe Befehl stellt die vorherige Dreheinstellung wieder her.
+- **Manually verify the weight on the Gym Monster before every load activation.** With load off, check the selected exercise, set, side or combined mode, and the weight displayed by Speediance. Continue only if they match what you intend to use. Repeat the check after every change, including one made by voice.
+- The overlay reads back Speediance's app model. It has no independent confirmation of the motor controller's stored setpoint. An earlier development build exhibited a discrepancy between the displayed value and the weight applied at activation. A spoken acknowledgment cannot replace the manual check.
+- If the displayed value, device state or response is unclear, stop and keep the load off. Use the manufacturer's controls if Companion is unavailable.
 
-### Training am Gerät
+You are responsible for the manual checks and for deciding whether to activate load. The beta is provided as is, without warranties. To the extent permitted by applicable law, the maintainers disclaim liability arising from use.
 
-| Aktion | Beispiele |
+## Quick start
+
+1. See the [installation and setup guide](docs/quick-start.md) to build the APK and install it over ADB.
+2. Open Monster Companion, grant microphone and overlay permissions, and start the overlay. Enable its accessibility service for supported device controls.
+3. Select a microphone and try a music or display command before using training controls.
+4. Sign in to Spotify separately on the Gym Monster. In the mini-player, select **Link the active Spotify account** for your current Speediance profile. The first Play tap after a profile change checks the local Spotify account before starting.
+
+## Features
+
+| Area | What the beta includes |
 | --- | --- |
-| Gewicht im freien oder geführten Training einstellen | „Gewicht auf 34 Kilo“, „Senke das Gewicht um zwei Kilo“ |
-| Last schalten oder geführtes Satzgewicht abfragen | „Gewicht einschalten“, „Gewicht ausschalten“, „Satzgewicht lesen“ |
-| Geführtes Training pausieren und fortsetzen | „Training pausieren“, „Training fortsetzen“ |
-| Sätze und Übungen wechseln | „Nächster Satz“, „Vorheriger Satz“, „Nächste Übung“, „Vorherige Übung“ |
-| Satzpausen steuern | „Pause überspringen“, „Pause verlängern“ (+15 Sekunden) |
-| Geführte Trainingsansicht bedienen | „Übungsliste öffnen“, „Training beenden“ öffnet den Speediance-Bestätigungsdialog |
+| Overlay | Movable compact controls, optional startup after reboot, display rotation and microphone status |
+| Voice | Offline German and English recognition, command variants, continuous listening while enabled, feedback and a recognition-only test mode |
+| Training | Weight settings in supported free and guided training views, load controls, exercise and set navigation, rest controls, and guided workout pause and resume |
+| Spotify | Play, pause, skip, artwork and track information, plus a separate account mapping for each Speediance profile |
+| Workout planning | ChatGPT drafts for adult profiles, duration, warm-up, cool-down, rest, equipment changes, exercise focus and free-text preferences |
+| Review and calendar | Exercise and set preview, historical weights where available, review of missing weights and verified Speediance calendar delivery |
+| Family | Optional profiles, preferences, selectable approved plans and configurable parental approval and PIN rules |
 
-Der Übungswechsel wählt Satz 1 der benachbarten Übung. Im jüngsten Gerätetest dauerten alle sechs Wechsel **2,09–2,28 Sekunden ab erkanntem Befehl**. Das laufende Speediance-Kursmodell bestätigte jede neue Übungskennung separat. Die Last war ausgeschaltet. Gewichtseingaben setzen ein passendes Profil, Last aus und ein eindeutig erkanntes kg-Raster voraus.
+See the [voice command guide](docs/voice-commands.md), [feature and compatibility guide](docs/features.md), and [tester checklist](docs/beta-testing.md).
 
-### Spotify und Audio
+## Current limitations
 
-- Verschiebbarer, separat schließbarer **Spotify-Mini-Player** mit Wiedergabe, Pause und Titelwechsel. Sprachbefehle steuern zusätzlich die Medienlautstärke.
-- Lokale Zuordnung bestätigter Spotify-Konten zu Speediance-Profilen. Nach erfolgreicher Kontoprüfung bleibt Speediance bei der normalen Musiksteuerung sichtbar und bedienbar.
-- Spotify-Musik und Speediance-Ansagen wurden gemeinsam über AirPods bestätigt. Mit dem separaten **BOYA mini 2** über USB bleibt Spotify während der Spracheingabe in Stereo.
+- An initial Spotify Play check took about **7.6 seconds** on the tested unit. A deliberately mismatched account was blocked in **6.4 seconds**. The account check briefly used a split window in both trials.
+- Some native controls require local ADB access. Guided set-weight readback on the tested version uses a read-only root helper. Installation alone does not establish hardware or firmware compatibility.
+- With a device or separate USB microphone, Bluetooth media output can remain in stereo. Using the AirPods microphone switched the tested connection to headset call audio. The BOYA mini 2 and internal touch input may disappear after standby on the tested device, including in a test with Companion stopped.
+- Calendar delivery and AI planning depend on supported Speediance and OpenAI sessions and available profile data. Review generated workouts before importing them.
 
-### Trainingsplanung und Kalender
+## Development and privacy
 
-- **ChatGPT erstellt Trainingsentwürfe für das angemeldete Speediance-Erwachsenenprofil.** Einstellbar sind Dauer in 15-Minuten-Schritten, Trainingsart, Aufwärmen, Cool-down, Satzpausen, wenig Geräteumbau, Freitext und gezielt ausgewählte Muskelgruppen.
-- Die Planung zeigt bis zu drei letzte Trainings und eine interaktive Muskelgrafik mit Vorder- und Rückansicht. Je nach verfügbaren Profildaten berücksichtigt sie Trainingshistorie, Muskelfrische, gesperrte Übungen, ausgeschlossene Körperregionen und hinterlegte Beschwerden.
-- Die Importvorschau zeigt Übungen, Sätze, Wiederholungen und Gewichte. Passende historische Gewichte werden übernommen. Offene Werte können vor der gemeinsamen Bestätigung ergänzt werden.
-- Nach Bestätigung speichert Companion die Speediance-Vorlage und den geplanten **Kalendereintrag** und liest beide zur Kontrolle zurück. „Zum Training“ öffnet die Vorlagendetails. Den Trainingsstart löst du in Speediance aus.
+The Android app is written in Java with native components and an embedded Python planner. Speech recognition runs on the device. Spotify and ChatGPT require their own sign-ins. Workout planning and calendar delivery use network services. The beta source snapshot excludes private diagnostic captures, account databases, credentials and signing keys. See [building from source](docs/build.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-### Familie und eigenständiger Betrieb
-
-- Optionaler Familienbereich mit getrennten Profilen, Vorlieben, Einschränkungen und gespeicherten Kinderplänen. Elternfreigabe und PIN-Schutz sind separat konfigurierbar. Der ChatGPT-Dialog zur direkten Entwurfserstellung ist für Erwachsene vorgesehen.
-- Nach der Einrichtung laufen Sprachsteuerung, Spotify-Steuerung und Erwachsenenplanung ohne laufenden Rechner-Helfer. Spotify, ChatGPT und Kalenderabgleich benötigen gültige Kontositzungen und eine Netzwerkverbindung.
-
-## Bekannte Einschränkungen
-
-- **Gerätekompatibilität.** Die native Steuerung wurde am Gym Monster mit Speediance **3.15.02** geprüft. Die verfügbaren Aktionen hängen von der jeweiligen Speediance-Ansicht und dem erkannten Zustand ab. Die separate Kursrücklesung im geführten Training verwendet auf diesem Build einen lesenden Root-Helfer.
-- **Laststeuerung.** Gewichtsänderungen sind auf Last aus und die geprüften kg-Raster begrenzt. Die Rücklesung bestätigt den übernommenen Wert im Speediance-App-Modell. Ein separater Messwert vom Motorcontroller steht dafür aus. „Gewicht ausschalten“ verwendet die Speediance-Oberfläche.
-- **Spotify-Konten.** Bei Anmeldung, tatsächlichem Kontowechsel oder erneuter Kontoprüfung kann kurz die Spotify-App erscheinen. Ein verwaltetes Kinderkonto kann Spotifys eigene Elternfreigabe verlangen. Titelsuche, Playlist-Auswahl und Spotify Connect sind derzeit offen.
-- **Audio und Standby.** Das AirPods-Mikrofon schaltet die getestete Verbindung in den Telefonie-Modus. In einem kontrollierten Standby-Test verschwanden interner Touchscreen und USB-Mikrofon auch ohne laufenden Companion. Die genaue Ursache ist offen. [Standby-Test](docs/controlled-standby-test.md)
-- **Sprachqualität und Profildaten.** Die Zeiten für den Übungswechsel beginnen nach der Erkennung. Die Erkennungsqualität bei natürlicher Sprache und unter Trainingsgeräuschen kann schwanken. Trainingsverlauf, Muskelfrische und historische Gewichte hängen von den verfügbaren Speediance-Daten ab.
-
-## Einstieg und Build
-
-```sh
-python3 scripts/build.py
-```
-
-Der Build erzeugt eine lokal signierte ARM64-Entwicklungs-APK unter `dist/monster-companion-<version>.apk`. Die Versionsnummer stammt aus dem [Android-Manifest](app/src/main/AndroidManifest.xml). Für den Entwicklungsstand 0.19.40 lautet die Datei `dist/monster-companion-0.19.40.apk`. Die Einrichtung benötigt Android-Berechtigungen für Overlay und Mikrofon, die Speediance-Steuerung zusätzlich die eigene Bedienungshilfe und den lokalen Gerätezugang. Die Build-Umgebung verwendet ein Android-SDK und, für native Komponenten, ein ARM64-Android-NDK. [Build und Einrichtung](docs/prototype-0.1.md)
-
-## Architektur und Datenschutz
-
-Die Android-App ist in Java geschrieben. Vosk verarbeitet Sprache lokal. Ein eingebetteter Python-Planer übernimmt im aktuellen Entwicklungsstand Trainingsentwürfe und Kalenderabgleich. Companion speichert keine Audioaufnahmen. Geräteadressen, Konten, Diagnosedumps, Tokens, private Playlists und Signierschlüssel gehören nicht ins öffentliche Repository.
-
-Monster Companion ist ein unabhängiges Projekt. Spotify wird separat installiert und verwendet eine eigene Anmeldung. [Lizenzen eingebundener Komponenten](THIRD_PARTY_NOTICES.md)
-
-## Entwicklungsdokumentation
-
-Die folgenden verlinkten Dokumente halten die auf GitHub verfügbaren Entwicklungsschritte fest.
-
-- [Befehle und Speediance-Funktionskatalog](docs/device-commands.md)
-- [Audio und Bluetooth](docs/audio-feasibility.md) · [Autostart nach einem Neustart](docs/boot-autostart-0.15.0.md)
-- [Trainingsdialog und Gestaltung](docs/native-flow.md) · [ChatGPT-Anbindung](docs/chatgpt-integration.md) · [Kalender-Übernahme](docs/calendar-delivery.md)
-- [Historische Gewichte](docs/historical-weights.md) · [Familienplaner](docs/family-training-planner.md) · [Elternmodus](docs/parent-mode.md)
+Monster Companion is independent of Speediance, Spotify and OpenAI.

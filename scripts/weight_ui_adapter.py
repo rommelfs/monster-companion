@@ -78,7 +78,7 @@ class Device:
     def __init__(self,adb,serial):self.base=[adb,'-s',serial]
     def run(self,*args,timeout=15):return subprocess.check_output(self.base+list(args),timeout=timeout)
     def focus(self):
-        raw=self.run('shell','dumpsys','window').decode()
+        raw=self.run('shell','dumpsys','window','displays').decode()
         lines=[s for s in raw.splitlines() if 'mCurrentFocus=' in s]
         if len(lines)!=1 or PACKAGE+'/'+PACKAGE+'.MainActivity' not in lines[0]:raise Rejected('native_focus_changed')
     def read(self):

@@ -19,7 +19,7 @@ import weight_ui_adapter as weight
 
 ROOT=Path(__file__).resolve().parents[1]
 OWN='de.monstercompanion.app'
-DEVICE_ACTIONS=frozenset({'open','play','pause','next','previous','up','down','rotate','skip_rest','load_off','weight_set','none'})
+DEVICE_ACTIONS=frozenset({'open','play','pause','next','previous','up','down','rotate','skip_rest','load_off','none'})
 
 def permitted(action):
     if action not in DEVICE_ACTIONS:raise ValueError('Command excluded from non-load suite')
@@ -34,6 +34,10 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--live',action='store_true');parser.add_argument('--serial');parser.add_argument('--skip-local',action='store_true');parser.add_argument('--output',type=Path)
     parser.add_argument('--resume-controls',action='store_true',help='Only repeat media/rotation/dialog checks after a completed weight/context run')
     args=parser.parse_args()
+    # This historical runner calls the display-only weight adapter directly,
+    # bypassing the production incident gate. Never revive that route through
+    # --live or --resume-controls; local regression checks remain available.
+    if args.live:parser.error('Historical live suite disabled after the load-setpoint incident. Weight changes remain locked; use the bounded non-weight diagnostics and real BOYA tests instead.')
     if args.live and not args.serial:parser.error('--serial required with --live')
     stamp=datetime.now(ZoneInfo('Europe/Berlin')).strftime('%Y%m%d-%H%M%S')
     output=args.output or ROOT/'diagnostics/command-suite'/stamp/'report.json';output.parent.mkdir(parents=True,exist_ok=True)

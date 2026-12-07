@@ -6,9 +6,9 @@ from active_profile import bind
 from family_planner import FamilyError
 class BindingTests(unittest.TestCase):
  def setUp(self):
-  self.store=SimpleNamespace(profiles=lambda:[{'profile_id':'sascha','server_type':1,'app_user_id':101,'display_name':'Sascha','role':'adult'},{'profile_id':'daniela','server_type':1,'app_user_id':102,'display_name':'Daniela','role':'adult'}]);self.sessions=[SimpleNamespace(server_type=1,app_user_id=101,token='never-export-this'),SimpleNamespace(server_type=1,app_user_id=102,token='never-export-this')]
+  self.store=SimpleNamespace(profiles=lambda:[{'profile_id':'TestAdultA','server_type':1,'app_user_id':101,'display_name':'TestAdultA','role':'adult'},{'profile_id':'TestAdultB','server_type':1,'app_user_id':102,'display_name':'TestAdultB','role':'adult'}]);self.sessions=[SimpleNamespace(server_type=1,app_user_id=101,token='never-export-this'),SimpleNamespace(server_type=1,app_user_id=102,token='never-export-this')]
  def test_each_native_account_maps_exactly_and_exports_no_native_session(self):
-  for uid,pid in ((101,'sascha'),(102,'daniela')):
+  for uid,pid in ((101,'TestAdultA'),(102,'TestAdultB')):
    row=bind(self.store,self.sessions,uid);self.assertEqual(row['profile_id'],pid);self.assertGreater(row['expires_at_epoch'],time.time());self.assertNotIn('never-export-this',json.dumps(row));self.assertNotIn('app_user_id',row)
  def test_unknown_native_account_has_no_owner_default(self):
   with self.assertRaises(FamilyError):bind(self.store,self.sessions,999)

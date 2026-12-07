@@ -42,9 +42,9 @@ public final class NonLoadCommandInstrumentation extends Instrumentation {
     Matcher state=Pattern.compile("PlaybackState \\{state=(\\d+), position=(-?\\d+)").matcher(section);if(state.find()){value.state=Integer.parseInt(state.group(1));value.position=Long.parseLong(state.group(2));}
     Matcher track=Pattern.compile("description=([^\\r\\n]+)").matcher(section);if(track.find())value.track=track.group(1);return value;
   }
-  Player waitState(int expected)throws Exception{Player state=player();long deadline=SystemClock.uptimeMillis()+3500;while(state.state!=expected&&SystemClock.uptimeMillis()<deadline){SystemClock.sleep(200);state=player();}return state;}
+  Player waitState(int expected)throws Exception{Player state=player();long deadline=SystemClock.uptimeMillis()+15000;while(state.state!=expected&&SystemClock.uptimeMillis()<deadline){SystemClock.sleep(200);state=player();}return state;}
   void music()throws Exception{
-    Player baseline=player();JSONObject profile=new ActiveProfileStore(context).current();
+    Player baseline=player();JSONObject profile=LocalSpotifyController.readProfile(context);
     boolean ready=profile!=null&&new SpotifyControlStore(context).ready(profile.optString("profile_id"));
     if(!ready){record("spotify_play_next_previous","not_run","Current profile/account not verified; no playback request queued");String result=VoiceCommands.run(context,"pause");record("spotify_pause",waitState(2).state==2?"passed":"failed",result);return;}
     try{

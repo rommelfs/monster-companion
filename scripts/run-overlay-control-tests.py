@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Opt-in paired overlay pipeline checks, without load activation/training start.
 
-Weight mode requires an already open native free training with load OFF.
+Weight modes require an already open training with load OFF. Guided mode runs
+one descending step directly through the production adapter.
 Local read and rotation modes do not navigate into training. Stimulus is a
 decoded German speech segment; actual BOYA recognition is a separate user test.
 """
@@ -19,15 +20,23 @@ from weight_ui_adapter import Device,bounds
 
 ROOT=Path(__file__).resolve().parents[1];OWN='de.monstercompanion.app';REMOTE='/sdcard/Android/data/'+OWN+'/files/'
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','single_weight','weight_reject','key_probe','spotify','rotation','local_checks','long_lease','weight_guard'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--fresh-spotify-check',action='store_true');parser.add_argument('--hold-music-lease-ms',type=int,choices=[0,2000],default=0);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--serial',required=True);parser.add_argument('--mode',choices=['weights','single_weight','guided_weight','guided_roundtrip','guided_maximum','guided_controls','guided_navigation','guided_exercises','weight_latency','mapped_probe','weight_reject','key_probe','spotify','rotation','local_checks','long_lease','weight_guard'],required=True);parser.add_argument('--restore-kg',type=float);parser.add_argument('--expected-side',choices=['per_side','combined']);parser.add_argument('--expected-start-kg',type=float);parser.add_argument('--fresh-spotify-check',action='store_true');parser.add_argument('--hold-music-lease-ms',type=int,choices=[0,2000],default=0);parser.add_argument('--offline',action='store_true',help='Require stopped host worker, then disconnect external ADB during commands');args=parser.parse_args()
     if args.fresh_spotify_check and args.mode!='spotify':parser.error('Spotify-only account check')
     if args.hold_music_lease_ms and args.mode!='spotify':parser.error('Read-only lease hold is music-only')
-    if args.restore_kg is not None and args.mode not in ('weights','single_weight','weight_reject'):parser.error('Weight target requires weights mode')
-    if args.mode in ('single_weight','weight_reject') and args.restore_kg is None:parser.error('Explicit target required')
+    if (args.mode=='guided_maximum')!=bool(args.expected_side):parser.error('Specify --expected-side only for guided_maximum mode')
+    if args.expected_start_kg is not None and args.mode!='guided_maximum':parser.error('Explicit starting weight requires guided_maximum mode')
+    if args.restore_kg is not None and args.mode not in ('weights','single_weight','guided_weight','weight_latency','weight_reject'):parser.error('Weight target requires weights mode')
+    if args.mode in ('single_weight','guided_weight','weight_latency','weight_reject') and args.restore_kg is None:parser.error('Explicit target required')
     d=Device(str(Path.home()/'Library/Android/sdk/platform-tools/adb'),args.serial)
     before=None
-    if args.mode in ('weights','single_weight','weight_reject','key_probe'):
+    if args.mode in ('weights','single_weight','weight_latency','weight_reject','key_probe'):
         before=d.read();print('Native precondition: load OFF, '+str(before['current_kg'])+' kg',flush=True)
+    elif args.mode in ('guided_weight','guided_roundtrip','guided_maximum'):
+        d.focus()
+        print('Guided adapter will verify the same open set and load OFF before each command',flush=True)
+    elif args.mode in ('guided_navigation','guided_exercises'):
+        d.focus()
+        print('Guided navigation and return with the load off',flush=True)
     else:
         if args.mode=='weight_guard':d.focus()
         print('No training navigation or weight input in '+args.mode+' mode',flush=True)
@@ -36,7 +45,7 @@ def main():
     if args.offline:
         health=json.loads(subprocess.check_output([sys.executable,'scripts/start-chatgpt-bridge.py','status'],cwd=ROOT,text=True))
         if health.get('running'):raise RuntimeError('Stop host helper before offline tests')
-    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0161'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
+    run_id=str(uuid.uuid4());out=ROOT/'diagnostics/voice-0170'/('overlay-'+args.mode+'-'+run_id);out.mkdir(parents=True)
     d.run('install','-r',str(ROOT/'dist/monster-companion-overlay-control-tests.apk'),timeout=50)
     process=None;raw='';disconnected_at=None;reconnected_at=None;remote_log='/data/local/tmp/monster-overlay-test-'+run_id+'.txt'
     try:
@@ -44,6 +53,8 @@ def main():
             command=d.base+['shell','am','instrument','-w','-e','run_id',run_id,'-e','mode',args.mode]
             if args.fresh_spotify_check:command+=['-e','fresh_spotify_check','true']
             if args.restore_kg is not None:command+=['-e','restore_kg',str(args.restore_kg)]
+            if args.expected_side:command+=['-e','expected_side',args.expected_side]
+            if args.expected_start_kg is not None:command+=['-e','expected_start_kg',str(args.expected_start_kg)]
             command+=['de.monstercompanion.controltests/de.monstercompanion.app.OverlayControlInstrumentation']
             if args.offline:
                 import shlex
@@ -91,10 +102,14 @@ def main():
         b=bounds(choices[0]);d.run('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2));d.run('shell','rm','-f','/sdcard/companion-restart.xml')
     match=re.search(r'^INSTRUMENTATION_RESULT: cases=(.+)$',raw,re.M)
     cases=json.loads(match.group(1)) if match else []
-    expected=1 if args.mode in ('weight_guard','single_weight','weight_reject','key_probe') else 3 if args.mode=='local_checks' else 2 if args.mode=='long_lease' else 2 if args.mode=='spotify' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
-    passed=len(cases)==expected and all(c.get('passed') for c in cases)
+    expected=1 if args.mode in ('weight_guard','single_weight','guided_weight','mapped_probe','weight_reject','key_probe') else 6 if args.mode in ('weight_latency','guided_exercises') else 4 if args.mode=='guided_controls' else 3 if args.mode=='local_checks' else 2 if args.mode in ('long_lease','guided_navigation') else 2 if args.mode=='spotify' else 2+(1 if args.restore_kg is not None and before['current_kg']!=args.restore_kg else 0)
+    if args.mode in ('guided_roundtrip','guided_maximum'):
+        measured=[case for case in cases if not case.get('preparation')]
+        passed=len(measured)==2 and all(c.get('passed') for c in cases)
+    else:
+        passed=len(cases)==expected and all(c.get('passed') for c in cases)
     if args.offline:passed=passed and all(disconnected_at<=c.get('at_epoch',0)<reconnected_at for c in cases)
     if args.mode=='rotation':passed=passed and [c.get('display_rotation') for c in cases] in ([2,0],[0,2])
-    (out/'report.json').write_text(json.dumps({'passed':passed,'cases':cases,'fresh_spotify_check':args.fresh_spotify_check,'read_only_lease_hold_ms':args.hold_music_lease_ms,'actual_microphone_stimulus':False,'training_started':False,'load_activated':False,'offline':args.offline,'host_disconnected_at_epoch':disconnected_at,'host_reconnected_at_epoch':reconnected_at},indent=2,ensure_ascii=False))
+    (out/'report.json').write_text(json.dumps({'passed':passed,'all_commands_under_500ms':bool(cases) and all(0<=c.get('command_to_confirmation_ms',-1)<=500 for c in cases),'cases':cases,'fresh_spotify_check':args.fresh_spotify_check,'read_only_lease_hold_ms':args.hold_music_lease_ms,'actual_microphone_stimulus':False,'training_started':False,'load_activated':False,'offline':args.offline,'host_disconnected_at_epoch':disconnected_at,'host_reconnected_at_epoch':reconnected_at},indent=2,ensure_ascii=False))
     print('Report: '+str(out/'report.json'));return 0 if passed else 1
 if __name__=='__main__':raise SystemExit(main())

@@ -23,49 +23,79 @@ public final class SpeechEngine {
 
     void result(String s);
 
+    default void result(String s,long recognizedAt){result(s);}
+
     void done();
 
     default void decision(String stage,CommandParser.Command command) {}
+
+    default void diagnostic(String backend, String text, CommandParser.Command command,
+        long decodeMs, boolean musicActive) {}
+
+    default void inputBlocked() {}
+
   }
 
   private final Context context;
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
-  private volatile boolean listening, running, closed, ready;
+  private volatile boolean listening, running, closed, ready, capturing;
   private volatile String cancellation;
   private volatile AudioRecord recorder;
   private Model model;
+  private MoonshineSpeech moonshine;
+  private boolean modelEnglish;
 
   public SpeechEngine(Context c) {
     context = c.getApplicationContext();
   }
 
   public void prepare(Listener l) {
+    prepare(false,l);
+  }
+
+  void prepare(boolean english,Listener l) {
+    ready=false;
     worker.execute(
         () -> {
           try {
-            l.status("Deutsches Modell wird geladen …");
-            copyModel();
-            if (closed) return;
-            if (model == null)
-              model =
-                  new Model(
-                      new File(context.getFilesDir(), "models/vosk-model-small-de-0.15").getPath());
-            ready = true;
-            l.status("Spracherkennung bereit");
+            loadModel(english,l);
+            if(!closed)l.status(english?"Voice recognition ready":"Spracherkennung bereit");
           } catch (Exception | LinkageError e) {
-            l.status("Modellfehler: " + e.getMessage());
+            l.status((english?"Speech model unavailable: ":"Modellfehler: ") + e.getMessage());
           } finally {
             l.done();
           }
         });
   }
 
-  private void copyModel() throws IOException {
+  private void loadModel(boolean english,Listener listener)throws IOException{
+    if(closed)return;
+    if(model!=null&&modelEnglish==english){ready=true;return;}
+    ready=false;
+    listener.status(english?"Loading English voice recognition …":"Deutsches Sprachmodell wird geladen …");
+    closeModels();
+    File directory=copyModel(english);
+    if(closed)return;
+    model=new Model(directory.getPath());
+    if (!english && Build.VERSION.SDK_INT >= 29) {
+      try {
+        moonshine = new MoonshineSpeech(context);
+      } catch (IOException | LinkageError unavailable) {
+        android.util.Log.w("CompanionSpeech", "Moonshine nicht verfügbar", unavailable);
+      }
+    }
+    modelEnglish=english;
+    ready=true;
+  }
+
+  private File copyModel(boolean english) throws IOException {
     File parent = new File(context.getFilesDir(), "models");
     parent.mkdirs();
-    File marker = new File(parent, "ready-de-0.15");
-    if (marker.exists()) return;
-    try (ZipInputStream zip = new ZipInputStream(context.getAssets().open("model-de.zip"))) {
+    String locale=english?"en":"de";
+    File modelDirectory=new File(parent,english?"vosk-model-small-en-us-0.15":"vosk-model-small-de-0.15");
+    File marker = new File(parent, "ready-"+locale+"-0.15");
+    if (marker.exists()&&modelDirectory.isDirectory()) return modelDirectory;
+    try (ZipInputStream zip = new ZipInputStream(context.getAssets().open("model-"+locale+".zip"))) {
       ZipEntry e;
       byte[] buffer = new byte[32768];
       while ((e = zip.getNextEntry()) != null) {
@@ -84,11 +114,14 @@ public final class SpeechEngine {
       }
     }
     marker.createNewFile();
+    return modelDirectory;
   }
 
   public boolean isListening() {
     return running;
   }
+
+  public boolean isCapturing() { return capturing; }
 
   public boolean isReady() {
     return ready;
@@ -103,7 +136,11 @@ public final class SpeechEngine {
     listening = false;
   }
 
-  public void start(int inputMode, Listener l) {
+  void start(int inputMode,boolean english,Listener l) {
+    start(inputMode, english, false, l);
+  }
+
+  void start(int inputMode, boolean english, boolean diagnostic, Listener l) {
     if (running || closed) return;
     cancellation = null;
     running = true;
@@ -118,14 +155,7 @@ public final class SpeechEngine {
           AudioRecord record = null;
           boolean failed = false;
           try {
-            if (model == null) {
-              l.status("Deutsches Modell wird geladen …");
-              copyModel();
-              if (closed || !listening) return;
-              model =
-                  new Model(
-                      new File(context.getFilesDir(), "models/vosk-model-small-de-0.15").getPath());
-            }
+            loadModel(english,l);
             if (!listening || closed) return;
             AudioDeviceInfo preferred = null;
             if (bluetooth) {
@@ -142,7 +172,7 @@ public final class SpeechEngine {
               communicationChanged = true;
               if (!audio.setCommunicationDevice(preferred))
                 throw new IOException("Headset-Audioroute nicht verfügbar");
-              l.status("Headset-Mikrofon wird verbunden …");
+              l.status(english?"Connecting headset microphone …":"Headset-Mikrofon wird verbunden …");
               long routeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
               boolean routed = false;
               while (listening && !closed && System.nanoTime() < routeDeadline) {
@@ -176,13 +206,15 @@ public final class SpeechEngine {
                 AudioRecord.getMinBufferSize(
                     16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             if (min <= 0) throw new IOException("16-kHz-Aufnahme nicht verfügbar");
-            record =
-                new AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    16000,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(min * 2, 8192));
+            AudioRecord.Builder recording = new AudioRecord.Builder()
+                .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(16000)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(Math.max(min * 2, 8192));
+            if (inputMode == INPUT_USB && Build.VERSION.SDK_INT >= 30)
+              recording.setPrivacySensitive(true);
+            record = recording.build();
             recorder = record;
             if (record.getState() != AudioRecord.STATE_INITIALIZED)
               throw new IOException("Mikrofon konnte nicht geöffnet werden");
@@ -195,18 +227,36 @@ public final class SpeechEngine {
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
               throw new IOException("Aufnahme konnte nicht gestartet werden");
-            byte[] buffer = new byte[4096];
+            byte[] buffer = new byte[2048];
 
             boolean inputChecked = false;
-            PcmSpeechGate gate=new PcmSpeechGate();SpeechEndpoint endpoint=new SpeechEndpoint(android.os.SystemClock.elapsedRealtime());
+            long routeDeadline = android.os.SystemClock.elapsedRealtime() + 1200;
+            JSONObject completedVosk = null;
+            boolean multipleVoskSegments = false;
+            if (diagnostic && !english && moonshine == null)
+              throw new IOException("Moonshine ist auf diesem Gerät nicht verfügbar");
+            PcmSpeechGate gate=new PcmSpeechGate(inputMode==INPUT_USB);SpeechEndpoint endpoint=new SpeechEndpoint(android.os.SystemClock.elapsedRealtime(),english);
             String previousPartial = "";
             long partialAt = 0;
             while (listening && !closed) {
               int n = record.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
               if (n < 0) throw new IOException("Audioeingabe unterbrochen (" + n + ")");
+              if (Build.VERSION.SDK_INT >= 29) {
+                AudioRecordingConfiguration configuration = record.getActiveRecordingConfiguration();
+                if (configuration == null || configuration.isClientSilenced()) {
+                  if (inputChecked || android.os.SystemClock.elapsedRealtime() >= routeDeadline) {
+                    l.inputBlocked();
+                    throw new IOException("Android gibt den Mikrofoneingang nicht frei");
+                  }
+                  Thread.sleep(25);
+                  continue;
+                }
+              }
               if (n == 0) { Thread.sleep(10); continue; }
-              // Validate every buffer: disconnects must never silently select another input.
+              // Never silently switch the user's input route.
               AudioDeviceInfo actual = record.getRoutedDevice();
+              if (actual == null && !inputChecked
+                  && android.os.SystemClock.elapsedRealtime() < routeDeadline) continue;
               if (bluetooth
                   && (actual == null
                       || (actual.getType() != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
@@ -216,31 +266,78 @@ public final class SpeechEngine {
                 throw new IOException("Audioaufnahme nutzt nicht das ausgewählte Mikrofon");
               if (!inputChecked) {
                 inputChecked = true;
-                l.status(
-                    bluetooth
-                        ? "Sprich jetzt · AirPods/Headset"
-                        : inputMode == INPUT_USB
-                            ? "Sprich jetzt · USB-Mikrofon"
-                            : "Sprich jetzt · Gerätemikrofon");
+                capturing = true;
+                String inputName=bluetooth?"AirPods / headset":inputMode==INPUT_USB
+                    ?(english?"USB microphone":"USB-Mikrofon"):(english?"Device microphone":"Gerätemikrofon");
+                l.status((english?"Listening · ":"Sprich jetzt · ")+inputName);
               }
-              long audioNow=android.os.SystemClock.elapsedRealtime();gate.process(buffer,n,audioNow);
-              if (recognizer.acceptWaveForm(buffer, n)) {
-                JSONObject segment=new JSONObject(recognizer.getResult());
-                if(gate.voiced())deliver(segment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";
-              } else {
-                String t=new JSONObject(recognizer.getPartialResult()).optString("partial");long now=System.nanoTime();endpoint.partial(t,audioNow);
-                if(PcmSpeechGate.meaningfulPartial(t)&&!t.equals(previousPartial)&&now-partialAt>=TimeUnit.MILLISECONDS.toNanos(250)){previousPartial=t;partialAt=now;l.partial(t);}
-                if(gate.quiet(audioNow)||endpoint.finish(audioNow)){JSONObject finalSegment=new JSONObject(recognizer.getFinalResult());if(gate.voiced())deliver(finalSegment,l);recognizer.reset();gate.reset();endpoint.reset(audioNow);previousPartial="";}
+              long audioNow = android.os.SystemClock.elapsedRealtime();
+              byte[] original = moonshine == null ? null : java.util.Arrays.copyOf(buffer, n);
+              gate.process(buffer, n, audioNow);
+              boolean voskFinal = recognizer.acceptWaveForm(buffer, n);
+              if (voskFinal) {
+                JSONObject result = new JSONObject(recognizer.getResult());
+                if (!result.optString("text").trim().isEmpty()) {
+                  multipleVoskSegments |= completedVosk != null;
+                  completedVosk = result;
+                }
+              }
+              String text = moonshine == null
+                  ? new JSONObject(recognizer.getPartialResult()).optString("partial")
+                  : gate.lastVoiceAt == 0 ? "" : moonshine.feed(original, n);
+              endpoint.partial(text, audioNow);
+              long now = System.nanoTime();
+              if (PcmSpeechGate.meaningfulPartial(text, english) && !text.equals(previousPartial)
+                  && now - partialAt >= TimeUnit.MILLISECONDS.toNanos(250)) {
+                previousPartial = text;
+                partialAt = now;
+                l.partial(text);
+              }
+              boolean finishingWeight = moonshine != null && endpoint.incompleteGermanWeight();
+              if ((moonshine == null && voskFinal)
+                  || gate.quiet(audioNow, finishingWeight ? 1300 : 650)
+                  || endpoint.finish(audioNow, finishingWeight)) {
+                JSONObject tail = new JSONObject(recognizer.getFinalResult());
+                if (!tail.optString("text").trim().isEmpty()) {
+                  multipleVoskSegments |= completedVosk != null;
+                  completedVosk = tail;
+                }
+                if (gate.voiced() && listening && !closed) {
+                  long decodeStart = android.os.SystemClock.elapsedRealtime();
+                  String heard = moonshine != null ? moonshine.finish()
+                      : completedVosk == null ? "" : completedVosk.optString("text");
+                  if (listening && !closed && validRoute(record, preferred, bluetooth)) {
+                    CommandParser.Command command = CommandParser.parse(heard, english);
+                    if (diagnostic) {
+                      l.diagnostic(moonshine == null ? "vosk" : "moonshine", heard, command,
+                          android.os.SystemClock.elapsedRealtime() - decodeStart, audio.isMusicActive());
+                    } else if (moonshine == null) {
+                      if (completedVosk != null && !multipleVoskSegments)
+                        deliver(completedVosk, l, english);
+                    } else {
+                      deliverMoonshine(heard, command, multipleVoskSegments ? null : completedVosk, l);
+                    }
+                  }
+                }
+                if (moonshine != null) moonshine.reset();
+                recognizer.reset();
+                gate.reset();
+                endpoint.reset(audioNow);
+                previousPartial = "";
+                completedVosk = null;
+                multipleVoskSegments = false;
               }
             }
             // Manual stop, unplugging and shutdown discard any unfinished utterance.
           } catch (Exception | LinkageError e) {
             failed = true;
             l.status(
-                "Spracheingabe: "
+                (english?"Voice input: ":"Spracheingabe: ")
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
           } finally {
             listening = false;
+            capturing = false;
+            if (moonshine != null) moonshine.reset();
             recorder = null;
             if (record != null) {
               try {
@@ -259,34 +356,113 @@ public final class SpeechEngine {
             }
             running = false;
             if (!closed && cancellation != null) l.status(cancellation);
-            else if (!closed && !failed) l.status("Mikrofon ausgeschaltet");
+            else if (!closed && !failed) l.status(english?"Microphone off":"Mikrofon ausgeschaltet");
             l.done();
           }
         });
   }
 
-  static void deliver(JSONObject decoded,Listener listener)throws Exception {
-    String text=decoded.optString("text").trim();if(text.isEmpty()||text.length()>160)return;
-    CommandParser.Command command=CommandParser.parse(text);
-    if(command.action.equals("none"))return;
-    listener.decision("final_received",command);
-    if(CommandParser.trainingAction(command.action)){
-      org.json.JSONArray words=decoded.optJSONArray("result");boolean confident=words!=null&&words.length()>0;double threshold=command.action.equals("load_on")?.90:.80;
-      if(words!=null)for(int i=0;i<words.length();i++)if(words.getJSONObject(i).optDouble("conf",0)<threshold)confident=false;
-      if(!confident){listener.decision("rejected_confidence",command);listener.status(CommandFeedback.format(text,"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;}
+  private static boolean validRoute(AudioRecord record, AudioDeviceInfo preferred, boolean bluetooth) {
+    if (Build.VERSION.SDK_INT >= 29) {
+      AudioRecordingConfiguration configuration = record.getActiveRecordingConfiguration();
+      if (configuration == null || configuration.isClientSilenced()) return false;
     }
-    listener.decision("accepted_final",command);listener.result(text);
+    AudioDeviceInfo route = record.getRoutedDevice();
+    return route != null && (bluetooth
+        ? route.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || route.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET
+        : route.getId() == preferred.getId());
   }
+
+  private static void deliverMoonshine(String heard, CommandParser.Command command,
+      JSONObject verifier, Listener listener) throws Exception {
+    if (heard.isEmpty() || heard.length() > 160 || command.action.equals("none")) return;
+    if (CommandParser.trainingAction(command.action)) {
+      // Moonshine emits timings but no calibrated per-word confidence. Preserve the existing
+      // training policy by requiring a Vosk final that independently agrees with the action and value.
+      if (verifier == null) return;
+      String verified = verifier.optString("text");
+      CommandParser.Command other = CommandParser.parse(verified);
+      if (!command.action.equals(other.action)
+          || !java.util.Objects.equals(command.kilograms, other.kilograms)
+          || !java.util.Objects.equals(command.deltaKilograms, other.deltaKilograms)
+          || !confidentTraining(verifier, verified, command.action, false)) {
+        listener.decision("rejected_confidence", command);
+        listener.status(CommandFeedback.format(heard, "Trainingsbefehl nicht sicher verstanden · keine Aktion"));
+        return;
+      }
+    }
+    listener.decision("accepted_final", command);
+    listener.result(heard, android.os.SystemClock.elapsedRealtime());
+  }
+
+  static void deliver(JSONObject decoded,Listener listener)throws Exception {
+    deliver(decoded,listener,false);
+  }
+
+  static void deliver(JSONObject decoded,Listener listener,boolean english)throws Exception {
+    long recognizedAt=android.os.SystemClock.elapsedRealtime();
+    String text=decoded.optString("text").trim();if(text.isEmpty()||text.length()>160)return;
+    CommandParser.Command command=CommandParser.parse(text,english);
+    if(command.action.equals("none")){
+      String normalized=CommandParser.normalize(text);
+      if(normalized.matches(english?"^(?:set )?(?:weight|load) to .{2,100}$":"^(?:gewicht|last) (?:auf|um|ziffern) .{2,100}$"))
+        listener.status(CommandFeedback.format(text,english?"Weight command unclear · please repeat":"Gewichtsansage unklar · bitte wiederholen"));
+      return;
+    }
+    listener.decision("final_received",command);
+    if(CommandParser.trainingAction(command.action)&&!confidentTraining(decoded,text,command.action,english)){
+      listener.decision("rejected_confidence",command);listener.status(CommandFeedback.format(text,english?"Training command unclear · no action":"Trainingsbefehl nicht sicher verstanden · keine Aktion"));return;
+    }
+    listener.decision("accepted_final",command);listener.result(text,recognizedAt);
+  }
+  /** Tolerate function words, never guess a number. Require aligned final word scores. */
+  static boolean confidentWeight(JSONObject decoded,String text)throws Exception {
+    return confidentTraining(decoded,text,"weight_set",false);
+  }
+  private static boolean confidentTraining(JSONObject decoded,String text,String action,boolean english)throws Exception {
+    String[] tokens=CommandParser.normalize(text).split(" ");
+    org.json.JSONArray words=decoded.optJSONArray("result");
+    if(words==null||words.length()!=tokens.length)return false;
+    boolean weight=CommandParser.weightChange(action);
+    double threshold=action.equals("load_on")?.90:.80;
+    boolean explicitOff=action.equals("load_off")&&java.util.Arrays.stream(tokens)
+        .anyMatch(token->token.matches("abschalten|ausschalten|deaktivieren"));
+    double sum=0;
+    for(int i=0;i<tokens.length;i++){
+      JSONObject word=words.getJSONObject(i);
+      if(!CommandParser.normalize(word.optString("word")).equals(tokens[i]))return false;
+      double score=word.optDouble("conf",-1);
+      if(Double.isNaN(score)||Double.isInfinite(score)||score<0||score>1)return false;
+      // All numbers, units, verbs and direction words retain the previous .80 floor.
+      // Only a closed set of semantically optional/function words gets .50.
+      boolean function=tokens[i].matches(english?"please|the|now":"bitte|mal|doch|eben|kurz|jetzt|die|das|den|der")
+          ||(weight&&tokens[i].equals("auf"));
+      double floor=function?.50:threshold;
+      if(action.equals("load_on")&&tokens[i].matches("schalt|schalte|mach|mache"))floor=.80;
+      if(explicitOff){
+        if(tokens[i].matches("gewicht|last"))floor=.65;
+        if(tokens[i].matches("abschalten|ausschalten|deaktivieren"))floor=.90;
+      }
+      if(score<floor)return false;
+      sum+=score;
+    }
+    return !weight||sum/tokens.length>=.80;
+  }
+  private void closeModels() {
+    if (moonshine != null) {
+      moonshine.close();
+      moonshine = null;
+    }
+    if (model != null) {
+      model.close();
+      model = null;
+    }
+  }
+
   public void close() {
     closed = true;
     listening = false;
-    worker.execute(
-        () -> {
-          if (model != null) {
-            model.close();
-            model = null;
-          }
-        });
+    worker.execute(this::closeModels);
     worker.shutdown();
   }
 }

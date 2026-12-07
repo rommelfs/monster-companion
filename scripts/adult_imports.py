@@ -119,14 +119,16 @@ def accept(store,envelopes,capability):
     return count
 
 
-def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/automatic'),*,active_profile_id=None):
+def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/automatic'),*,active_profile_id=None,
+        store_factory=FamilyStore,reader_factory=None,on_stage=None):
     from history_weights import device_reader,current as historical
     from calendar_delivery import prepare as calendar_intent,book_once
-    store=FamilyStore(db_path);tables(store)
+    store=store_factory(db_path);tables(store)
     def stage(value,**fields):
         columns=['status=?','updated_at=?'];values=[value,int(time.time())]
         for k,v in fields.items():columns.append(k+'=?');values.append(v)
         with store.db:store.db.execute('UPDATE adult_imports SET '+','.join(columns)+' WHERE request_id=?',(*values,rid))
+        if on_stage is not None:on_stage()
     try:
         store._owner(capability);row=store.db.execute('SELECT * FROM adult_imports WHERE request_id=?',(rid,)).fetchone()
         if not row:raise FamilyError('unknown_import_request')
@@ -135,7 +137,8 @@ def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/au
         if active_profile_id is not None and row['profile_id']!=active_profile_id:raise FamilyError('active_speediance_profile_changed')
         req=json.loads(row['payload']);src=req['review'];pid=src['profile_id'];source=store.plan(pid,src['plan_id'],src['version'])
         if source['content_hash']!=src['content_hash'] or store.profile(pid)['role']!='adult':raise FamilyError('import_review_outdated')
-        stage('importing');reader=device_reader(store,pid,adb_path,serial)
+        stage('importing')
+        reader=reader_factory(store,pid) if reader_factory else device_reader(store,pid,adb_path,serial)
         store.sync(pid,reader.context(req['date'],include_catalog=True))
         source=store.plan(pid,src['plan_id'],src['version'])
         if source['constraints_hash']!=src['constraints_hash'] or source['conflicts']:raise FamilyError('import_profile_changed')
@@ -173,6 +176,8 @@ def run(db_path,adb_path,serial,capability,rid,root=Path('diagnostics/imports/au
         private_file(folder/'template-proof.json',encoded(proof));stage('booking')
         intent=calendar_intent(store,pid,src['plan_id'],version,req['date'],capability)
         booked=book_once(store,intent,proof,reader,folder/'calendar-attempt.json',capability,allow_create=not past)
+        guard=getattr(reader,'operation_guard',None)
+        if callable(guard):guard()
         result={'template_name':expected['name'],'reservation_verified':True,'date':req['date'],'native_duration_minutes':native['durationMinute'],'confirmed_version':version,'verified_at_epoch':int(time.time()),'training_started':False}
         stage('completed',result=encoded(result),error=None)
         if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_drafts'").fetchone():

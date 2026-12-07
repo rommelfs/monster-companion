@@ -50,6 +50,10 @@ class DeviceControlTests(unittest.TestCase):
             bad=copy.deepcopy(good);bad[key]=value
             with self.assertRaises(ValueError):control.snapshot_state(bad)
         with self.assertRaises(ValueError):control.weight.plan(control.snapshot_state(good),40,14)
+    def test_legacy_weight_entry_is_suspended_before_boot_lease_or_input(self):
+        bridge=self.bridge();bridge.set_weight=Mock()
+        with self.assertRaisesRegex(control.Rejected,'weight_control_suspended'):bridge.execute(self.req,time.time()+15)
+        bridge.boot.assert_not_called();bridge.set_weight.assert_not_called();bridge.ui.run.assert_not_called()
     def test_expired_boot_changed_or_busy_commands_never_reach_actions(self):
         bridge=self.bridge();bridge.set_weight=Mock();bridge.rotate=Mock()
         with self.assertRaises(control.Rejected):bridge.execute(self.req,time.time()-1)

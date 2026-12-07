@@ -12,6 +12,7 @@ import org.robolectric.*;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.*;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.UUID;
 
 /** Local production-widget tests; fake status/outbox only, no signer or network. */
@@ -85,13 +86,13 @@ public class ImportReviewLocalTest {
   @Test public void accessibilityReadStopsAtBudgetAndNodeLimit()throws Exception {
     TrainingAccessibilityService service=new TrainingAccessibilityService();
     java.lang.reflect.Method walk=TrainingAccessibilityService.class.getDeclaredMethod("walk",android.view.accessibility.AccessibilityNodeInfo.class,TrainingAccessibilityService.Snapshot.class,int.class);walk.setAccessible(true);
-    TrainingAccessibilityService.Snapshot expired=new TrainingAccessibilityService.Snapshot();
+    TrainingAccessibilityService.Snapshot expired=new TrainingAccessibilityService.Snapshot(150);
     org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(151));
     walk.invoke(service,android.view.accessibility.AccessibilityNodeInfo.obtain(),expired,0);
     Assert.assertTrue(expired.incomplete);Assert.assertEquals(0,expired.nodes.size());
     android.view.accessibility.AccessibilityNodeInfo root=android.view.accessibility.AccessibilityNodeInfo.obtain();
     for(int i=0;i<1000;i++)Shadows.shadowOf(root).addChild(android.view.accessibility.AccessibilityNodeInfo.obtain());
-    try(TrainingAccessibilityService.Snapshot limited=new TrainingAccessibilityService.Snapshot()){
+    try(TrainingAccessibilityService.Snapshot limited=new TrainingAccessibilityService.Snapshot(150)){
       walk.invoke(service,root,limited,0);Assert.assertTrue(limited.incomplete);Assert.assertEquals(700,limited.nodes.size());
     }
   }
@@ -118,11 +119,87 @@ public class ImportReviewLocalTest {
     if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++){Button found=setupButton(group.getChildAt(i),text);if(found!=null)return found;}}
     return null;
   }
+  Button setupButton(MainActivity main,String german,String english){
+    return setupButton(main.findViewById(android.R.id.content),CompanionLanguage.english(main)?english:german);
+  }
+  @Test public void activatedDevicePlannerUsesPrivateStatusAndKeepsDesktopOutboxesSeparate()throws Exception{
+    Context context=RuntimeEnvironment.getApplication();
+    File device=new File(context.getFilesDir(),"device-planning");device.mkdirs();
+    File external=context.getExternalFilesDir(null);
+    ParentStore.write(new File(external,"planning-status.json"),"{\"source\":\"desktop\"}");
+    ParentStore.write(new File(device,"planning-status.json"),"{\"source\":\"device\"}");
+    WorkoutRequestStore desktop=new WorkoutRequestStore(context);
+    Assert.assertEquals("desktop",desktop.planningState().getString("source"));
+    ParentStore.write(new File(device,"enabled"),"1");
+    WorkoutRequestStore standalone=new WorkoutRequestStore(context);
+    Assert.assertEquals("device",standalone.planningState().getString("source"));
+    Assert.assertNotEquals(desktop.root,standalone.root);
+    Assert.assertTrue(standalone.export());
+    Assert.assertFalse(new File(external,"workout-requests.json").exists());
+    Assert.assertTrue(new ImportRequestStore(context).export());
+    Assert.assertFalse(new File(external,"import-requests.json").exists());
+  }
+  @Test public void familyShortcutsCanBeHiddenWithoutChangingApprovalPolicy()throws Exception{
+    Context context=RuntimeEnvironment.getApplication();
+    SharedPreferences preferences=context.getSharedPreferences("overlay",Context.MODE_PRIVATE);
+    File bundle=new File(context.getExternalFilesDir(null),"family-profiles.json");
+    JSONObject adult=new JSONObject().put("profile_id","adult-1").put("role","adult");
+    JSONObject second=new JSONObject().put("profile_id","adult-2").put("role","adult");
+    JSONObject child=new JSONObject().put("profile_id","child-1").put("role","child");
+    JSONObject data=new JSONObject().put("schema_version",1).put("profiles",new JSONArray().put(adult));
+    ParentStore.write(bundle,data.toString());
+    Assert.assertFalse(FamilyVisibility.shown(context));
+    ParentStore.write(bundle,data.put("profiles",new JSONArray().put(adult).put(adult)).toString());
+    Assert.assertFalse(FamilyVisibility.shown(context));
+    ParentStore.write(bundle,data.put("profiles",new JSONArray().put(adult).put(second)).toString());
+    Assert.assertTrue(FamilyVisibility.shown(context));
+    ParentStore.write(bundle,data.put("profiles",new JSONArray().put(child)).toString());
+    Assert.assertTrue(FamilyVisibility.shown(context));
+
+    ParentStore parent=new ParentStore(context);
+    String policy=new JSONObject().put("pin_required",true).put("child_approval_required",true).toString();
+    parent.save(new JSONObject(policy));
+    OverlayService overlay=new OverlayService();
+    org.robolectric.util.ReflectionHelpers.callInstanceMethod(overlay,"attachBaseContext",
+        org.robolectric.util.ReflectionHelpers.ClassParameter.from(Context.class,context));
+    overlay.windows=context.getSystemService(android.view.WindowManager.class);
+    overlay.params=new android.view.WindowManager.LayoutParams();
+    overlay.expanded=true;
+    overlay.render();
+    Assert.assertNotNull(setupButton(overlay.panel,"Familientraining"));
+    Assert.assertNotNull(setupButton(overlay.panel,"Elternmodus"));
+    try(var setup=Robolectric.buildActivity(MainActivity.class)){
+      MainActivity main=setup.create().start().resume().visible().get();
+      Assert.assertEquals(View.VISIBLE,main.familyShortcut.getVisibility());
+      main.familyDisplay.performClick();
+      AlertDialog choices=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      choices.getListView().performItemClick(choices.getListView().getChildAt(2),2,2);
+      Assert.assertEquals(View.GONE,main.familyShortcut.getVisibility());
+      Assert.assertFalse(FamilyVisibility.shown(context));
+      overlay.render();
+      Assert.assertNull(setupButton(overlay.panel,"Familientraining"));
+      Assert.assertNull(setupButton(overlay.panel,"Elternmodus"));
+      Assert.assertNotNull(setupButton(overlay.panel,"Training zusammenstellen"));
+      Assert.assertNotNull(setupButton(main,"Kontoinhaber-PIN verwalten","Manage owner PIN"));
+
+      ParentStore.write(bundle,data.put("profiles",new JSONArray().put(adult)).toString());
+      main.familyDisplay.performClick();
+      choices=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      choices.getListView().performItemClick(choices.getListView().getChildAt(1),1,1);
+      Assert.assertEquals(View.VISIBLE,main.familyShortcut.getVisibility());
+      Assert.assertTrue(FamilyVisibility.shown(context));
+      Assert.assertEquals(policy,parent.state().toString());
+    }finally{
+      preferences.edit().remove(FamilyVisibility.PREFERENCE).commit();
+      overlay.commands.shutdownNow();
+      overlay.main.removeCallbacksAndMessages(null);
+    }
+  }
   @Test public void successfulOverlayStartClosesSetupActivity()throws Exception {
     Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
     org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
     ActivityController<MainActivity> setup=Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
-    try{MainActivity main=setup.get();setupButton(main.findViewById(android.R.id.content),"Overlay starten").performClick();
+    try{MainActivity main=setup.get();setupButton(main,"Overlay starten","Start overlay").performClick();
       Assert.assertTrue(main.isFinishing());android.content.Intent started=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();Assert.assertNotNull(started);Assert.assertEquals(OverlayService.class.getName(),started.getComponent().getClassName());
     }finally{setup.pause().stop().destroy();org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);}
   }
@@ -130,19 +207,29 @@ public class ImportReviewLocalTest {
     Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
     org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
     ActivityController<MainActivity> setup=Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
-    try{MainActivity main=setup.get();setupButton(main.findViewById(android.R.id.content),"Overlay starten").performClick();Assert.assertFalse(main.isFinishing());Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
-      Button close=setupButton(main.findViewById(android.R.id.content),"×");Assert.assertEquals("Einrichtung schließen",close.getContentDescription().toString());close.performClick();Assert.assertTrue(main.isFinishing());
+    try{MainActivity main=setup.get();setupButton(main,"Overlay starten","Start overlay").performClick();Assert.assertFalse(main.isFinishing());Assert.assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+      ArrayList<View> close=new ArrayList<>();String label=CompanionLanguage.english(main)?"Close settings":"Einstellungen schließen";
+      main.findViewById(android.R.id.content).findViewsWithText(close,label,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+      Assert.assertEquals(1,close.size());close.get(0).performClick();Assert.assertTrue(main.isFinishing());
     }finally{setup.pause().stop().destroy();}
   }
 
   void activeBinding(String pid)throws Exception{ParentStore.write(new File(activity.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",pid).put("role","adult").put("observed_at_epoch",System.currentTimeMillis()/1000).put("expires_at_epoch",System.currentTimeMillis()/1000+18).toString());}
+  @Test public void spotifyFromSetupClosesSetupAndStartsMiniPlayerService()throws Exception {
+    org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+    ActivityController<MainActivity> setup=Robolectric.buildActivity(MainActivity.class).create().start().resume().visible();
+    try{MainActivity main=setup.get();setupButton(main,"Spotify öffnen","Open Spotify").performClick();
+      Assert.assertTrue(main.isFinishing());android.content.Intent started=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();
+      Assert.assertNotNull(started);Assert.assertEquals("show_spotify_player",started.getAction());
+    }finally{setup.pause().stop().destroy();}
+  }
   @Test public void loggedInProfileOverridesSavedChoiceAndSwitchClearsForm()throws Exception {
-    String sascha=source.getString("profile_id"),daniela=UUID.randomUUID().toString();
-    activity.view=new JSONObject().put("owner_profile_id",daniela).put("expires_at_epoch",System.currentTimeMillis()/1000+3600).put("profiles",new JSONArray().put(new JSONObject().put("profile_id",daniela).put("display_name","Daniela").put("role","adult")).put(new JSONObject().put("profile_id",sascha).put("display_name","Sascha").put("role","adult")));
-    activity.getPreferences(0).edit().putString("profile_id",daniela).commit();activity.activeStore=new ActiveProfileStore(activity);activeBinding(sascha);activity.render();
-    Assert.assertEquals(sascha,activity.boundProfile);Assert.assertEquals(1,activity.adults.length());Assert.assertNull(activity.profile.getParent());activity.notes.setText("Only Sascha");
-    activeBinding(daniela);ParentStore.write(new File(activity.getExternalFilesDir(null),"family-profiles.json"),activity.view.toString());activity.refreshBinding();
-    Assert.assertEquals(daniela,activity.boundProfile);Assert.assertEquals("",activity.notes.getText().toString());
+    String TestAdultA=source.getString("profile_id"),TestAdultB=UUID.randomUUID().toString();
+    activity.view=new JSONObject().put("owner_profile_id",TestAdultB).put("expires_at_epoch",System.currentTimeMillis()/1000+3600).put("profiles",new JSONArray().put(new JSONObject().put("profile_id",TestAdultB).put("display_name","TestAdultB").put("role","adult")).put(new JSONObject().put("profile_id",TestAdultA).put("display_name","TestAdultA").put("role","adult")));
+    activity.getPreferences(0).edit().putString("profile_id",TestAdultB).commit();activity.activeStore=new ActiveProfileStore(activity);activeBinding(TestAdultA);activity.render();
+    Assert.assertEquals(TestAdultA,activity.boundProfile);Assert.assertEquals(1,activity.adults.length());Assert.assertNull(activity.profile.getParent());activity.notes.setText("Only TestAdultA");
+    activeBinding(TestAdultB);ParentStore.write(new File(activity.getExternalFilesDir(null),"family-profiles.json"),activity.view.toString());activity.refreshBinding();
+    Assert.assertEquals(TestAdultB,activity.boundProfile);Assert.assertEquals("",activity.notes.getText().toString());
   }
   @Test public void expiredNativeIdentityNeverFallsBackToOwner()throws Exception {
     ParentStore.write(new File(activity.getExternalFilesDir(null),"active-profile.json"),new JSONObject().put("status","bound").put("profile_id",source.getString("profile_id")).put("observed_at_epoch",0).put("expires_at_epoch",0).toString());
@@ -152,8 +239,9 @@ public class ImportReviewLocalTest {
     ImportReview editor=new ImportReview(activity,model,store,parent);AlertDialog dialog=open(editor);editor.weights.get("2").setText("6");editor.checks.get("1").setChecked(true);editor.checks.get("2").setChecked(true);editor.reviewed.setChecked(true);Assert.assertTrue(editor.submit.isEnabled());
     activeBinding(UUID.randomUUID().toString());editor.refresh();Assert.assertFalse(editor.submit.isEnabled());editor.submit.performClick();Assert.assertEquals(0,store.requests().length());dialog.dismiss();
   }
-  @Test public void spotifyOpenTargetsOwnCompactActivity()throws Exception {
-    String feedback=MusicCommands.run(activity,"open");android.content.Intent intent=Shadows.shadowOf(activity).getNextStartedActivity();Assert.assertNotNull(intent);Assert.assertEquals(MusicActivity.class.getName(),intent.getComponent().getClassName());Assert.assertTrue(feedback.contains("Steuerung"));
+  @Test public void spotifyOpenTargetsOwnNonmodalService()throws Exception {
+    org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+    String feedback=MusicCommands.run(activity,"open");android.content.Intent intent=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();Assert.assertNotNull(intent);Assert.assertEquals(OverlayService.class.getName(),intent.getComponent().getClassName());Assert.assertEquals("show_spotify_player",intent.getAction());Assert.assertTrue(feedback.contains("Steuerung"));
   }
 
   @Test public void singleReviewCoversAllWeightsAndEditsClearIt()throws Exception {
@@ -209,9 +297,15 @@ public class ImportReviewLocalTest {
   @Test public void speechSegmentsContinueAndLoadActivationNeedsConfidence()throws Exception {
     java.util.List<String> heard=new java.util.ArrayList<>(),messages=new java.util.ArrayList<>();int[] done={0};
     SpeechEngine.Listener listener=new SpeechEngine.Listener(){public void status(String s){messages.add(s);}public void partial(String s){}public void result(String s){heard.add(s);}public void done(){done[0]++;}};
-    for(String text:new String[]{"Musik pausieren","Gewicht einschalten","Gewicht ausschalten"})SpeechEngine.deliver(new JSONObject().put("text",text).put("result",new JSONArray().put(new JSONObject().put("conf",.95))),listener);
+    for(String text:new String[]{"Musik pausieren","Gewicht einschalten","Gewicht ausschalten"}){
+      JSONArray words=new JSONArray();
+      for(String word:text.split(" "))words.put(new JSONObject().put("word",word).put("conf",.95));
+      SpeechEngine.deliver(new JSONObject().put("text",text).put("result",words),listener);
+    }
     Assert.assertEquals(3,heard.size());Assert.assertEquals(0,done[0]);
-    SpeechEngine.deliver(new JSONObject().put("text","Gewicht einschalten").put("result",new JSONArray().put(new JSONObject().put("conf",.85))),listener);Assert.assertEquals(3,heard.size());Assert.assertTrue(messages.get(0).contains("keine Aktion"));
+    JSONArray unclear=new JSONArray().put(new JSONObject().put("word","Gewicht").put("conf",.99))
+        .put(new JSONObject().put("word","einschalten").put("conf",.85));
+    SpeechEngine.deliver(new JSONObject().put("text","Gewicht einschalten").put("result",unclear),listener);Assert.assertEquals(3,heard.size());Assert.assertTrue(messages.get(0).contains("keine Aktion"));
     SpeechEngine.deliver(new JSONObject().put("text","Gewicht einschalten"),listener);SpeechEngine.deliver(new JSONObject().put("text","Gewicht nicht einschalten"),listener);SpeechEngine.deliver(new JSONObject().put("text","Ein Gespräch im Hintergrund"),listener);Assert.assertEquals(3,heard.size());Assert.assertEquals(0,done[0]);
   }
   @Test public void readyPlanUsesPinnedPrimaryAndEditingReturnsToCreation()throws Exception {
@@ -240,11 +334,11 @@ public class ImportReviewLocalTest {
     Shadows.shadowOf(activity.getPackageManager()).addResolveInfoForIntent(query,receiver);int before=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();Assert.assertEquals("Spotify-Befehl angefordert",MusicCommands.dispatchSpotify(activity,"play"));java.util.List<android.content.Intent> sent=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents();Assert.assertEquals(before+2,sent.size());for(int i=before;i<sent.size();i++)Assert.assertEquals("com.spotify.music",sent.get(i).getComponent().getPackageName());
   }
 
-  @Test public void playDuringAccountPreparationIsDeferredExactlyOnce()throws Exception {
-    SpotifyControlStore wrapper=new SpotifyControlStore(activity);String pid=source.getString("profile_id"),id=UUID.randomUUID().toString();JSONObject request=new JSONObject().put("request_id",id).put("profile_id",pid).put("action","prepare");ParentStore.write(new File(wrapper.root,"outbox.json"),new JSONArray().put(new JSONObject().put("payload",new JSONObject().put("request",request).toString())).toString());
-    JSONObject row=new JSONObject().put("request_id",id).put("profile_id",pid).put("status","preparing");JSONObject state=new JSONObject().put("bindings",new JSONObject().put(pid,"Owner")).put("requests",new JSONArray().put(row));File file=new File(activity.getExternalFilesDir(null),"spotify-status.json");ParentStore.write(file,state.toString());wrapper.request(pid,"play",true);Assert.assertEquals("",wrapper.deferred(pid));
-    row.put("status","completed").put("verified_at",System.currentTimeMillis()/1000).put("verified_label","Owner");ParentStore.write(file,state.toString());Assert.assertEquals("play",wrapper.deferred(pid));Assert.assertEquals("",wrapper.deferred(pid));wrapper.observe("Other");Assert.assertFalse(wrapper.ready(pid));
-    wrapper.observe("Owner");row.put("status","preparing");ParentStore.write(file,state.toString());wrapper.request(pid,"play_pause",true);row.put("status","blocked");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));row.put("status","completed");ParentStore.write(file,state.toString());Assert.assertEquals("",wrapper.deferred(pid));
+  @Test public void hostSpotifyCacheNeverAuthorizesLocalPlayback()throws Exception {
+    SpotifyControlStore wrapper=new SpotifyControlStore(activity);String pid=source.getString("profile_id");
+    ParentStore.write(new File(activity.getExternalFilesDir(null),"spotify-status.json"),new JSONObject().put("bindings",new JSONObject().put(pid,"Owner")).put("requests",new JSONArray().put(new JSONObject().put("status","completed").put("profile_id",pid).put("verified_label","Owner"))).toString());
+    Assert.assertEquals("",wrapper.label(pid));Assert.assertFalse(wrapper.ready(pid));Assert.assertEquals("",wrapper.deferred(pid));
+
   }
 
   static class ControlAuth implements DeviceControlStore.Auth {

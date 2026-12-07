@@ -210,6 +210,8 @@ def cancel_reservation_once(client,record,receipt,*,store,profile_id,capability)
 
 def _send_once(client,method,path,wire,receipt):
     if method!='POST' or path not in (UPDATE,BOOK) or not client.verified:fail('Unverified or unsupported write')
+    guard=getattr(client,'operation_guard',None)
+    if callable(guard):guard()
     raw=json.dumps(wire,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     receipt=Path(receipt);receipt.parent.mkdir(parents=True,exist_ok=True)
     # This marker deliberately precedes networking; interrupted sends are never blindly replayed.

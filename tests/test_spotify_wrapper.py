@@ -77,6 +77,14 @@ class SpotifyWrapperTests(unittest.TestCase):
   with patch.object(ui,'run') as run:
    ui.restore();args=run.call_args.args;self.assertNotIn('',args);self.assertNotIn('spotify_verified_label',args)
 
+ def test_return_reuses_running_speediance_activity(self):
+  ui=sw.NativeUi('fake','fake')
+  with patch.object(ui,'run') as run:
+   ui.restore();navigation=run.call_args_list[0].args
+   self.assertIn('--activity-reorder-to-front',navigation)
+   self.assertIn('com.speediance.faraday/.MainActivity',navigation)
+   self.assertNotIn('-S',navigation)
+
  def test_primary_check_error_survives_a_second_return_error(self):
   env=self.envelope();sw.accept(self.store,[env],self.cap);rid=json.loads(env['payload'])['request']['request_id']
   with patch('active_profile.device',return_value={'profile_id':self.ids[101]}),patch.object(sw,'NativeUi') as cls:

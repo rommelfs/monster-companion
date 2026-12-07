@@ -18,7 +18,8 @@ def main():
     store=FamilyStore(args.db)
     try:
         store._owner(args.owner_key.read_text().strip())
-        profiles=[{k:row[k] for k in ('profile_id','server_type','app_user_id')} for row in store.profiles()]
+        spotify=json.loads(store._setting('spotify_bindings') or '{}')
+        profiles=[{**{k:row[k] for k in ('profile_id','server_type','app_user_id','display_name')},'spotify_label':spotify.get(row['profile_id'],'')} for row in store.profiles()]
         value=envelope(store._parent_device(),'local_control_profiles',{'profiles':profiles},600)
         remote='/sdcard/Android/data/de.monstercompanion.app/files/local-control-profiles.json'
         with tempfile.TemporaryDirectory(prefix='monster-local-profiles-') as folder:

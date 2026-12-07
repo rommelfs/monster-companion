@@ -45,6 +45,15 @@ class WeightAdapterTests(unittest.TestCase):
             with self.assertRaises(adapter.Rejected):adapter.number(value)
         with self.assertRaises(adapter.Rejected):adapter.inspect(fixture().replace('content-desc="16"','content-desc="Befehl"'))
 
+    def test_focus_reads_current_displays_not_historical_anr_dump(self):
+        device=adapter.Device('adb','test')
+        current=('WINDOW MANAGER DISPLAY CONTENTS\n Display: mDisplayId=0\n mCurrentFocus=Window{u0 '+adapter.PACKAGE+'/'+adapter.PACKAGE+'.MainActivity}').encode()
+        historical=b'mCurrentFocus=null\n'+current
+        with patch.object(device,'run',side_effect=lambda *cmd: current if cmd==('shell','dumpsys','window','displays') else historical) as run:
+            device.focus();self.assertEqual(run.call_args.args,('shell','dumpsys','window','displays'))
+        with patch.object(device,'run',return_value=b'mCurrentFocus=Window{u0 com.spotify.music/com.spotify.music.SpotifyMainActivity}'):
+            with self.assertRaises(adapter.Rejected):device.focus()
+
     def test_preview_mode_never_sends_input_or_pushes_code(self):
         class Fake:
             calls=[]

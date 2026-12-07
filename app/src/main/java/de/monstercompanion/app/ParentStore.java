@@ -68,6 +68,14 @@ final class ParentStore {
     try {Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(secret,"HmacSHA256"));return hex(mac.doFinal(bytes(value)));}
     finally {java.util.Arrays.fill(secret,(byte)0);}
   }
+  JSONObject localPlanningPair() throws Exception {
+    JSONObject state=state();
+    Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.DECRYPT_MODE,wrappingKey(),new GCMParameterSpec(128,un64(state.getString("iv"))));
+    byte[] secret=cipher.doFinal(un64(state.getString("wrapped_secret")));
+    try{return new JSONObject().put("device_id",state.getString("device_id")).put("secret",b64(secret));}
+    finally{java.util.Arrays.fill(secret,(byte)0);}
+  }
   boolean paired() throws Exception {return state().has("device_id");}
   boolean configured() throws Exception {return state().has("pin_hash");}
   boolean pinRequired() throws Exception {return state().optBoolean("pin_required",true);}
@@ -118,7 +126,7 @@ final class ParentStore {
       }
       if(!setup.delete())throw new IOException("Einrichtungsdatei konnte nicht entfernt werden");
     }
-    File input=new File(external,"parent-review.json");
+    File input=DevicePlanning.file(context,"parent-review.json");
     if(input.exists()&&paired()) {
       JSONObject envelope=new JSONObject(read(input));JSONObject payload=verify(envelope);
       if(!state().getString("device_id").equals(payload.getString("device_id"))||payload.getInt("schema_version")!=1)throw new SecurityException("Falsches Prüfgerät");
@@ -189,7 +197,7 @@ final class ParentStore {
   boolean approve(String bundleId,String profileId,String planId,int version,String contentHash,String constraintsHash) throws Exception {
     require();JSONObject r=review();if(!current(r)||!bundleId.equals(r.getString("bundle_id")))throw new SecurityException("Prüfstand hat sich geändert. Bitte neu öffnen.");
     JSONObject profile=child(r,profileId),plan=findPlan(profile,planId,version);
-    JSONObject publicView=new JSONObject(read(new File(context.getExternalFilesDir(null),"family-profiles.json")));
+    JSONObject publicView=new JSONObject(read(DevicePlanning.file(context,"family-profiles.json")));
     if(!current(publicView))throw new SecurityException("Familienhinweise müssen aktualisiert werden.");
     JSONArray publicProfiles=publicView.getJSONArray("profiles");boolean matches=false;
     for(int i=0;i<publicProfiles.length();i++){JSONObject p=publicProfiles.getJSONObject(i);

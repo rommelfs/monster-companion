@@ -11,7 +11,7 @@ def bind(store,sessions,active):
     p=profiles[0];now=int(time.time())
     return {'status':'bound','profile_id':p['profile_id'],'display_name':p['display_name'],'role':p['role'],'observed_at_epoch':now,'expires_at_epoch':now+18,'source':'native_speediance_account_cache'}
 
-def device(store,adb,serial):
+def device(store,adb,serial,transport=None):
     from speediance_api import load_device_sessions
-    sessions,active=load_device_sessions(adb,serial)
+    sessions,active=load_device_sessions(adb,serial) if transport is None else load_device_sessions(adb,serial,transport=transport)
     return bind(store,sessions,active)

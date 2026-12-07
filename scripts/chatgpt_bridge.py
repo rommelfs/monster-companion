@@ -12,22 +12,22 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
-import tempfile
 import threading
 import time
 import traceback
 from zoneinfo import ZoneInfo
-from family_planner import FamilyStore,FamilyError,encoded,private_file,sync_device
+from family_planner import FamilyStore,FamilyError,encoded,sync_device
 from chatgpt_auth import ChatGPT,ChatGPTError,atomic_private,DEFAULT_ROOT
 from chatgpt_planner import generate,request_status,verify_generation_authorization
 from speediance_api import ApiReadError
+from adb_server import AdbServer
 REMOTE='/sdcard/Android/data/de.monstercompanion.app/files/'
 
 
 class DeviceLink:
     """Reconnect only the configured WLAN debug peer; never retry device actions."""
-    def __init__(self,adb,serial):self.adb=adb;self.serial=serial;self.checked=-100;self.ready=False
+    def __init__(self,adb,serial,transport=None):
+        self.adb=adb;self.serial=serial;self.transport=transport or AdbServer(serial);self.checked=-100;self.ready=False
     def ensure(self):
         now=time.monotonic()
         if now-self.checked<10:
@@ -35,12 +35,11 @@ class DeviceLink:
             return
         self.checked=now;self.ready=False
         def connected():
-            p=subprocess.run([self.adb,'-s',self.serial,'get-state'],capture_output=True,timeout=4)
-            return p.returncode==0 and p.stdout.strip()==b'device'
+            try:return self.transport.state()==b'device'
+            except OSError:return False
         if connected():self.ready=True;return
         if re.fullmatch(r'(?:[0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{1,5}',self.serial):
-            subprocess.run([self.adb,'connect',self.serial],capture_output=True,timeout=6)
-            self.ready=connected()
+            self.transport.reconnect();self.ready=connected()
         if not self.ready:raise OSError('device_link_unavailable')
 
 
@@ -51,19 +50,31 @@ def completed(future,kind):
 
 
 def adb_read(adb,name):
-    p=subprocess.run(adb+['shell','cat',REMOTE+name],capture_output=True,timeout=15)
+    p=adb.shell(['cat',REMOTE+name],timeout=15)
     if p.returncode:
         if b'No such file or directory' in p.stderr:return None
         raise OSError('Device unavailable')
-    if len(p.stdout)>4000000:raise ValueError('Device file exceeds limit')
     return json.loads(p.stdout)
 
 
 def publish(adb,name,value):
-    with tempfile.TemporaryDirectory(prefix='monster-planning-') as folder:
-        file=Path(folder)/name;private_file(file,encoded(value))
-        subprocess.run(adb+['push',str(file),REMOTE+name+'.incoming'],capture_output=True,check=True,timeout=20)
-        subprocess.run(adb+['shell','mv',REMOTE+name+'.incoming',REMOTE+name],capture_output=True,check=True,timeout=15)
+    if not re.fullmatch(r'[a-z-]+\.json',name):raise ValueError('invalid_bridge_file')
+    data=encoded(value).encode()
+    path=REMOTE+name
+    adb.send_file(path+'.incoming',data,timeout=20)
+    result=adb.shell(['mv',path+'.incoming',path],timeout=15)
+    if result.returncode:raise OSError('bridge_publish_failed')
+
+
+class StatusPublisher:
+    """Publish changes immediately; retain a 10-second readiness heartbeat."""
+    def __init__(self,adb):self.adb=adb;self.sent={}
+    def publish(self,name,value):
+        content=dict(value);content.pop('updated_at_epoch',None)
+        stamp=time.monotonic();previous=self.sent.get(name)
+        digest=hashlib.sha256(encoded(content).encode()).digest()
+        if previous is not None and previous[0]==digest and stamp-previous[1]<10:return False
+        publish(self.adb,name,value);self.sent[name]=(digest,stamp);return True
 
 
 def fingerprint(store):
@@ -153,7 +164,7 @@ def prepare_profile(db_path,adb_path,serial,pid):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',required=True);p.add_argument('--owner-key',type=Path,required=True)
     p.add_argument('--db',type=Path,default=Path('diagnostics/family/family.sqlite'));p.add_argument('--adb',default=str(Path.home()/'Library/Android/sdk/platform-tools/adb'))
-    p.add_argument('--poll-seconds',type=int,default=3);args=p.parse_args()
+    p.add_argument('--poll-seconds',type=int,default=3);p.add_argument('--legacy-device-control',action='store_true',help='Opt in to the obsolete host weight/rotation bridge; not needed by current overlays');args=p.parse_args()
     if not 2<=args.poll_seconds<=60:raise SystemExit('Polling interval must be between 2 and 60 seconds')
     DEFAULT_ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
     lock_fd=os.open(DEFAULT_ROOT/'bridge.lock',os.O_CREAT|os.O_RDWR,0o600);lock=os.fdopen(lock_fd,'w')
@@ -173,14 +184,15 @@ def main():
         for row in interrupted:
             store.db.execute('UPDATE workout_requests SET status=? WHERE request_id=?',('error',row[0]))
             store.db.execute('INSERT INTO planning_errors VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET code=excluded.code',(row[0],'generation_interrupted'))
-    adb=[args.adb,'-s',args.serial];link=DeviceLink(args.adb,args.serial);client=ChatGPT();last='';future=None;music_future=None
+    adb=AdbServer(args.serial);adb.start_once(args.adb);link=DeviceLink(args.adb,args.serial,adb);publisher=StatusPublisher(adb);client=ChatGPT();last='';future=None;music_future=None
     started_at=time.time();active_checked=0;active_prepared=set()
     atomic_private(DEFAULT_ROOT/'bridge-process.json',{'pid':os.getpid(),'started_at':started_at})
     print('Monster Companion planning bridge started; model calls require an individual owner authorization.',flush=True)
-    from device_control import run as control_run
-    control_stop=threading.Event()
-    control_thread=threading.Thread(target=control_run,args=(args.db,args.adb,args.serial,key,control_stop),name='own-device-control',daemon=True)
-    control_thread.start()
+    control_stop=threading.Event();control_thread=None
+    if args.legacy_device_control:
+        from device_control import run as control_run
+        control_thread=threading.Thread(target=control_run,args=(args.db,args.adb,args.serial,key,control_stop),name='own-device-control',daemon=True)
+        control_thread.start()
     with ThreadPoolExecutor(max_workers=2) as executor:
         try:
             while True:
@@ -194,7 +206,7 @@ def main():
                         finished=music_future;music_future=None;print(json.dumps(completed(finished,'spotify')),flush=True)
                     if time.monotonic()-active_checked>=6:
                         from active_profile import device as active_device
-                        try:active=active_device(store,args.adb,args.serial)
+                        try:active=active_device(store,args.adb,args.serial,transport=adb)
                         except Exception:active={'status':'unavailable','observed_at_epoch':int(time.time()),'expires_at_epoch':0}
                         publish(adb,'active-profile.json',active);active_checked=time.monotonic()
                         if active.get('status')=='bound' and active['profile_id'] not in active_prepared and future is None:
@@ -210,7 +222,7 @@ def main():
                     if policy is not None:store.import_family_policy(policy,key)
                     music=adb_read(adb,'spotify-requests.json')
                     if music is not None:spotify_accept(store,music,key)
-                    publish(adb,'spotify-status.json',spotify_state(store))
+                    publisher.publish('spotify-status.json',spotify_state(store))
                     if music_future is None:
                         music=store.db.execute("SELECT request_id FROM spotify_requests WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
                         if music:
@@ -241,23 +253,24 @@ def main():
                     for row in state:
                         if row['request_id'] in errors:row['message']=friendly(errors[row['request_id']])
                     connection=client.status()
-                    publish(adb,'planning-status.json',{'schema_version':1,'updated_at_epoch':int(time.time()),'chatgpt':connection,'requests':state})
+                    publisher.publish('planning-status.json',{'schema_version':1,'updated_at_epoch':int(time.time()),'chatgpt':connection,'requests':state})
                     import_state=[]
                     for row in store.db.execute('SELECT request_id,profile_id,plan_id,source_version,confirmed_version,status,result,error,payload,import_key FROM adult_imports ORDER BY updated_at DESC,rowid DESC LIMIT 100'):
                         item={k:row[k] for k in row.keys() if k not in ('payload','import_key')};item['review']=json.loads(row['payload']).get('review');item['result']=json.loads(item['result']) if item['result'] else None
                         if item['result'] and item['result'].get('reservation_verified') and 'template_name' not in item['result']:item['result']['template_name']='MC60 '+item['result']['date'].replace('-','')+' '+row['import_key'][:12]
                         import_state.append(item)
-                    publish(adb,'import-status.json',{'updated_at_epoch':int(time.time()),'requests':import_state})
+                    publisher.publish('import-status.json',{'updated_at_epoch':int(time.time()),'requests':import_state})
                     current=fingerprint(store)
                     if current!=last:
                         publish(adb,'family-profiles.json',store.device_view());publish(adb,'parent-review.json',store.parent_review(key));last=current
-                    atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':True,'updated_at':int(time.time()),'connected':connection['connected']})
+                    atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':True,'updated_at':int(time.time()),'connected':connection['connected'],'transport':'adb_server_socket','legacy_device_control':args.legacy_device_control,'poll_seconds':args.poll_seconds})
                 except Exception as error:
                     atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':True,'updated_at':int(time.time()),'error':code(error)})
                     print(json.dumps({'bridge_error':code(error)}),flush=True)
                 time.sleep(args.poll_seconds)
         finally:
-            control_stop.set();control_thread.join(timeout=3)
+            control_stop.set()
+            if control_thread is not None:control_thread.join(timeout=3)
             atomic_private(DEFAULT_ROOT/'bridge-health.json',{'running':False,'updated_at':int(time.time())})
             store.close();lock.close()
 

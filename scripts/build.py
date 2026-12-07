@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the API-33 prototype using an existing Android SDK and Java 8.
+"""Build the API-33 prototype using an existing Android SDK, Java 8 and Java 11.
 
 Downloads are cached in .build-cache and checked against pinned SHA-256 hashes.
 No installed SDK or global Java configuration is modified.
@@ -13,6 +13,8 @@ import sys
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
+from moonshine_build import prepare as prepare_moonshine
+from spotify_sdk import prepare as prepare_spotify_sdk
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.build-cache'
@@ -27,6 +29,9 @@ DEPS = {
     'vosk.aar': ('https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.47/vosk-android-0.3.47.aar', 'e3b82bb877753569f5e5f007807e4bc6165c34ba04e772d1df93552af0d27ffa'),
     'jna.aar': ('https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.aar', '3a03daf5a7212201c3a9b44f734dfc9babb3addcb5cbfa639f9f535e887925c0'),
     'model-de.zip': ('https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip', 'b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43'),
+    'model-en.zip': ('https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip', '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498'),
+    'python-3.14.10-aarch64-android.tar.gz': ('https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz', '423c80b957330cf0ebb92b9b20f2294c292144a441bdb0ceb8c69d14928e569b'),
+    'tzdata-2026.2.whl': ('https://files.pythonhosted.org/packages/ce/e4/dccd7f47c4b64213ac01ef921a1337ee6e30e8c6466046018326977efd95/tzdata-2026.2-py2.py3-none-any.whl', 'bbe9af844f658da81a5f95019480da3a89415801f6cc966806612cc7169bffe7'),
 }
 
 def run(*args):
@@ -56,14 +61,21 @@ def main():
     assets = CACHE / 'assets'
     assets.mkdir(exist_ok=True)
     shutil.copytree(ROOT / 'app/src/main/assets', assets, dirs_exist_ok=True)
-    shutil.copyfile(CACHE / 'model-de.zip', assets / 'model-de.zip')
+    for model in ('model-de.zip', 'model-en.zip'):
+        shutil.copyfile(CACHE / model, assets / model)
+    import importlib.util
+    spec=importlib.util.spec_from_file_location('build_device_planner',ROOT/'scripts/build-device-planner.py')
+    planner=importlib.util.module_from_spec(spec);spec.loader.exec_module(planner)
+    planner_native=planner.build(Path(os.environ.get('ANDROID_NDK_ROOT',str(SDK/'ndk-bundle'))),assets)
+    moonshine_jar, moonshine_native = prepare_moonshine(CACHE, assets, os.environ.get('MOONSHINE_MODEL_DIR'))
     classes = CACHE / 'classes'
     if classes.exists():
         shutil.rmtree(classes)
     classes.mkdir()
-    jars = [CACHE / 'vosk/classes.jar', CACHE / 'jna/classes.jar']
+    jars = [CACHE / 'vosk/classes.jar', CACHE / 'jna/classes.jar', moonshine_jar,
+            *prepare_spotify_sdk(CACHE / 'spotify-app-remote')]
     sources = sorted((ROOT / 'app/src/main/java').rglob('*.java'))
-    run(JAVA / 'bin/javac', '-encoding', 'UTF-8', '-source', '1.8', '-target', '1.8', '-bootclasspath', str(JAVA / 'jre/lib/rt.jar') + os.pathsep + str(android), '-classpath', os.pathsep.join(map(str, jars)), '-d', classes, *sources)
+    run(JAVA11 / 'bin/javac', '-encoding', 'UTF-8', '-source', '1.8', '-target', '1.8', '-bootclasspath', str(JAVA / 'jre/lib/rt.jar') + os.pathsep + str(android), '-classpath', os.pathsep.join(map(str, jars)), '-d', classes, *sources)
     run(JAVA / 'bin/jar', 'cf', CACHE / 'app.jar', '-C', classes, '.')
     tests = CACHE / 'tests'
     tests.mkdir(exist_ok=True)
@@ -75,16 +87,26 @@ def main():
     run(JAVA / 'bin/java', '-classpath', str(tests) + os.pathsep + test_cp, 'de.monstercompanion.app.ImportPreviewTextTest')
     dex = CACHE / 'dex'
     dex.mkdir(exist_ok=True)
+    for previous_dex in dex.glob('classes*.dex'):
+        previous_dex.unlink()
     run(JAVA11 / 'bin/java', '-cp', CACHE / 'r8.jar', 'com.android.tools.r8.D8', '--min-api', '26', '--lib', android, '--output', dex, CACHE / 'app.jar', *jars)
     run(sys.executable, ROOT/'scripts/build-native-agent-probe.py', '--ndk',
         os.environ.get('ANDROID_NDK_ROOT', str(SDK/'ndk-bundle')), '--probe', 'weight')
+    run(sys.executable, ROOT/'scripts/build-native-agent-probe.py', '--ndk',
+        os.environ.get('ANDROID_NDK_ROOT', str(SDK/'ndk-bundle')), '--probe', 'course-weight-read')
     unsigned = CACHE / 'unsigned.apk'
     if unsigned.exists():
         unsigned.unlink()
     run(BT / 'aapt', 'package', '-f', '-M', ROOT / 'app/src/main/AndroidManifest.xml', '-I', android, '-S', ROOT / 'app/src/main/res', '-A', assets, '-F', unsigned)
     with zipfile.ZipFile(unsigned, 'a', compression=zipfile.ZIP_DEFLATED) as z:
-        z.write(dex / 'classes.dex', 'classes.dex')
+        for dex_file in sorted(dex.glob('classes*.dex')):
+            z.write(dex_file, dex_file.name)
         z.write(OUT/'monster-companion-semantic-weight.so', 'lib/arm64-v8a/libmonster_weight_bridge.so')
+        z.write(CACHE/'libmonster_course_weight_read.so', 'lib/arm64-v8a/libmonster_course_weight_read.so')
+        for so in planner_native.glob('*.so'):
+            z.write(so, 'lib/arm64-v8a/' + so.name)
+        for so in moonshine_native.glob('*.so'):
+            z.write(so, 'lib/arm64-v8a/' + so.name)
         for name in ('vosk', 'jna'):
             for so in (CACHE / name / 'jni/arm64-v8a').glob('*.so'):
                 z.write(so, 'lib/arm64-v8a/' + so.name)

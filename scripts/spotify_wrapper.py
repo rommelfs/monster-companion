@@ -106,7 +106,9 @@ class NativeUi:
    if current_account(root)==label:self.verified_label=label;return label
   raise FamilyError('spotify_account_switch_not_verified')
  def restore(self):
-  self.run('shell','am','start','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n','com.speediance.faraday/.MainActivity')
+  # MainActivity uses standard launch mode. An ordinary explicit start creates
+  # another Flutter engine/serial owner; bring its existing instance forward.
+  self.run('shell','am','start','--activity-reorder-to-front','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n','com.speediance.faraday/.MainActivity')
   command=['shell','am','start','-n','de.monstercompanion.app/.MainActivity','--ez','open_music_controls' if getattr(self,'return_controls',True) else 'finish_spotify_account_check','true']
   if getattr(self,'verified_label',''):command+=['--es','spotify_verified_label',self.verified_label]
   self.run(*command)
