@@ -5,18 +5,18 @@ This beta has been tested on one ARM64 Gym Monster with Speediance 3.15.02. Inst
 ## Install from a computer
 
 1. With the Gym Monster idle and load off, enable the device's supported Android debugging interface. Keep debugging on a trusted local network. Install Android SDK Platform Tools on the computer.
-2. Build the APK using the [build guide](build.md). Connect to the device's authorized debugging endpoint and install the APK. Replace DEVICE:PORT with the actual address.
+2. Download **monster-companion-0.19.60-beta.apk** from the [GitHub pre-release](https://github.com/rommelfs/monster-companion/releases/tag/v0.19.60-beta). Connect to the device's authorized debugging endpoint and install the APK. Replace DEVICE:PORT with the actual address.
 
    ~~~sh
    adb connect DEVICE:PORT
-   adb -s DEVICE:PORT install -r dist/monster-companion-0.19.60.apk
+   adb -s DEVICE:PORT install -r monster-companion-0.19.60-beta.apk
    ~~~
 
 3. Open **Monster Companion**. Allow **Microphone** and **Display over other apps**. Enable the Companion accessibility service for supported Speediance controls. Android's system settings permission is used for screen rotation.
 4. Select **Start overlay** and return to Speediance. Confirm you can close the overlay and use the touchscreen.
 5. Select the device microphone, a USB microphone or a Bluetooth headset. Start with **Pause music** or **Rotate screen**. Recognition-only mode displays commands without executing them.
 
-Android requires an update APK to use the same signing certificate as the installed app. A locally generated development certificate will differ between developers. If Android rejects an update, preserve local data and use a build signed with the original certificate.
+Android requires an update APK to use the same signing certificate as the installed app. The public beta uses a dedicated signing certificate. Older development builds use a different key. If Android rejects an update, preserve local data and use a build signed with the original certificate.
 
 ## Spotify
 

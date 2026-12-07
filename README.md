@@ -16,7 +16,7 @@ You are responsible for the manual checks and for deciding whether to activate l
 
 ## Quick start
 
-1. See the [installation and setup guide](docs/quick-start.md) to build the APK and install it over ADB.
+1. Download the signed APK from the [GitHub pre-release](https://github.com/rommelfs/monster-companion/releases/tag/v0.19.60-beta) and follow the [installation and setup guide](docs/quick-start.md) to install it over ADB.
 2. Open Monster Companion, grant microphone and overlay permissions, and start the overlay. Enable its accessibility service for supported device controls.
 3. Select a microphone and try a music or display command before using training controls.
 4. Sign in to Spotify separately on the Gym Monster. In the mini-player, select **Link the active Spotify account** for your current Speediance profile. The first Play tap after a profile change checks the local Spotify account before starting.
