@@ -17,3 +17,7 @@ adb -s DEVICE:PORT pull /sdcard/Download/monster-companion-planning-diagnostics.
 ~~~
 
 Reports show the app version, Android API level, and the most recent 20 planning events within seven days. Events include the provider, stage, timestamp, duration and a limited status code. The app does not include credentials, prompts, model output, workout details or account IDs in this report. Nothing is sent automatically. Use **Planungsdiagnose löschen** to clear the local history.
+
+### Scan an email draft with your phone
+
+In Companion 0.19.62 or later, open the report preview and select **Show email QR code**. With the phone's camera, scan the code and open the email draft addressed to **companion@rommelfangen.de**. Review the text, add a short description of the problem, and send it if you choose. The QR includes the latest eight events at most. Companion generates the code offline and makes no network request for this export. The full JSON remains available through the existing export.

@@ -75,7 +75,7 @@ public final class ChatGptAccountActivity extends CompanionDialogActivity {
       catch(IOException failed){status.setText("API-Anbieter konnte nicht getrennt werden.");}
       DevicePlanning.maintain(this);
     });
-    action(body,"Planungsdiagnose ansehen und teilen",false,this::showDiagnostics);
+    action(body,CompanionLanguage.english(this)?"View and share planning diagnostics":"Planungsdiagnose ansehen und teilen",false,this::showDiagnostics);
     action(body,"Planungsdiagnose löschen",false,()->{
       PlanningDiagnostics.clear(this);
       status.setText("Lokaler Diagnoseverlauf gelöscht.");
@@ -91,8 +91,19 @@ public final class ChatGptAccountActivity extends CompanionDialogActivity {
   private void showDiagnostics(){
     try{
       String report=PlanningDiagnostics.report(this);
-      new android.app.AlertDialog.Builder(this).setTitle("Planungsdiagnose")
-          .setMessage(report)
+      boolean english=CompanionLanguage.english(this);
+      LinearLayout preview=NativeFlow.column(this);
+      preview.setPadding(units(20),units(8),units(20),units(8));
+      preview.addView(NativeFlow.button(this,english?"Show email QR code":"E-Mail-QR-Code anzeigen",true,
+          ()->showDiagnosticQr(report,english)));
+      NativeFlow.gap(preview,10);
+      TextView text=NativeFlow.text(this,report,13,NativeFlow.TEXT);
+      text.setTextIsSelectable(true);
+      preview.addView(text);
+      ScrollView content=new ScrollView(this);
+      content.addView(preview);
+      new android.app.AlertDialog.Builder(this).setTitle(english?"Planning diagnostics":"Planungsdiagnose")
+          .setView(content)
           .setNeutralButton("Datei speichern",(dialog,which)->{
             Intent file=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/json").putExtra(Intent.EXTRA_TITLE,"monster-companion-planning-diagnostics.json");
@@ -112,6 +123,43 @@ public final class ChatGptAccountActivity extends CompanionDialogActivity {
             }
           }).show();
     }catch(Exception unavailable){status.setText("Diagnosebericht konnte nicht geöffnet werden.");}
+  }
+
+  private void showDiagnosticQr(String report,boolean english){
+    try{
+      int available=getResources().getDisplayMetrics().widthPixels-units(72);
+      int side=Math.max(256,Math.min(units(420),available));
+      com.google.zxing.common.BitMatrix matrix=PlanningDiagnosticQr.matrix(report,side);
+      int width=matrix.getWidth();
+      int[] pixels=new int[width*matrix.getHeight()];
+      for(int y=0;y<matrix.getHeight();y++)
+        for(int x=0;x<width;x++)
+          pixels[y*width+x]=matrix.get(x,y)?android.graphics.Color.BLACK:android.graphics.Color.WHITE;
+      android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(
+          pixels,width,matrix.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+      android.widget.ImageView image=new android.widget.ImageView(this);
+      image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+      image.setImageBitmap(bitmap);
+      image.setContentDescription(english?"QR code for an email draft":"QR-Code für einen E-Mail-Entwurf");
+      LinearLayout content=NativeFlow.column(this);
+      content.setPadding(units(16),units(8),units(16),units(12));
+      content.addView(NativeFlow.text(this,english
+          ?"Scan with your phone camera. Review the draft, add a short description, and send it if you choose. The code includes up to eight recent events."
+          :"Mit der Smartphone-Kamera scannen. Den Entwurf prüfen, eine kurze Beschreibung ergänzen und bei Bedarf senden. Der Code enthält bis zu acht aktuelle Ereignisse.",
+          14,NativeFlow.TEXT));
+      content.addView(image,new LinearLayout.LayoutParams(-1,side));
+      content.addView(NativeFlow.text(this,PlanningDiagnosticQr.RECIPIENT,13,NativeFlow.MUTED));
+      ScrollView scroll=new ScrollView(this);
+      scroll.addView(content);
+      new android.app.AlertDialog.Builder(this)
+          .setTitle(english?"Email diagnostics":"Diagnose per E-Mail")
+          .setView(scroll).setPositiveButton(english?"Close":"Schließen",null).show();
+    }catch(Exception unavailable){
+      new android.app.AlertDialog.Builder(this)
+          .setMessage(english?"The email QR code could not be generated. You can still save the report."
+              :"Der E-Mail-QR-Code konnte nicht erstellt werden. Du kannst den Bericht weiterhin speichern.")
+          .setPositiveButton("OK",null).show();
+    }
   }
 
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){

@@ -24,6 +24,7 @@ JAVA = Path(os.environ.get('JAVA8_HOME', '/Library/Java/JavaVirtualMachines/jdk1
 JAVA11 = Path(os.environ.get('JAVA11_HOME', '/Library/Java/JavaVirtualMachines/jdk-11.0.2.jdk/Contents/Home'))
 BT = SDK / 'build-tools' / os.environ.get('ANDROID_BUILD_TOOLS', '27.0.3')
 DEPS = {
+    'zxing-core.jar': ('https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar', '8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82'),
     'r8.jar': ('https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar', '59753e70a74f918389cc87f1b7d66b5c0862932559167425708ded159e3de439'),
     'platform33.zip': ('https://dl.google.com/android/repository/platform-33-ext3_r03.zip', 'b32b10f787867987f03ae8e101d217e053a9065b7136379fb353b388379aed1d'),
     'vosk.aar': ('https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.47/vosk-android-0.3.47.aar', 'e3b82bb877753569f5e5f007807e4bc6165c34ba04e772d1df93552af0d27ffa'),
@@ -72,7 +73,7 @@ def main():
     if classes.exists():
         shutil.rmtree(classes)
     classes.mkdir()
-    jars = [CACHE / 'vosk/classes.jar', CACHE / 'jna/classes.jar', moonshine_jar,
+    jars = [CACHE / 'zxing-core.jar', CACHE / 'vosk/classes.jar', CACHE / 'jna/classes.jar', moonshine_jar,
             *prepare_spotify_sdk(CACHE / 'spotify-app-remote')]
     sources = sorted((ROOT / 'app/src/main/java').rglob('*.java'))
     run(JAVA11 / 'bin/javac', '-encoding', 'UTF-8', '-source', '1.8', '-target', '1.8', '-bootclasspath', str(JAVA / 'jre/lib/rt.jar') + os.pathsep + str(android), '-classpath', os.pathsep.join(map(str, jars)), '-d', classes, *sources)

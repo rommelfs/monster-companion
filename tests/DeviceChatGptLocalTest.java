@@ -20,6 +20,30 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest=Config.NONE,sdk=33)
 public class DeviceChatGptLocalTest {
+  @Test public void diagnosticQrDecodesToEmailWithOnlyRecentEvents()throws Exception{
+    JSONArray events=new JSONArray();
+    for(int i=1;i<=20;i++)events.put(new JSONObject().put("utc_epoch",100000+i)
+        .put("provider","GEMINI").put("stage","provider_response")
+        .put("result","gemini_draft_incomplete").put("elapsed_ms",9999)
+        .put("prompt","private-prompt"));
+    String report=new JSONObject().put("app_version","0.19.62").put("android_api",33)
+        .put("events",events).put("api_key","private-key").toString();
+    com.google.zxing.common.BitMatrix matrix=PlanningDiagnosticQr.matrix(report,512);
+    int side=matrix.getWidth();
+    int[] pixels=new int[side*side];
+    for(int y=0;y<side;y++)for(int x=0;x<side;x++)pixels[y*side+x]=matrix.get(x,y)?0xff000000:0xffffffff;
+    String scanned=new com.google.zxing.qrcode.QRCodeReader().decode(new com.google.zxing.BinaryBitmap(
+        new com.google.zxing.common.HybridBinarizer(new com.google.zxing.RGBLuminanceSource(side,side,pixels)))).getText();
+    assertEquals(PlanningDiagnosticQr.mailto(report),scanned);
+    assertTrue(scanned.startsWith("mailto:companion@rommelfangen.de?"));
+    String body=java.net.URLDecoder.decode(scanned.split("&body=",2)[1],"UTF-8");
+    assertTrue(body.contains("8/20"));
+    assertTrue(body.contains("100013 GEMINI"));
+    assertTrue(body.contains("100020 GEMINI"));
+    assertFalse(body.contains("100012 GEMINI"));
+    assertFalse(body.contains("private-"));
+  }
+
   @Test public void diagnosticsNeverExportUnrecognizedExceptionText(){
     assertEquals("failed",PlanningDiagnostics.outcome(new IOException("key=secret prompt=personal")));
     assertEquals("http_429",PlanningDiagnostics.outcome(new IOException("planning_provider_http_429")));

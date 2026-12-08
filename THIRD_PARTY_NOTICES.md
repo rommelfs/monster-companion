@@ -9,6 +9,7 @@ The build downloads the following components from their publishers. Library bina
 | Vosk small US English model | small-en-us-0.15 | [Publisher's model list](https://alphacephei.com/vosk/models) | Apache-2.0 |
 | Moonshine Voice | 0.1.6 | [Moonshine AI](https://github.com/moonshine-ai/moonshine), Maven Central | MIT |
 | Moonshine German Small Streaming | quantized_26_08_24 | [Moonshine model list](https://github.com/moonshine-ai/moonshine/blob/main/docs/models/available-models.md) | MIT |
+| ZXing Core | 3.5.3 | [ZXing](https://github.com/zxing/zxing/tree/zxing-3.5.3), Maven Central | Apache-2.0 |
 | JNA | 5.13.0 | [JNA](https://github.com/java-native-access/jna), Maven Central | Apache-2.0 OR LGPL-2.1; this prototype uses the Apache-2.0 option |
 | CPython Android embeddable runtime | 3.14.10 | [Python Software Foundation](https://www.python.org/downloads/release/python-31410/) | PSF and bundled components, see `device-planner.zip/lib/python3.14/LICENSE.txt` |
 | IANA time zone data (Python tzdata) | 2026.2 | [tzdata](https://pypi.org/project/tzdata/2026.2/) | Apache-2.0; license in `device-planner.zip/licenses` |
