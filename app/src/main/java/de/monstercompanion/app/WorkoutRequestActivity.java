@@ -220,8 +220,9 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       JSONObject state=store.planningState();
       boolean fresh=Math.abs(System.currentTimeMillis()/1000-state.getLong("updated_at_epoch"))<45;
       connected=fresh&&state.getJSONObject("chatgpt").optBoolean("using_chatgpt_plan",false);
-      connection.setText(connected?(parent!=null&&parent.pinRequired()?"ChatGPT-Plan · PIN-Bestätigung":"ChatGPT-Plan · verbunden"):
-          DevicePlanning.enabled(this)?"ChatGPT-Konto und Speediance-Verbindung prüfen":fresh?"ChatGPT-Anmeldung am Rechner prüfen":"Rechner-Helfer nicht verbunden");
+      String provider=DevicePlanning.enabled(this)?new PlanningApiAccount(this).selected().label:"ChatGPT-Plan";
+      connection.setText(connected?provider+(parent!=null&&parent.pinRequired()?" · PIN-Bestätigung":" · verbunden"):
+          DevicePlanning.enabled(this)?"KI-Konto und Speediance-Verbindung prüfen":fresh?"ChatGPT-Anmeldung am Rechner prüfen":"Rechner-Helfer nicht verbunden");
       String selected=adults.getJSONObject(profile.getSelectedItemPosition()).getString("profile_id");
       refreshProgress(state.optJSONArray("requests"));
       String signature=selected+String.valueOf(state.optJSONArray("requests"));if(signature.equals(lastStatusContent))return;lastStatusContent=signature;previews.removeAllViews();
@@ -302,7 +303,7 @@ public class WorkoutRequestActivity extends CompanionDialogActivity {
       JSONObject request=store.enqueue(target,options,authorize?parent:null);lastRequestId=request.getString("request_id");
       try{store.remember(target.getString("profile_id"),options);}catch(Exception defaultsUnavailable){}
       boolean exported=store.export();notes.setText("");
-      status.setText(exported?(authorize?"Anfrage bestätigt. Dein Entwurf erscheint hier, sobald ChatGPT ihn erstellt und Companion die Ausschlüsse erneut geprüft hat.":"Trainingswunsch lokal gespeichert. Er löst keinen Modellaufruf aus."):"Lokal gespeichert; Übertragungskopie noch nicht bereit.");
+      status.setText(exported?(authorize?"Anfrage bestätigt. Dein Entwurf erscheint hier, sobald der ausgewählte KI-Anbieter ihn erstellt und Companion die Ausschlüsse erneut geprüft hat.":"Trainingswunsch lokal gespeichert. Er löst keinen Modellaufruf aus."):"Lokal gespeichert; Übertragungskopie noch nicht bereit.");
     }finally{saving=false;refreshProgress(store.planningRequests());}
   }
 }

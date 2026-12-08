@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
       startActivity(new Intent(this,WorkoutRequestActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       finish();
     });
-    addButton(shortcuts,localized("ChatGPT-Konto","ChatGPT account"),false,()->startActivity(new Intent(this,ChatGptAccountActivity.class)));
+    addButton(shortcuts,localized("KI-Konto","AI account"),false,()->startActivity(new Intent(this,ChatGptAccountActivity.class)));
     familyShortcut=addButton(shortcuts,localized("Familientraining","Family workouts"),false,()->startActivity(new Intent(this,FamilyActivity.class)));
     familyDisplay=addButton(shortcuts,"",false,this::chooseFamilyDisplay);
     refreshFamilyDisplay();

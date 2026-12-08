@@ -29,11 +29,13 @@ You are responsible for the manual checks and for deciding whether to activate l
 | Voice | Offline German and English recognition, command variants, continuous listening while enabled, feedback and a recognition-only test mode |
 | Training | Weight settings in supported free and guided training views, load controls, exercise and set navigation, rest controls, and guided workout pause and resume |
 | Spotify | Play, pause, skip, artwork and track information, plus a separate account mapping for each Speediance profile |
-| Workout planning | ChatGPT drafts for adult profiles, duration, warm-up, cool-down, rest, equipment changes, exercise focus and free-text preferences |
+| Workout planning | ChatGPT, Claude or Gemini drafts for adult profiles, duration, warm-up, cool-down, rest, equipment changes, exercise focus and free-text preferences |
 | Review and calendar | Exercise and set preview, historical weights where available, review of missing weights and verified Speediance calendar delivery |
 | Family | Optional profiles, preferences, selectable approved plans and configurable parental approval and PIN rules |
 
 See the [voice command guide](docs/voice-commands.md), [feature and compatibility guide](docs/features.md), and [tester checklist](docs/beta-testing.md).
+
+For API key setup and voluntary beta reports, see the [planning providers and diagnostics guide](docs/ai-planning-providers.md).
 
 ## Current limitations
 

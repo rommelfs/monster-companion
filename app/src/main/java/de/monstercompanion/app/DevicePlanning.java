@@ -34,10 +34,12 @@ final class DevicePlanning {
   private static boolean recovered;
   private final Context app;
   private final DeviceChatGpt account;
+  private final PlanningApiAccount apiAccount;
 
   DevicePlanning(Context context){
     app=context.getApplicationContext();
     account=new DeviceChatGpt(app);
+    apiAccount=new PlanningApiAccount(app);
   }
 
   private static File root(Context context){return new File(context.getFilesDir(),"device-planning");}
@@ -202,6 +204,8 @@ final class DevicePlanning {
       JSONObject request=new JSONObject(new String(raw,StandardCharsets.UTF_8));
       JSONObject data=request.getJSONObject("data");
       Object result;
+      PlanningApiAccount.Provider provider=apiAccount.selected();
+      boolean useChatGpt=provider==PlanningApiAccount.Provider.CHATGPT;
       switch(request.getString("op")){
         case "parent_device":result=new ParentStore(app).localPlanningPair();break;
         case "parent_updates":result=parentUpdates();break;
@@ -214,11 +218,30 @@ final class DevicePlanning {
             result=reader.activePlanningSession(current);
           }
           break;
-        case "chatgpt_status":result=account.connected();break;
-        case "chatgpt_models":result=account.planningModels();break;
+        case "chatgpt_status":result=useChatGpt?account.connected():apiAccount.configured();break;
+        case "chatgpt_models":result=useChatGpt?account.planningModels():apiAccount.models(provider);break;
         case "chatgpt_draft":
-          result=account.completeDraft(data.getString("model"),data.isNull("effort")?"":data.getString("effort"),
-              data.getString("instructions"),data.getJSONObject("input"),data.getJSONObject("schema"));
+          String model=data.getString("model");
+          if(useChatGpt?(DeviceClaude.MODEL.equals(model)||DeviceGemini.MODEL.equals(model)):!provider.model.equals(model))
+            throw new SecurityException("planning_provider_changed");
+          String instructions=data.getString("instructions");
+          JSONObject input=data.getJSONObject("input"), schema=data.getJSONObject("schema");
+          long began=android.os.SystemClock.elapsedRealtime();
+          try{
+            result=useChatGpt?account.completeDraft(model,data.isNull("effort")?"":data.getString("effort"),instructions,input,schema):
+                apiAccount.complete(provider,instructions,input,schema);
+            PlanningDiagnostics.record(app,provider,"provider_response","ok",android.os.SystemClock.elapsedRealtime()-began);
+          }catch(Exception failure){
+            PlanningDiagnostics.record(app,provider,"provider_response",PlanningDiagnostics.outcome(failure),android.os.SystemClock.elapsedRealtime()-began);
+            throw failure;
+          }
+          break;
+        case "planning_diagnostic":
+          String stage=data.getString("stage"), outcome=data.getString("outcome");
+          if(!stage.matches("draft_pipeline|calendar_pipeline")||!outcome.matches("ok|blocked"))
+            throw new SecurityException("invalid_diagnostic_event");
+          PlanningDiagnostics.record(app,provider,stage,outcome,data.getLong("elapsed_ms"));
+          result=true;
           break;
         default:throw new SecurityException("device_planning_operation");
       }

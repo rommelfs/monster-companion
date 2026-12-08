@@ -391,8 +391,12 @@ final class DeviceChatGpt {
   }
 
   private JSONObject readSession()throws Exception{
-    if(!connectionFile.exists())return new JSONObject();
-    JSONObject stored=new JSONObject(ParentStore.read(connectionFile));
+    return readProtected(connectionFile);
+  }
+
+  static synchronized JSONObject readProtected(File file)throws Exception{
+    if(!file.exists())return new JSONObject();
+    JSONObject stored=new JSONObject(ParentStore.read(file));
     Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(stored.getString("iv"),Base64.NO_WRAP)));
     byte[] plaintext=cipher.doFinal(Base64.decode(stored.getString("sealed"),Base64.NO_WRAP));
@@ -401,17 +405,21 @@ final class DeviceChatGpt {
   }
 
   private void writeSession(JSONObject session)throws Exception{
+    writeProtected(connectionFile,session);
+  }
+
+  static synchronized void writeProtected(File file,JSONObject session)throws Exception{
     Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.ENCRYPT_MODE,key());
     byte[] plaintext=session.toString().getBytes(StandardCharsets.UTF_8);
     try{
       JSONObject stored=new JSONObject().put("iv",Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP))
           .put("sealed",Base64.encodeToString(cipher.doFinal(plaintext),Base64.NO_WRAP));
-      ParentStore.write(connectionFile,stored.toString());
+      ParentStore.write(file,stored.toString());
     }finally{Arrays.fill(plaintext,(byte)0);}
   }
 
-  private static SecretKey key()throws Exception{
+  private static synchronized SecretKey key()throws Exception{
     KeyStore store=KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
     if(store.containsAlias(KEY_ALIAS))return (SecretKey)store.getKey(KEY_ALIAS,null);

@@ -180,6 +180,13 @@ class DevicePlanner:
                 store.db.execute('UPDATE adult_imports SET status=?,error=?,updated_at=? WHERE request_id=?',
                     (state,'device_process_interrupted',int(time.time()),row['request_id']))
 
+    def diagnostic(self,stage,outcome,began):
+        try:
+            self.rpc('planning_diagnostic',{'stage':stage,'outcome':outcome,
+                'elapsed_ms':int((time.monotonic()-began)*1000)})
+        except Exception:
+            pass
+
     def plan(self,store,request):
         pid=request['profile_id']
         self.require_profile(pid)
@@ -195,6 +202,7 @@ class DevicePlanner:
         with store.db:
             store.db.execute("UPDATE workout_requests SET status='generating' WHERE request_id=?",(rid,))
         self.publish_status(store)
+        began=time.monotonic()
         try:
             reader=self.refresh_context(store,pid)
             plan=generate(store,rid,OnDeviceModel(self.rpc),self.capability,
@@ -207,7 +215,9 @@ class DevicePlanner:
             self.require_profile(pid)
             with store.db:
                 store.db.execute("UPDATE workout_requests SET status='draft_ready' WHERE request_id=?",(rid,))
+            self.diagnostic('draft_pipeline','ok',began)
         except Exception:
+            self.diagnostic('draft_pipeline','blocked',began)
             with store.db:
                 store.db.execute("UPDATE workout_requests SET status='blocked' WHERE request_id=?",(rid,))
             raise
@@ -228,8 +238,15 @@ class DevicePlanner:
         current=store.db.execute('SELECT status FROM adult_imports WHERE request_id=?',(rid,)).fetchone()
         if current and current[0]=='queued':
             self.publish_status(store)
-            return run(self.db,None,None,self.capability,rid,root=self.root/'receipts',active_profile_id=pid,
-                       store_factory=self.open_store,reader_factory=self.reader_factory,on_stage=lambda:self.publish_status(store))
+            began=time.monotonic()
+            try:
+                result=run(self.db,None,None,self.capability,rid,root=self.root/'receipts',active_profile_id=pid,
+                           store_factory=self.open_store,reader_factory=self.reader_factory,on_stage=lambda:self.publish_status(store))
+                self.diagnostic('calendar_pipeline','ok' if result.get('calendar_verified') is True else 'blocked',began)
+                return result
+            except Exception:
+                self.diagnostic('calendar_pipeline','blocked',began)
+                raise
         return {'import_completed':False}
 
     def run(self,operation,data,*,recover=False):

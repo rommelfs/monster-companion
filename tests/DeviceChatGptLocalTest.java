@@ -20,6 +20,46 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest=Config.NONE,sdk=33)
 public class DeviceChatGptLocalTest {
+  @Test public void diagnosticsNeverExportUnrecognizedExceptionText(){
+    assertEquals("failed",PlanningDiagnostics.outcome(new IOException("key=secret prompt=personal")));
+    assertEquals("http_429",PlanningDiagnostics.outcome(new IOException("planning_provider_http_429")));
+    assertEquals("gemini_draft_incomplete",PlanningDiagnostics.outcome(new IOException("gemini_draft_incomplete")));
+  }
+
+  @Test public void geminiUsesStructuredOutputAndRejectsBlockedOrTruncatedDrafts()throws Exception{
+    JSONObject schema=new JSONObject().put("type","object");
+    JSONObject request=DeviceGemini.request("Draft instructions",new JSONObject(),schema);
+    assertEquals("application/json",request.getJSONObject("generationConfig").getString("responseMimeType"));
+    assertEquals("object",request.getJSONObject("generationConfig").getJSONObject("responseJsonSchema").getString("type"));
+    JSONArray parts=new JSONArray().put(new JSONObject().put("thought",true).put("text","private reasoning"))
+        .put(new JSONObject().put("text",new JSONObject().put("result","draft").toString()));
+    JSONObject candidate=new JSONObject().put("finishReason","STOP").put("content",new JSONObject().put("parts",parts));
+    JSONObject response=new JSONObject().put("candidates",new JSONArray().put(candidate));
+    assertEquals("draft",DeviceGemini.parse(response).getString("result"));
+    for(String reason:new String[]{"SAFETY","MAX_TOKENS"}){
+      candidate.put("finishReason",reason);
+      try{DeviceGemini.parse(response);fail("Incomplete draft accepted");}
+      catch(IOException expected){assertEquals("gemini_draft_incomplete",expected.getMessage());}
+    }
+  }
+
+  @Test public void claudeUsesTheExistingDraftSchemaAndRejectsIncompleteResponses()throws Exception{
+    JSONObject schema=new JSONObject().put("type","object");
+    JSONObject input=new JSONObject().put("duration_minutes",45);
+    JSONObject payload=DeviceClaude.request("Draft instructions",input,schema);
+    assertEquals(DeviceClaude.MODEL,payload.getString("model"));
+    assertEquals("Draft instructions",payload.getString("system"));
+    assertEquals(input.toString(),payload.getJSONArray("messages").getJSONObject(0).getString("content"));
+    assertEquals("object",payload.getJSONObject("output_config").getJSONObject("format").getJSONObject("schema").getString("type"));
+    JSONObject response=new JSONObject().put("stop_reason","end_turn").put("content",new JSONArray()
+        .put(new JSONObject().put("type","text").put("text",new JSONObject().put("result","draft").toString())));
+    assertEquals("draft",DeviceClaude.parse(response).getString("result"));
+    for(String stop:new String[]{"max_tokens","refusal"}){
+      try{DeviceClaude.parse(response.put("stop_reason",stop));fail("Incomplete draft accepted");}
+      catch(IOException expected){assertEquals("claude_draft_incomplete",expected.getMessage());}
+    }
+  }
+
   @Test public void initialRegistrationAndRenewalHaveSeparateIdentifiers()throws Exception{
     DeviceChatGpt.Attempt first=new DeviceChatGpt.Attempt(19062,"urn:uuid:fixture","","");
     DeviceChatGpt.Attempt next=new DeviceChatGpt.Attempt(19063,"urn:uuid:fixture","oaiapp_fixture","adult-fixture");

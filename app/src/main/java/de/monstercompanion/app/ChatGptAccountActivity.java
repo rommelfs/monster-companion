@@ -27,6 +27,7 @@ public final class ChatGptAccountActivity extends CompanionDialogActivity {
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
   private volatile ServerSocket listener;
   private volatile boolean closed;
+  private static final int EXPORT_DIAGNOSTICS=1402;
   private DeviceChatGpt account;
   private Button connect,replace,check,disconnect;
   private TextView status;
@@ -66,11 +67,84 @@ public final class ChatGptAccountActivity extends CompanionDialogActivity {
       try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(DeviceChatGpt.USAGE)));}
       catch(ActivityNotFoundException noBrowser){status.setText("ChatGPT-Nutzung in den ChatGPT-Einstellungen öffnen.");}
     });
+    PlanningApiAccount apiAccount=new PlanningApiAccount(this);
+    action(body,"Claude API konfigurieren",false,()->configureApi(apiAccount,PlanningApiAccount.Provider.CLAUDE));
+    action(body,"Gemini API konfigurieren",false,()->configureApi(apiAccount,PlanningApiAccount.Provider.GEMINI));
+    action(body,"Zurück zu ChatGPT wechseln",false,()->{
+      try{apiAccount.useChatGpt();status.setText("ChatGPT für die Trainingsplanung ausgewählt.");}
+      catch(IOException failed){status.setText("API-Anbieter konnte nicht getrennt werden.");}
+      DevicePlanning.maintain(this);
+    });
+    action(body,"Planungsdiagnose ansehen und teilen",false,this::showDiagnostics);
+    action(body,"Planungsdiagnose löschen",false,()->{
+      PlanningDiagnostics.clear(this);
+      status.setText("Lokaler Diagnoseverlauf gelöscht.");
+    });
     controls(false);
-    if(account.connected())status.setText("ChatGPT-Konto auf dem Gym Monster gespeichert.");
+    if(apiAccount.selected()!=PlanningApiAccount.Provider.CHATGPT)status.setText(apiAccount.selected().label+" für die Trainingsplanung ausgewählt.");
+    else if(account.connected())status.setText("ChatGPT-Konto auf dem Gym Monster gespeichert.");
     ScrollView scroll=new ScrollView(this);
     scroll.addView(body);
-    dialogContent("ChatGPT-Konto",scroll);
+    dialogContent("KI-Konto für Trainingsplanung",scroll);
+  }
+
+  private void showDiagnostics(){
+    try{
+      String report=PlanningDiagnostics.report(this);
+      new android.app.AlertDialog.Builder(this).setTitle("Planungsdiagnose")
+          .setMessage(report)
+          .setNeutralButton("Datei speichern",(dialog,which)->{
+            Intent file=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE,"monster-companion-planning-diagnostics.json");
+            try{startActivityForResult(file,EXPORT_DIAGNOSTICS);}
+            catch(ActivityNotFoundException unavailable){status.setText("Keine Dateiauswahl verfügbar. Verwende Teilen.");}
+          })
+          .setNegativeButton("Schließen",null)
+          .setPositiveButton("Teilen",(dialog,which)->{
+            Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT,"Monster Companion beta diagnostics")
+                .putExtra(Intent.EXTRA_TEXT,report);
+            try{startActivity(Intent.createChooser(share,"Planungsdiagnose teilen"));}
+            catch(ActivityNotFoundException unavailable){
+              android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
+              clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Monster Companion diagnostics",report));
+              status.setText("Diagnosebericht kopiert.");
+            }
+          }).show();
+    }catch(Exception unavailable){status.setText("Diagnosebericht konnte nicht geöffnet werden.");}
+  }
+
+  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+    super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode!=EXPORT_DIAGNOSTICS||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+    try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){
+      if(stream==null)throw new IOException("diagnostic_destination_unavailable");
+      stream.write(PlanningDiagnostics.report(this).getBytes(StandardCharsets.UTF_8));
+      status.setText("Diagnosebericht gespeichert.");
+    }catch(Exception unavailable){status.setText("Diagnosebericht konnte nicht gespeichert werden.");}
+  }
+
+  private void configureApi(PlanningApiAccount account,PlanningApiAccount.Provider provider){
+    android.widget.EditText key=new android.widget.EditText(this);
+    key.setSingleLine(true);
+    key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+    key.setHint("API-Schlüssel");
+    android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+        .setTitle(provider.label+" für die Trainingsplanung")
+        .setMessage("Verwendet deinen eigenen API-Schlüssel. Die Trainingsanfrage und der relevante Profilkontext werden an "+provider.label+" gesendet. Es gelten die API-Konditionen des Anbieters.")
+        .setView(key).setNegativeButton("Abbrechen",null).setPositiveButton("Anbieter verwenden",null).create();
+    dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    dialog.show();
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      try{
+        account.configure(provider,key.getText().toString().trim());
+        key.getText().clear();
+        dialog.dismiss();
+        status.setText(provider.label+" für die Trainingsplanung ausgewählt.");
+        DevicePlanning.maintain(this);
+      }catch(Exception failed){key.setError("API-Schlüssel konnte nicht gespeichert werden.");}
+    });
   }
 
   private Button action(LinearLayout body,String title,boolean primary,Runnable work){
